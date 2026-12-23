@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test'
 
 const externalBase = process.env.PLAYWRIGHT_BASE_URL
 const baseURL = externalBase || 'http://127.0.0.1:5173'
+const browserChannel = process.env.PLAYWRIGHT_CHANNEL
 
 export default defineConfig({
   testDir: './e2e',
@@ -12,7 +13,7 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     baseURL,
-    channel: process.env.PLAYWRIGHT_CHANNEL || 'chrome',
+    ...(browserChannel ? { channel: browserChannel } : {}),
     headless: true,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',

@@ -142,6 +142,10 @@ npm run build
 # 前端 E2E（需要先启动后端或使用 PLAYWRIGHT_BASE_URL）
 cd web
 npm run test:e2e
+
+# 打包 Windows 便携版（内置 JRE，输出到 target/dist）
+mvn -q -DskipTests package
+scripts/package-windows.sh
 ```
 
 当前版本仍处于早期阶段（0.x），接口、剧本格式和存档格式可能随版本演进；升级前建议备份 `data/` 与 `config/`。

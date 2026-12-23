@@ -1,0 +1,21 @@
+# 万象引擎配置示例
+# 复制为 config/application.yml 后按需修改；也可直接在网页「API 设置」中配置模型。
+server:
+  port: 18080
+
+spring:
+  datasource:
+    url: jdbc:h2:file:./data/lingdi;AUTO_SERVER=TRUE;NON_KEYWORDS=DAY,HOUR,MINUTE
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+lingdi:
+  llm:
+    # true = 离线 Mock（无需 API Key）；false = 使用真实 OpenAI 兼容接口
+    mock: true
+    base-url: https://api.deepseek.com/v1
+    # 推荐在网页「API 设置」中填写，不要把真实 Key 提交到仓库
+    api-key: ""
+    model: deepseek-chat
