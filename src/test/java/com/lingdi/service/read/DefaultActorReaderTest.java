@@ -29,6 +29,8 @@ class DefaultActorReaderTest {
                 .name("Hero").templates(new ArrayList<>()).data(data).build();
         Actor region = Actor.builder().id("r_home").kind(ActorKind.REGION).name("Home")
                 .templates(new ArrayList<>()).data(new LinkedHashMap<>(Map.of("commonKnowledge", List.of("Known")))).build();
+        Actor faction = Actor.builder().id("f_guild").kind(ActorKind.FACTION).name("Guild")
+                .templates(new ArrayList<>()).data(new LinkedHashMap<>()).build();
 
         when(repo.findById("c_hero")).thenReturn(Optional.of(hero));
         when(repo.findById("Boss")).thenReturn(Optional.empty());
@@ -36,6 +38,7 @@ class DefaultActorReaderTest {
         when(repo.findAll()).thenReturn(List.of(hero, region));
         when(repo.findByKind(ActorKind.INDIVIDUAL)).thenReturn(List.of(hero));
         when(repo.findByKind(ActorKind.REGION)).thenReturn(List.of(region));
+        when(repo.findByKind(ActorKind.FACTION)).thenReturn(List.of(faction));
 
         DefaultActorReader reader = new DefaultActorReader(repo);
         ActorView view = reader.find("c_hero").orElseThrow();
@@ -63,6 +66,8 @@ class DefaultActorReaderTest {
         assertEquals(1, reader.allIndividuals().size());
         assertEquals(1, reader.regions().size());
         assertEquals("r_home", reader.regions().get(0).id());
+        assertEquals(1, reader.factions().size());
+        assertEquals("f_guild", reader.factions().get(0).id());
         assertTrue(reader.find("missing").isEmpty());
         assertTrue(reader.find(" ").isEmpty());
     }

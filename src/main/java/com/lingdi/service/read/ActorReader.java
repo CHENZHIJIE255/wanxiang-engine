@@ -11,4 +11,6 @@ public interface ActorReader {
     List<ActorView> allIndividuals();
 
     List<ActorView> regions();
+
+    List<ActorView> factions();
 }

@@ -1,17 +1,17 @@
 package com.lingdi.service.knowledge;
 
-import com.lingdi.entity.Actor;
 import com.lingdi.entity.ActorKind;
 import com.lingdi.entity.Belief;
 import com.lingdi.entity.Control;
 import com.lingdi.entity.TextBlock;
 import com.lingdi.entity.WorldFact;
-import com.lingdi.repo.ActorRepo;
 import com.lingdi.repo.BeliefRepo;
 import com.lingdi.repo.TextBlockRepo;
 import com.lingdi.repo.WorldFactRepo;
-import com.lingdi.service.ActorDirectory;
 import com.lingdi.service.prompt.PromptLabels;
+import com.lingdi.service.read.ActorReader;
+import com.lingdi.service.read.ActorView;
+import com.lingdi.service.state.ActorData;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -26,8 +26,7 @@ public class KnowledgeBase {
     private final WorldFactRepo worldFactRepo;
     private final TextBlockRepo textBlockRepo;
     private final BeliefRepo beliefRepo;
-    private final ActorRepo actorRepo;
-    private final ActorDirectory actorDirectory;
+    private final ActorReader actorReader;
 
     /** 取一份资料原文：世界:world / 世界:真相 / 地区:id / 派系:id / 角色:id或名字或别名（可不带类型前缀） */
     public String docContent(String id) {
@@ -41,7 +40,7 @@ public class KnowledgeBase {
             type = parts[0].trim();
             key = parts[1].trim();
             sub = parts[2].trim();
-        } else if (parts.length == 2 && isActorField(parts[1].trim()) && actorDirectory.find(parts[0].trim()) != null) {
+        } else if (parts.length == 2 && isActorField(parts[1].trim()) && actorReader.find(parts[0].trim()).isPresent()) {
             // 省略类型前缀的 "角色id:字段" 写法
             key = parts[0].trim();
             sub = parts[1].trim();
@@ -52,7 +51,7 @@ public class KnowledgeBase {
             key = parts[0].trim();
         }
         if (!sub.isBlank()) {
-            Actor sa = actorDirectory.find(key);
+            ActorView sa = actorReader.find(key).orElse(null);
             if (sa != null) {
                 String fld = switch (sub) {
                     case "persona", "性格" -> "persona";
@@ -60,8 +59,8 @@ public class KnowledgeBase {
                     case "secrets", "秘密" -> "secrets";
                     default -> sub;
                 };
-                String txt = textBlockRepo.findByOwnerIdAndField(sa.getId(), fld).map(TextBlock::getContent).orElse(null);
-                if (txt != null) return "# " + sa.getName() + PromptLabels.get("knowledge_base.001") + fld + "\n" + txt;
+                String txt = textBlockRepo.findByOwnerIdAndField(sa.id(), fld).map(TextBlock::getContent).orElse(null);
+                if (txt != null) return "# " + sa.name() + PromptLabels.get("knowledge_base.001") + fld + "\n" + txt;
             }
         }
 
@@ -83,14 +82,14 @@ public class KnowledgeBase {
         String itemDoc = textBlockRepo.findByOwnerIdAndField(itemKey, "lore").map(TextBlock::getContent).orElse(null);
         if (itemDoc != null) return itemDoc;
 
-        Actor a = actorDirectory.find(key);
+        ActorView a = actorReader.find(key).orElse(null);
         if (a != null) {
-            if (a.getKind() == ActorKind.REGION) {
-                String doc = textBlockRepo.findByOwnerIdAndField(a.getId(), "lore").map(TextBlock::getContent).orElse(null);
+            if (a.kind() == ActorKind.REGION) {
+                String doc = textBlockRepo.findByOwnerIdAndField(a.id(), "lore").map(TextBlock::getContent).orElse(null);
                 if (doc != null) return doc;
             }
-            if (a.getKind() == ActorKind.FACTION) {
-                String doc = textBlockRepo.findByOwnerIdAndField(a.getId(), "lore").map(TextBlock::getContent).orElse(null);
+            if (a.kind() == ActorKind.FACTION) {
+                String doc = textBlockRepo.findByOwnerIdAndField(a.id(), "lore").map(TextBlock::getContent).orElse(null);
                 if (doc != null) return doc;
                 return factionText(a);
             }
@@ -107,55 +106,53 @@ public class KnowledgeBase {
         };
     }
 
-    private String characterCard(Actor a) {
+    private String characterCard(ActorView a) {
+        ActorData card = a.data();
         StringBuilder sb = new StringBuilder();
-        Map<String, Object> d = a.getData();
-        sb.append(PromptLabels.get("knowledge_base.009")).append(a.getName()).append(PromptLabels.get("knowledge_base.007")).append(a.getId()).append(PromptLabels.get("knowledge_base.010"));
-        if (d.get("publicName") != null && !String.valueOf(d.get("publicName")).isBlank()
-                && !String.valueOf(d.get("publicName")).equals(a.getName())) {
-            sb.append(PromptLabels.get("knowledge_base.011")).append(d.get("publicName")).append("\n");
+        sb.append(PromptLabels.get("knowledge_base.009")).append(a.name()).append(PromptLabels.get("knowledge_base.007")).append(a.id()).append(PromptLabels.get("knowledge_base.010"));
+        String publicName = card.publicName();
+        if (!publicName.isBlank() && !publicName.equals(a.name())) {
+            sb.append(PromptLabels.get("knowledge_base.011")).append(publicName).append("\n");
         }
-        sb.append(PromptLabels.get("knowledge_base.012")).append(a.getControl() == Control.PLAYER ? PromptLabels.get("knowledge_base.013") : PromptLabels.get("knowledge_base.014"));
-        if (d.get("role") != null) sb.append(PromptLabels.get("knowledge_base.015")).append(d.get("role"));
+        sb.append(PromptLabels.get("knowledge_base.012")).append(a.control() == Control.PLAYER ? PromptLabels.get("knowledge_base.013") : PromptLabels.get("knowledge_base.014"));
+        String role = card.role();
+        if (!role.isBlank()) sb.append(PromptLabels.get("knowledge_base.015")).append(role);
         sb.append("\n");
-        if (d.get("secretInfo") instanceof Map<?, ?> si && si.get("trueIdentity") != null
-                && !String.valueOf(si.get("trueIdentity")).isBlank()) {
-            sb.append(PromptLabels.get("knowledge_base.016")).append(si.get("trueIdentity")).append("\n");
+        Map<String, Object> secInfo = card.secretInfo();
+        Object trueIdentity = secInfo.get("trueIdentity");
+        if (trueIdentity != null && !String.valueOf(trueIdentity).isBlank()) {
+            sb.append(PromptLabels.get("knowledge_base.016")).append(trueIdentity).append("\n");
         }
-        if (d.get("gender") != null) sb.append(PromptLabels.get("knowledge_base.017")).append(d.get("gender")).append("\n");
-        if (d.get("age") != null) sb.append(PromptLabels.get("knowledge_base.018")).append(d.get("age")).append("\n");
-        if (d.get("appearance") != null) sb.append(PromptLabels.get("knowledge_base.019")).append(d.get("appearance")).append("\n");
-        Object al = d.get("aliases");
-        if (al instanceof List<?> ll && !ll.isEmpty()) sb.append(PromptLabels.get("knowledge_base.020")).append(String.join(PromptLabels.get("knowledge_base.021"), ll.stream().map(String::valueOf).toList())).append("\n");
-        Object ab = d.get("abilities");
-        if (ab instanceof List<?> abl && !abl.isEmpty()) sb.append(PromptLabels.get("knowledge_base.022")).append(String.join(PromptLabels.get("knowledge_base.023"), abl.stream().map(String::valueOf).toList())).append("\n");
-        Object it = d.get("items");
-        if (it instanceof List<?> itl && !itl.isEmpty()) {
-            List<String> names = new java.util.ArrayList<>();
-            for (Object o : itl) {
-                if (o instanceof Map<?, ?> im && im.get("name") != null) names.add(String.valueOf(im.get("name")));
-                else if (o != null) names.add(String.valueOf(o));
-            }
-            if (!names.isEmpty()) sb.append(PromptLabels.get("knowledge_base.024")).append(String.join(PromptLabels.get("knowledge_base.021"), names)).append("\n");
+        String gender = card.gender();
+        if (!gender.isBlank()) sb.append(PromptLabels.get("knowledge_base.017")).append(gender).append("\n");
+        String age = card.age();
+        if (!age.isBlank()) sb.append(PromptLabels.get("knowledge_base.018")).append(age).append("\n");
+        String appearance = card.appearance();
+        if (!appearance.isBlank()) sb.append(PromptLabels.get("knowledge_base.019")).append(appearance).append("\n");
+        List<String> aliases = card.aliases();
+        if (!aliases.isEmpty()) sb.append(PromptLabels.get("knowledge_base.020")).append(String.join(PromptLabels.get("knowledge_base.021"), aliases)).append("\n");
+        List<String> abilities = card.abilities();
+        if (!abilities.isEmpty()) sb.append(PromptLabels.get("knowledge_base.022")).append(String.join(PromptLabels.get("knowledge_base.023"), abilities)).append("\n");
+        List<String> items = card.itemNames();
+        if (!items.isEmpty()) sb.append(PromptLabels.get("knowledge_base.024")).append(String.join(PromptLabels.get("knowledge_base.021"), items)).append("\n");
+        Map<String, Object> motives = card.motives();
+        if (!motives.isEmpty()) {
+            if (motives.get("ultimate") instanceof Map<?, ?> u && u.get("text") != null) sb.append(PromptLabels.get("knowledge_base.025")).append(u.get("text")).append("\n");
+            if (motives.get("current") instanceof Map<?, ?> c && c.get("text") != null) sb.append(PromptLabels.get("knowledge_base.026")).append(c.get("text")).append("\n");
         }
-        Object mv = d.get("motives");
-        if (mv instanceof Map<?, ?> mm) {
-            if (mm.get("ultimate") instanceof Map<?, ?> u && u.get("text") != null) sb.append(PromptLabels.get("knowledge_base.025")).append(u.get("text")).append("\n");
-            if (mm.get("current") instanceof Map<?, ?> c && c.get("text") != null) sb.append(PromptLabels.get("knowledge_base.026")).append(c.get("text")).append("\n");
-        }
-        Object cs = d.get("constraints");
-        if (cs instanceof List<?> cl && !cl.isEmpty()) sb.append(PromptLabels.get("knowledge_base.027")).append(String.join(PromptLabels.get("knowledge_base.023"), cl.stream().map(String::valueOf).toList())).append("\n");
-        Object cov = d.get("cover");
-        if (cov instanceof Map<?, ?> cm && !cm.isEmpty()) {
-            sb.append(PromptLabels.get("knowledge_base.028")).append(cm.get("name") == null ? "" : cm.get("name"));
-            if (cm.get("job") != null) sb.append(PromptLabels.get("knowledge_base.029")).append(cm.get("job"));
-            if (cm.get("language") != null) sb.append(PromptLabels.get("knowledge_base.029")).append(cm.get("language"));
+        List<String> constraints = card.constraints();
+        if (!constraints.isEmpty()) sb.append(PromptLabels.get("knowledge_base.027")).append(String.join(PromptLabels.get("knowledge_base.023"), constraints)).append("\n");
+        Map<String, Object> cover = card.cover();
+        if (!cover.isEmpty()) {
+            sb.append(PromptLabels.get("knowledge_base.028")).append(cover.get("name") == null ? "" : cover.get("name"));
+            if (cover.get("job") != null) sb.append(PromptLabels.get("knowledge_base.029")).append(cover.get("job"));
+            if (cover.get("language") != null) sb.append(PromptLabels.get("knowledge_base.029")).append(cover.get("language"));
             sb.append("\n");
         }
-        textBlockRepo.findByOwnerIdAndField(a.getId(), "persona").ifPresent(tb -> sb.append(PromptLabels.get("knowledge_base.030")).append(tb.getContent()).append("\n"));
-        textBlockRepo.findByOwnerIdAndField(a.getId(), "examples").ifPresent(tb -> sb.append(PromptLabels.get("knowledge_base.031")).append(tb.getContent()).append("\n"));
-        textBlockRepo.findByOwnerIdAndField(a.getId(), "secrets").ifPresent(tb -> sb.append(PromptLabels.get("knowledge_base.032")).append(protagonistName()).append(PromptLabels.get("knowledge_base.006")).append(tb.getContent()).append("\n"));
-        List<Belief> bs = beliefRepo.findByHolderId(a.getId());
+        textBlockRepo.findByOwnerIdAndField(a.id(), "persona").ifPresent(tb -> sb.append(PromptLabels.get("knowledge_base.030")).append(tb.getContent()).append("\n"));
+        textBlockRepo.findByOwnerIdAndField(a.id(), "examples").ifPresent(tb -> sb.append(PromptLabels.get("knowledge_base.031")).append(tb.getContent()).append("\n"));
+        textBlockRepo.findByOwnerIdAndField(a.id(), "secrets").ifPresent(tb -> sb.append(PromptLabels.get("knowledge_base.032")).append(protagonistName()).append(PromptLabels.get("knowledge_base.006")).append(tb.getContent()).append("\n"));
+        List<Belief> bs = beliefRepo.findByHolderId(a.id());
         if (!bs.isEmpty()) {
             sb.append(PromptLabels.get("knowledge_base.033"));
             for (Belief b : bs) sb.append("- ").append(b.getText()).append("\n");
@@ -164,10 +161,9 @@ public class KnowledgeBase {
         return out.length() > 1400 ? out.substring(0, 1400) + PromptLabels.get("knowledge_base.034") : out;
     }
 
-    private String factionText(Actor a) {
-        StringBuilder sb = new StringBuilder(PromptLabels.get("knowledge_base.035")).append(a.getName()).append("\n");
-        Object ck = a.getData().get("commonKnowledge");
-        if (ck instanceof List<?> cl) for (Object o : cl) sb.append("- ").append(o).append("\n");
+    private String factionText(ActorView a) {
+        StringBuilder sb = new StringBuilder(PromptLabels.get("knowledge_base.035")).append(a.name()).append("\n");
+        for (String line : a.data().commonKnowledge()) sb.append("- ").append(line).append("\n");
         return sb.toString();
     }
 
@@ -185,13 +181,11 @@ public class KnowledgeBase {
         if (worldLabel.length() > 60) worldLabel = worldLabel.substring(0, 60) + PromptLabels.get("knowledge_base.034");
         sb.append(PromptLabels.get("knowledge_base.037")).append(worldLabel.isBlank() ? "" : PromptLabels.get("knowledge_base.038") + worldLabel).append("\n");
         sb.append(PromptLabels.get("knowledge_base.039")).append(protagonist).append(PromptLabels.get("knowledge_base.040"));
-        List<Actor> actors = actorRepo.findAll();
-        for (Actor a : actors) {
-            if (a.getKind() == ActorKind.REGION) sb.append(PromptLabels.get("knowledge_base.041")).append(a.getId()).append(PromptLabels.get("knowledge_base.038")).append(a.getName()).append("\n");
+        for (ActorView a : actorReader.regions()) {
+            sb.append(PromptLabels.get("knowledge_base.041")).append(a.id()).append(PromptLabels.get("knowledge_base.038")).append(a.name()).append("\n");
         }
-        for (Actor a : actors) {
-            if (a.getKind() != ActorKind.FACTION) continue;
-            sb.append(PromptLabels.get("knowledge_base.042")).append(a.getId()).append(PromptLabels.get("knowledge_base.038")).append(a.getName()).append("\n");
+        for (ActorView a : actorReader.factions()) {
+            sb.append(PromptLabels.get("knowledge_base.042")).append(a.id()).append(PromptLabels.get("knowledge_base.038")).append(a.name()).append("\n");
         }
         for (TextBlock tb : textBlockRepo.findAll()) {
             if ("lore".equals(tb.getField()) && tb.getOwnerId() != null && tb.getOwnerId().startsWith("i_")) {
@@ -200,21 +194,21 @@ public class KnowledgeBase {
                 sb.append(PromptLabels.get("knowledge_base.043")).append(tb.getOwnerId().substring(2)).append(PromptLabels.get("knowledge_base.038")).append(first).append("\n");
             }
         }
-        for (Actor a : actors) {
-            if (a.getKind() != ActorKind.INDIVIDUAL) continue;
-            Object ro = a.getData().get("role");
-            String role = ro == null ? "" : String.valueOf(ro);
+        for (ActorView a : actorReader.allIndividuals()) {
+            String role = a.data().role();
             if (role.length() > 28) role = role.substring(0, 28) + PromptLabels.get("knowledge_base.034");
-            boolean known = Boolean.TRUE.equals(a.getData().get("known")) || "true".equalsIgnoreCase(String.valueOf(a.getData().get("known")));
+            boolean known = a.data().known();
             // 未识破角色只展示公开称呼与公开身份，不把真名/隐藏身份直接给到资料目录
-            String shownName = a.getName();
+            String shownName = a.name();
             if (!known) {
-                Object pn = null;
-                if (a.getData().get("publicInfo") instanceof Map<?, ?> pi) pn = pi.get("publicName");
-                if (pn == null && a.getData().get("publicName") != null) pn = a.getData().get("publicName");
+                Object pn = a.data().publicInfo().get("publicName");
+                if (pn == null) {
+                    String topPublicName = a.data().publicName();
+                    if (!topPublicName.isBlank()) pn = topPublicName;
+                }
                 if (pn != null && !String.valueOf(pn).isBlank()) shownName = String.valueOf(pn);
             }
-            sb.append(PromptLabels.get("knowledge_base.044")).append(a.getId()).append(PromptLabels.get("knowledge_base.038")).append(shownName);
+            sb.append(PromptLabels.get("knowledge_base.044")).append(a.id()).append(PromptLabels.get("knowledge_base.038")).append(shownName);
             if (known) sb.append(PromptLabels.get("knowledge_base.045")).append(protagonist).append(PromptLabels.get("knowledge_base.046")); else sb.append(PromptLabels.get("knowledge_base.047"));
             if (!role.isBlank()) sb.append(PromptLabels.get("knowledge_base.007")).append(role).append(PromptLabels.get("knowledge_base.048"));
             sb.append("\n");
@@ -224,8 +218,8 @@ public class KnowledgeBase {
 
     /** 当前主角角色名（由 Control.PLAYER 的角色卡决定；自定义主角后自动跟随 Actor.name） */
     private String protagonistName() {
-        for (Actor a : actorRepo.findAll()) {
-            if (a.getControl() == Control.PLAYER && a.getName() != null && !a.getName().isBlank()) return a.getName();
+        for (ActorView a : actorReader.allIndividuals()) {
+            if (a.control() == Control.PLAYER && a.name() != null && !a.name().isBlank()) return a.name();
         }
         return PromptLabels.get("knowledge_base.049");
     }

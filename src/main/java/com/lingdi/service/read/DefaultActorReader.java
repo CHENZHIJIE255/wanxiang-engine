@@ -44,6 +44,11 @@ public class DefaultActorReader implements ActorReader {
         return actorRepo.findByKind(ActorKind.REGION).stream().map(this::toView).toList();
     }
 
+    @Override
+    public List<ActorView> factions() {
+        return actorRepo.findByKind(ActorKind.FACTION).stream().map(this::toView).toList();
+    }
+
     private boolean matchesAlias(Actor actor, String key) {
         ActorData data = ActorData.of(actor);
         if (!data.publicName().isBlank() && key.equalsIgnoreCase(data.publicName())) return true;

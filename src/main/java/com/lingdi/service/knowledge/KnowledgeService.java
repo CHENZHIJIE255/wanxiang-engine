@@ -21,6 +21,7 @@ import com.lingdi.repo.WorldFactRepo;
 import com.lingdi.service.ActorDisplayNameResolver;
 import com.lingdi.service.ActorImpressionResolver;
 import com.lingdi.service.character.CharacterDataSupport;
+import com.lingdi.service.read.ActorReader;
 import com.lingdi.service.read.ActorView;
 import com.lingdi.service.state.ActorData;
 import com.lingdi.service.state.SaveStateData;
@@ -57,6 +58,7 @@ public class KnowledgeService {
     private final WorldFactRepo worldFactRepo;
     private final EventRepo eventRepo;
     private final ActorRepo actorRepo;
+    private final ActorReader actorReader;
     private final ObjectMapper om;
     private final SecretStateStore secretStateStore;
     private final SecretAuthorizationPolicy secretAuthorizationPolicy;
@@ -227,12 +229,12 @@ public class KnowledgeService {
 
     public List<Map<String, Object>> allSecretDescriptors() {
         List<Map<String, Object>> out = new ArrayList<>();
-        for (Actor a : actorRepo.findAll()) {
-            if (a.getKind() != ActorKind.INDIVIDUAL) continue;
-            for (Map<String, Object> s : secretsOf(a)) {
+        for (ActorView a : actorReader.allIndividuals()) {
+            if (a.kind() != ActorKind.INDIVIDUAL) continue;
+            for (Map<String, Object> s : secretsOfView(a)) {
                 Map<String, Object> copy = new LinkedHashMap<>(s);
-                copy.put("ownerId", a.getId());
-                copy.put("ownerName", a.getName());
+                copy.put("ownerId", a.id());
+                copy.put("ownerName", a.name());
                 out.add(copy);
             }
         }
@@ -426,13 +428,13 @@ public class KnowledgeService {
      */
     public String relevantSummaryFor(String actorId, String summary) {
         if (actorId == null || summary == null || summary.isBlank()) return "";
-        Actor self = actorRepo.findById(actorId).orElse(null);
+        ActorView self = actorReader.find(actorId).orElse(null);
         if (self == null) return "";
         Set<String> selfTokens = new LinkedHashSet<>();
         addNameTokens(selfTokens, self);
         Set<String> allTokens = new LinkedHashSet<>();
-        for (Actor a : actorRepo.findAll()) {
-            if (a.getKind() == ActorKind.INDIVIDUAL) addNameTokens(allTokens, a);
+        for (ActorView a : actorReader.allIndividuals()) {
+            if (a.kind() == ActorKind.INDIVIDUAL) addNameTokens(allTokens, a);
         }
         if (selfTokens.isEmpty()) return "";
         List<String> keptClauses = new ArrayList<>();
@@ -461,14 +463,14 @@ public class KnowledgeService {
         return false;
     }
 
-    private void addNameTokens(Set<String> tokens, Actor a) {
+    private void addNameTokens(Set<String> tokens, ActorView a) {
         if (a == null) return;
-        addToken(tokens, a.getName());
-        Map<String, Object> pub = publicInfo(a);
+        addToken(tokens, a.name());
+        Map<String, Object> pub = publicInfoView(a);
         addToken(tokens, pub.get("publicName"));
         Object aliases = pub.get("aliases");
         if (aliases instanceof List<?> l) for (Object o : l) addToken(tokens, o);
-        addToken(tokens, secretInfo(a).get("trueName"));
+        addToken(tokens, secretInfoView(a).get("trueName"));
     }
 
     private static void addToken(Set<String> tokens, Object v) {
@@ -501,8 +503,8 @@ public class KnowledgeService {
         Map<String, Object> imps = impressionsOf(actorId, st);
         for (Map.Entry<String, Object> en : imps.entrySet()) {
             if (!(en.getValue() instanceof Map<?, ?> im)) continue;
-            Actor subject = actorRepo.findById(en.getKey()).orElse(null);
-            String who = subject == null ? en.getKey() : displayNameFor(actorId, subject);
+            ActorView subject = actorReader.find(en.getKey()).orElse(null);
+            String who = subject == null ? en.getKey() : displayNameForView(actorId, subject);
             String att = im.get("attitude") == null ? "neutral" : String.valueOf(im.get("attitude"));
             String sum = im.get("summary") == null ? "" : String.valueOf(im.get("summary"));
             StringBuilder line = new StringBuilder("印象[").append(who).append("｜").append(att).append("]：").append(sum);
