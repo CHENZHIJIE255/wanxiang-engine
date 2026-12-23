@@ -10,6 +10,8 @@ import com.wanxiang.engine.entity.Scope;
 import com.wanxiang.engine.repo.EventActorRepo;
 import com.wanxiang.engine.repo.EventRepo;
 import com.wanxiang.engine.service.prompt.PromptLabels;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.turn.TurnStateApplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -45,7 +47,7 @@ public class ScheduledEventService {
     private final IdGen idGen;
     private final EventRepo eventRepo;
     private final EventActorRepo eventActorRepo;
-    private final ActorDirectory actorDirectory;
+    private final ActorReader actorReader;
     private final TurnStateApplier turnStateApplier;
     private final WorldIntentService worldIntentService;
 
@@ -356,7 +358,7 @@ public class ScheduledEventService {
         if (raw == null) return;
         String key = String.valueOf(raw).trim();
         if (key.isEmpty()) return;
-        String id = actorDirectory.resolveActor(key);
+        String id = actorReader.find(key).map(ActorView::id).orElse(null);
         if (id != null && !id.isBlank()) ids.add(id);
     }
 

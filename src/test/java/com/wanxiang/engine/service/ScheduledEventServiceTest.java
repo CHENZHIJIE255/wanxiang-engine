@@ -6,7 +6,10 @@ import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.EventActor;
 import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.repo.EventActorRepo;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.DefaultActorReader;
 import com.wanxiang.engine.repo.EventRepo;
 import com.wanxiang.engine.service.turn.TurnStateApplier;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,6 +21,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -33,7 +37,7 @@ class ScheduledEventServiceTest {
 
     private final ObjectMapper om = new ObjectMapper();
     private Actor hero;
-    private ActorDirectory directory;
+    private ActorReader actorReader;
     private EventRepo eventRepo;
     private EventActorRepo eventActorRepo;
     private TurnStateApplier turnStateApplier;
@@ -44,17 +48,15 @@ class ScheduledEventServiceTest {
     @BeforeEach
     void setUp() {
         hero = Actor.builder().id("c_hero").name("沈砚").kind(ActorKind.INDIVIDUAL).control(Control.PLAYER).data(new HashMap<>()).build();
-        directory = mock(ActorDirectory.class);
-        when(directory.resolveActor(anyString())).thenAnswer(inv -> {
-            String key = inv.getArgument(0);
-            if (hero.getId().equals(key) || hero.getName().equals(key)) return hero.getId();
-            return null;
-        });
+        ActorRepo actorRepo = mock(ActorRepo.class);
+        when(actorRepo.findById(hero.getId())).thenReturn(Optional.of(hero));
+        when(actorRepo.findByName(hero.getName())).thenReturn(Optional.of(hero));
+        actorReader = new DefaultActorReader(actorRepo);
         eventRepo = mock(EventRepo.class);
         eventActorRepo = mock(EventActorRepo.class);
         turnStateApplier = mock(TurnStateApplier.class);
         worldIntentService = mock(WorldIntentService.class);
-        service = new ScheduledEventService(om, new IdGen(), eventRepo, eventActorRepo, directory,
+        service = new ScheduledEventService(om, new IdGen(), eventRepo, eventActorRepo, actorReader,
                 turnStateApplier, worldIntentService);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("turnNo", 0);

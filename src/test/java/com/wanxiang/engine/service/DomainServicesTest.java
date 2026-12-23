@@ -51,6 +51,19 @@ class DomainServicesTest {
                 .templates(new ArrayList<>()).data(data).build();
     }
 
+    private com.wanxiang.engine.service.read.ActorReader actorReader(Actor... actors) {
+        ActorRepo repo = mock(ActorRepo.class);
+        for (Actor a : actors) {
+            when(repo.findById(a.getId())).thenReturn(Optional.of(a));
+            if (a.getName() != null) when(repo.findByName(a.getName())).thenReturn(Optional.of(a));
+            for (String alias : com.wanxiang.engine.service.state.ActorData.of(a).aliases()) {
+                when(repo.findByName(alias)).thenReturn(Optional.of(a));
+            }
+        }
+        when(repo.findAll()).thenReturn(java.util.Arrays.asList(actors));
+        return new DefaultActorReader(repo);
+    }
+
     private SaveState save() {
         Map<String, Object> data = new HashMap<>();
         data.put("activeArc", ARC);
@@ -94,11 +107,11 @@ class DomainServicesTest {
         Actor remote = actor("c_remote", "Remote");
         ally.getData().put("transient", true);
         remote.getData().put("transient", true);
-        ActorDirectory dir = mock(ActorDirectory.class);
-        when(dir.find("AllyAlias")).thenReturn(ally);
-        when(dir.find("Remote")).thenReturn(remote);
-        when(dir.find("Unknown")).thenReturn(null);
-        PartyStateService svc = new PartyStateService(dir);
+        Actor allyWithAlias = actor("c_ally", "Ally", "AllyAlias");
+        allyWithAlias.getData().put("transient", true);
+        Actor remoteWithAlias = actor("c_remote", "Remote");
+        remoteWithAlias.getData().put("transient", true);
+        PartyStateService svc = new PartyStateService(actorReader(allyWithAlias, remoteWithAlias));
 
         SaveState st = save();
         svc.applyPartyStatus(st, om.readTree(
@@ -114,9 +127,7 @@ class DomainServicesTest {
 
     @Test void applyPartyStatusIgnoresPlayerActor() throws Exception {
         Actor hero = actor(PLAYER, "Hero");
-        ActorDirectory dir = mock(ActorDirectory.class);
-        when(dir.find("Hero")).thenReturn(hero);
-        PartyStateService svc = new PartyStateService(dir);
+        PartyStateService svc = new PartyStateService(actorReader(hero));
         SaveState st = save();
         svc.applyPartyStatus(st, om.readTree("{\"Hero\":{\"mode\":\"remote\",\"where\":\"somewhere\"}}"));
         Map<?, ?> pst = (Map<?, ?>) st.getData().get("partyStatus");
@@ -126,9 +137,7 @@ class DomainServicesTest {
     @Test void applyPartyStatusGoneRemovesEntry() throws Exception {
         Actor ally = actor("c_ally", "Ally");
         ally.getData().put("transient", true);
-        ActorDirectory dir = mock(ActorDirectory.class);
-        when(dir.find("Ally")).thenReturn(ally);
-        PartyStateService svc = new PartyStateService(dir);
+        PartyStateService svc = new PartyStateService(actorReader(ally));
 
         SaveState st = save();
         svc.applyPartyStatus(st, om.readTree("{\"Ally\":{\"mode\":\"away\",\"where\":\"watching\"}}"));
@@ -140,9 +149,7 @@ class DomainServicesTest {
     @Test void mergedPartyStatusOverlaysWithoutMutatingSave() throws Exception {
         Actor ally = actor("c_ally", "Ally");
         ally.getData().put("transient", true);
-        ActorDirectory dir = mock(ActorDirectory.class);
-        when(dir.find("Ally")).thenReturn(ally);
-        PartyStateService svc = new PartyStateService(dir);
+        PartyStateService svc = new PartyStateService(actorReader(ally));
         SaveState st = save();
         svc.applyPartyStatus(st, om.readTree("{\"Ally\":{\"mode\":\"away\",\"where\":\"watching\"}}"));
 
@@ -156,9 +163,7 @@ class DomainServicesTest {
 
     @Test void applyPartyStatusGoneKeepsPartyMemberAway() throws Exception {
         Actor ally = actor("c_ally", "Ally");
-        ActorDirectory dir = mock(ActorDirectory.class);
-        when(dir.find("Ally")).thenReturn(ally);
-        PartyStateService svc = new PartyStateService(dir);
+        PartyStateService svc = new PartyStateService(actorReader(ally));
         SaveState st = save();
         st.getData().put("party", new ArrayList<>(List.of("c_ally")));
 
@@ -171,9 +176,7 @@ class DomainServicesTest {
 
     @Test void applyPartyStatusIgnoresNonPartyNonTransientActor() throws Exception {
         Actor suspect = actor("c_suspect", "Suspect");
-        ActorDirectory dir = mock(ActorDirectory.class);
-        when(dir.find("Suspect")).thenReturn(suspect);
-        PartyStateService svc = new PartyStateService(dir);
+        PartyStateService svc = new PartyStateService(actorReader(suspect));
         SaveState st = save();
         svc.applyPartyStatus(st, om.readTree("{\"Suspect\":{\"mode\":\"with\",\"where\":\"in carriage\"}}"));
         assertTrue(((Map<?, ?>) st.getData().get("partyStatus")).isEmpty());
@@ -411,14 +414,7 @@ class DomainServicesTest {
     private FactValidator factValidator() {
         Actor hero = actor(PLAYER, "Hero");
         Actor ally = actor("c_ally", "Ally", "AllyAlias");
-        ActorDirectory dir = mock(ActorDirectory.class);
-        when(dir.find(anyString())).thenAnswer(inv -> {
-            String key = inv.getArgument(0);
-            if (key.equals(PLAYER) || key.equals("Hero")) return hero;
-            if (key.equals("c_ally") || key.equals("Ally") || key.equals("AllyAlias")) return ally;
-            return null;
-        });
-        return new FactValidator(dir);
+        return new FactValidator(actorReader(hero, ally));
     }
 
     @Test void factValidatorRejectsEmpty() throws Exception {
@@ -710,12 +706,11 @@ class DomainServicesTest {
         IdGen idGen = mock(IdGen.class);
         AtomicInteger seq = new AtomicInteger();
         when(idGen.next(anyString())).thenAnswer(inv -> inv.getArgument(0) + "_" + seq.incrementAndGet());
-        ActorDirectory dir = mock(ActorDirectory.class);
-        when(dir.find(anyString())).thenAnswer(inv -> {
-            Object key = inv.getArgument(0);
-            return actors.get(String.valueOf(key));
-        });
-        return new WorldIntentService(arcRepo, eventRepo, idGen, dir);
+        ActorRepo actorRepo = mock(ActorRepo.class);
+        when(actorRepo.findById(anyString())).thenAnswer(inv -> Optional.ofNullable(actors.get((String) inv.getArgument(0))));
+        when(actorRepo.findByName(anyString())).thenAnswer(inv -> Optional.ofNullable(actors.get((String) inv.getArgument(0))));
+        when(actorRepo.findAll()).thenReturn(new ArrayList<>(actors.values()));
+        return new WorldIntentService(arcRepo, eventRepo, idGen, new DefaultActorReader(actorRepo));
     }
 
     private WorldIntentService threatEngine(Arc arc, List<Event> saved) {

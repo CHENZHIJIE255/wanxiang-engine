@@ -1,9 +1,11 @@
 package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.SaveState;
 import com.wanxiang.engine.service.prompt.PromptLabels;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
+import com.wanxiang.engine.service.state.SaveStateData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -24,7 +26,7 @@ public class PartyStateService {
     private static final Pattern PARTY_WHERE =
             Pattern.compile(PromptLabels.get("party_state.001"));
 
-    private final ActorDirectory actorDirectory;
+    private final ActorReader actorReader;
 
     /**
      * 归一化 party_status 的 mode/where：模型常把 "with"/"left"/"remote" 写进 where，
@@ -72,7 +74,9 @@ public class PartyStateService {
             for (Map.Entry<?, ?> en : old.entrySet()) {
                 if (!(en.getValue() instanceof Map<?, ?> em)) continue;
                 String key = String.valueOf(en.getKey());
-                if (key.equals(st.getPlayerId()) || key.equals(actorDirectory.nameOf(st.getPlayerId()))) continue;
+                String playerId = st.getPlayerId();
+                String playerName = playerId == null ? null : actorReader.find(playerId).map(ActorView::name).orElse(playerId);
+                if (key.equals(playerId) || key.equals(playerName)) continue;
                 Map<String, Object> entry = new LinkedHashMap<>();
                 for (Map.Entry<?, ?> f : em.entrySet()) entry.put(String.valueOf(f.getKey()), f.getValue());
                 all.put(key, entry);
@@ -84,34 +88,32 @@ public class PartyStateService {
     }
 
     private boolean isPartyMember(SaveState st, String actorId) {
-        return st.getData().get("party") instanceof List<?> party
-                && party.stream().anyMatch(id -> actorId.equals(String.valueOf(id)));
+        return SaveStateData.of(st).party().contains(actorId);
     }
 
-    private boolean isTransientActor(Actor a) {
-        Object t = a.getData().get("transient");
-        return Boolean.TRUE.equals(t) || "true".equalsIgnoreCase(String.valueOf(t));
+    private boolean isTransientActor(ActorView a) {
+        return a.transientActor();
     }
 
     /** 清理历史残留：主角自己、未登记角色、以及既非队伍成员又非临时随从的 NPC */
     private void purgeInvalidEntries(SaveState st, Map<String, Object> all) {
         for (String key : new ArrayList<>(all.keySet())) {
-            Actor a = actorDirectory.find(key);
-            if (a == null || a.getId().equals(st.getPlayerId())) { all.remove(key); continue; }
-            if (!isPartyMember(st, a.getId()) && !isTransientActor(a)) all.remove(key);
+            ActorView a = actorReader.find(key).orElse(null);
+            if (a == null || a.id().equals(st.getPlayerId())) { all.remove(key); continue; }
+            if (!isPartyMember(st, a.id()) && !isTransientActor(a)) all.remove(key);
         }
     }
 
     private void applyStatusTo(SaveState st, Map<String, Object> all, JsonNode ps) {
         ps.fields().forEachRemaining(e -> {
-            Actor actor = actorDirectory.find(e.getKey());
+            ActorView actor = actorReader.find(e.getKey()).orElse(null);
             if (actor == null) { log.warn(PromptLabels.get("party_state.016"), e.getKey()); return; }
-            if (actor.getId().equals(st.getPlayerId())) {
+            if (actor.id().equals(st.getPlayerId())) {
                 log.warn(PromptLabels.get("party_state.017"), e.getKey());
                 return;
             }
-            String name = actor.getName();
-            if (!isPartyMember(st, actor.getId()) && !isTransientActor(actor)) {
+            String name = actor.name();
+            if (!isPartyMember(st, actor.id()) && !isTransientActor(actor)) {
                 log.warn(PromptLabels.get("party_state.018"), e.getKey());
                 return;
             }
@@ -133,7 +135,7 @@ public class PartyStateService {
             }
             Map<String, Object> entry = new LinkedHashMap<>();
             if ("gone".equals(norm[0])) {
-                if (isPartyMember(st, actor.getId())) {
+                if (isPartyMember(st, actor.id())) {
                     // 正式队友不会因为 gone 被删除后回退成默认“随行”，而是保持“不在身边”
                     entry.put("mode", "away");
                     entry.put("where", where);

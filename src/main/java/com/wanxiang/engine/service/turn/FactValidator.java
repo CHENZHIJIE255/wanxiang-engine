@@ -3,8 +3,8 @@ package com.wanxiang.engine.service.turn;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.wanxiang.engine.entity.Actor;
-import com.wanxiang.engine.service.ActorDirectory;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -24,14 +24,14 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class FactValidator {
 
-    private final ActorDirectory actorDirectory;
+    private final ActorReader actorReader;
 
     /** 返回 null 表示通过；否则返回给模型看的修正说明 */
     public String validateAndNormalizeFacts(JsonNode facts, JsonNode deltas, String playerId) {
         if (facts == null || !facts.isArray()) return PromptLabels.get("fact_validator.001");
-        Actor playerActor = actorDirectory.find(playerId);
-        String playerName = playerActor == null || playerActor.getName() == null || playerActor.getName().isBlank()
-                ? PromptLabels.get("fact_validator.002") : playerActor.getName();
+        ActorView playerActor = actorReader.find(playerId).orElse(null);
+        String playerName = playerActor == null || playerActor.name() == null || playerActor.name().isBlank()
+                ? PromptLabels.get("fact_validator.002") : playerActor.name();
         if (facts.isEmpty()) return PromptLabels.get("fact_validator.003") + playerName + PromptLabels.get("fact_validator.004");
         boolean hasPlayerFact = false;
         Set<String> pending = new HashSet<>();
@@ -52,7 +52,7 @@ public class FactValidator {
                 problems.append(PromptLabels.get("fact_validator.010")).append(actor).append(PromptLabels.get("fact_validator.011"));
                 continue;
             }
-            Actor a = actorDirectory.find(actor);
+            ActorView a = actorReader.find(actor).orElse(null);
             if (a == null) {
                 if (pending.contains(actor)) {
                     // 本回合 new_actors 里刚登记，下一步落库；先规范感知者与玩家视角
@@ -64,10 +64,10 @@ public class FactValidator {
                 problems.append(PromptLabels.get("fact_validator.012")).append(actor).append(PromptLabels.get("fact_validator.013"));
                 continue;
             }
-            fact.put("actor", a.getId());
-            if (fact.path("name").asText("").isBlank()) fact.put("name", a.getName());
-            normalizePerception(fact, a.getId(), a.getName(), playerId);
-            if (a.getId().equals(playerId)) hasPlayerFact = true;
+            fact.put("actor", a.id());
+            if (fact.path("name").asText("").isBlank()) fact.put("name", a.name());
+            normalizePerception(fact, a.id(), a.name(), playerId);
+            if (a.id().equals(playerId)) hasPlayerFact = true;
         }
         if (!hasPlayerFact) {
             problems.append(PromptLabels.get("fact_validator.014")).append(playerName).append(PromptLabels.get("fact_validator.015")).append(playerId)
@@ -83,11 +83,11 @@ public class FactValidator {
         for (JsonNode f : facts) {
             if (!f.isObject()) continue;
             ObjectNode fact = (ObjectNode) f;
-            Actor a = actorDirectory.find(fact.path("actor").asText(""));
+            ActorView a = actorReader.find(fact.path("actor").asText("")).orElse(null);
             if (a == null) continue;
-            fact.put("actor", a.getId());
-            if (fact.path("name").asText("").isBlank()) fact.put("name", a.getName());
-            normalizePerception(fact, a.getId(), a.getName(), playerId);
+            fact.put("actor", a.id());
+            if (fact.path("name").asText("").isBlank()) fact.put("name", a.name());
+            normalizePerception(fact, a.id(), a.name(), playerId);
         }
     }
 
@@ -100,8 +100,8 @@ public class FactValidator {
             for (JsonNode n : fact.path("perceived_by")) {
                 String raw = n.asText("").trim();
                 if (raw.isEmpty()) continue;
-                Actor o = actorDirectory.find(raw);
-                if (o != null) observers.add(o.getId());
+                ActorView o = actorReader.find(raw).orElse(null);
+                if (o != null) observers.add(o.id());
             }
         }
         if (vis.isBlank()) vis = hadPerceived ? (observers.contains(playerId) ? "full" : "hidden") : "full";

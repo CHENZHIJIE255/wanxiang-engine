@@ -1,7 +1,6 @@
 package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.Arc;
 import com.wanxiang.engine.entity.Event;
 import com.wanxiang.engine.entity.SaveState;
@@ -9,6 +8,8 @@ import com.wanxiang.engine.entity.Scope;
 import com.wanxiang.engine.repo.ArcRepo;
 import com.wanxiang.engine.repo.EventRepo;
 import com.wanxiang.engine.service.prompt.PromptLabels;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -33,7 +34,7 @@ public class WorldIntentService {
     private final ArcRepo arcRepo;
     private final EventRepo eventRepo;
     private final IdGen idGen;
-    private final ActorDirectory actorDirectory;
+    private final ActorReader actorReader;
 
     /** 反派自主推进：每个威胁按“每小时一步”往前走，被擒/死亡则冻结；走到头直接触发失败结局 */
     @SuppressWarnings("unchecked")
@@ -97,7 +98,7 @@ public class WorldIntentService {
                 .count();
         for (JsonNode n : arr) {
             if (!n.isObject()) continue;
-            Actor owner = actorDirectory.find(n.path("owner").asText(""));
+            ActorView owner = actorReader.find(n.path("owner").asText("")).orElse(null);
             if (owner == null) {
                 log.warn(PromptLabels.get("world_intent.008"), n.path("owner").asText(""));
                 continue;
@@ -106,11 +107,11 @@ public class WorldIntentService {
             if (goal.isBlank()) continue;
             boolean duplicate = intents.values().stream().anyMatch(v -> v instanceof Map<?, ?> m
                     && "active".equals(statusOf(m))
-                    && owner.getName().equals(String.valueOf(m.get("owner")))
+                    && owner.name().equals(String.valueOf(m.get("owner")))
                     && goal.equals(String.valueOf(m.get("goal"))));
             if (duplicate) continue;
             if (active >= MAX_ACTIVE_INTENTS) {
-                log.warn(PromptLabels.get("world_intent.009"), MAX_ACTIVE_INTENTS, owner.getName(), goal);
+                log.warn(PromptLabels.get("world_intent.009"), MAX_ACTIVE_INTENTS, owner.name(), goal);
                 break;
             }
             List<String> steps = new ArrayList<>();
@@ -128,8 +129,8 @@ public class WorldIntentService {
 
             Map<String, Object> im = new LinkedHashMap<>();
             im.put("id", idGen.next("in"));
-            im.put("owner", owner.getName());
-            im.put("ownerId", owner.getId());
+            im.put("owner", owner.name());
+            im.put("ownerId", owner.id());
             im.put("goal", goal);
             im.put("steps", steps);
             im.put("step", 0);
@@ -205,8 +206,8 @@ public class WorldIntentService {
             if (!u.isObject()) continue;
             String id = u.path("id").asText("").trim();
             String ownerRaw = u.path("owner").asText("").trim();
-            Actor owner = ownerRaw.isBlank() ? null : actorDirectory.find(ownerRaw);
-            String ownerName = owner != null ? owner.getName() : ownerRaw;
+            ActorView owner = ownerRaw.isBlank() ? null : actorReader.find(ownerRaw).orElse(null);
+            String ownerName = owner != null ? owner.name() : ownerRaw;
             String goal = u.path("goal").asText("").trim();
             String statusRaw = u.path("status").asText("").trim().toLowerCase();
             Integer wantedStep = u.has("step") && u.path("step").isNumber() ? u.path("step").asInt() : null;
