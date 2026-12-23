@@ -309,6 +309,18 @@ public final class SaveStateData {
         mutableRaw().put("partyStatus", map(status));
     }
 
+    public void reactionNotices(List<String> notices) {
+        mutableRaw().put("reactionNotices", copyStringList(notices));
+    }
+
+    public void eventReactionsFired(Collection<String> fired) {
+        mutableRaw().put("eventReactionsFired", copyStringList(fired));
+    }
+
+    public void stallGuard(Map<String, Object> guard) {
+        mutableRaw().put("stallGuard", map(guard));
+    }
+
     public void anchorsFired(List<String> anchors) {
         mutableRaw().put("anchorsFired", copyStringList(anchors));
     }

@@ -6,6 +6,7 @@ import com.wanxiang.engine.entity.SaveState;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
+import com.wanxiang.engine.service.state.SaveStateData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -320,8 +321,8 @@ public class SideQuestService {
     @SuppressWarnings("unchecked")
     public String contextBlock(SaveState st) {
         if (st == null) return "";
-        Map<String, Object> gates = st.getData().get(GATES_KEY) instanceof Map<?, ?> gm ? (Map<String, Object>) gm : Map.of();
-        Map<String, Object> quests = st.getData().get(QUESTS_KEY) instanceof Map<?, ?> qm ? (Map<String, Object>) qm : Map.of();
+        Map<String, Object> gates = SaveStateData.of(st).gates();
+        Map<String, Object> quests = SaveStateData.of(st).sideQuests();
         if (gates.isEmpty() && quests.isEmpty()) return "";
         StringBuilder sb = new StringBuilder();
         if (!gates.isEmpty()) {
@@ -374,7 +375,7 @@ public class SideQuestService {
 
     public String narrativeBlock(SaveState st) {
         if (st == null) return "";
-        Map<?, ?> quests = st.getData().get(QUESTS_KEY) instanceof Map<?, ?> qm ? qm : Map.of();
+        Map<?, ?> quests = SaveStateData.of(st).sideQuests();
         List<Map<String, Object>> active = new ArrayList<>();
         List<Map<String, Object>> ended = new ArrayList<>();
         for (Object o : quests.values()) {
@@ -398,7 +399,7 @@ public class SideQuestService {
     @SuppressWarnings("unchecked")
     public List<Map<String, Object>> publicQuests(SaveState st) {
         if (st == null) return List.of();
-        Map<String, Object> quests = st.getData().get(QUESTS_KEY) instanceof Map<?, ?> qm ? (Map<String, Object>) qm : Map.of();
+        Map<String, Object> quests = SaveStateData.of(st).sideQuests();
         List<Map<String, Object>> list = new ArrayList<>();
         for (Object o : quests.values()) {
             if (!(o instanceof Map<?, ?> q)) continue;

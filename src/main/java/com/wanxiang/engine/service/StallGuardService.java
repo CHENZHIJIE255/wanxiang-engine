@@ -6,6 +6,7 @@ import com.wanxiang.engine.entity.SaveState;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
+import com.wanxiang.engine.service.state.SaveStateData;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -36,12 +37,7 @@ public class StallGuardService {
     /** 回合结束时调用：根据本回合玩家输入与事实层结果更新卡死计数 */
     public void recordTurn(SaveState st, String input, String narration, JsonNode facts, JsonNode deltas) {
         if (st == null) return;
-        Map<String, Object> guard = new LinkedHashMap<>();
-        if (st.getData().get("stallGuard") instanceof Map<?, ?> m) {
-            for (Map.Entry<?, ?> e : m.entrySet()) {
-                if (e.getKey() != null) guard.put(String.valueOf(e.getKey()), e.getValue());
-            }
-        }
+        Map<String, Object> guard = new LinkedHashMap<>(SaveStateData.of(st).stallGuard());
         String inputKey = normalizeInput(input);
         int repeat = 0;
         if (!inputKey.isBlank()) {
@@ -66,20 +62,20 @@ public class StallGuardService {
         guard.put("blockedStreak", streak);
         guard.put("lastInputKey", inputKey);
         guard.put("repeatInputCount", repeat);
-        guard.put("lastTurn", StateData.turnNo(st));
-        st.getData().put("stallGuard", guard);
+        guard.put("lastTurn", SaveStateData.of(st).turnNo());
+        SaveStateData.of(st).stallGuard(guard);
     }
 
     /** 是否处于卡死/重复状态 */
     public boolean isActive(SaveState st) {
-        Map<?, ?> guard = st != null && st.getData().get("stallGuard") instanceof Map<?, ?> m ? m : Map.of();
+        Map<String, Object> guard = st == null ? Map.of() : SaveStateData.of(st).stallGuard();
         return num(guard.get("blockedStreak"), 0) >= 2 || num(guard.get("repeatInputCount"), 0) >= 2;
     }
 
     /** 注入事实层 / 叙事层上下文的防卡死指令；未触发时返回空串 */
     public String directive(SaveState st) {
         if (!isActive(st)) return "";
-        Map<?, ?> guard = st.getData().get("stallGuard") instanceof Map<?, ?> m ? m : Map.of();
+        Map<String, Object> guard = SaveStateData.of(st).stallGuard();
         int streak = num(guard.get("blockedStreak"), 0);
         int repeat = num(guard.get("repeatInputCount"), 0);
         String actor = str(guard.get("lastBlockedActorName"));

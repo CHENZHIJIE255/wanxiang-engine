@@ -3,6 +3,7 @@ package com.wanxiang.engine.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.turn.TurnStateApplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -36,8 +37,9 @@ public class EventReactionService {
         }
         if (summaries.isEmpty()) return;
 
-        Set<String> fired = new LinkedHashSet<>(StateData.stringList(st, "eventReactionsFired"));
-        List<String> notices = StateData.stringList(st, "reactionNotices");
+        SaveStateData stateData = SaveStateData.of(st);
+        Set<String> fired = new LinkedHashSet<>(stateData.eventReactionsFired());
+        List<String> notices = new ArrayList<>(stateData.reactionNotices());
         int idx = 0;
         for (Object o : rules) {
             int i = idx++;
@@ -70,14 +72,14 @@ public class EventReactionService {
             if (once) fired.add(id);
             log.info("事件反应触发：{}", id);
         }
-        st.getData().put("eventReactionsFired", new ArrayList<>(fired));
-        st.getData().put("reactionNotices", notices);
+        stateData.eventReactionsFired(fired);
+        stateData.reactionNotices(notices);
     }
 
     private boolean matches(Object whenObj, SaveState st, List<String> summaries) {
         if (!(whenObj instanceof Map<?, ?> w)) return true;
         if (w.get("flag") != null) {
-            Object raw = StateData.map(st, "flags").get(String.valueOf(w.get("flag")));
+            Object raw = SaveStateData.of(st).flags().get(String.valueOf(w.get("flag")));
             boolean actual = Boolean.TRUE.equals(raw) || "true".equalsIgnoreCase(String.valueOf(raw));
             boolean want = !(w.get("equals") instanceof Boolean b) || b;
             if (actual != want) return false;
