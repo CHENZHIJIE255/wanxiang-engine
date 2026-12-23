@@ -17,6 +17,7 @@ import com.lingdi.repo.TemplateRepo;
 import com.lingdi.repo.WorldFactRepo;
 import com.lingdi.service.knowledge.KnowledgeService;
 import com.lingdi.service.knowledge.ObserverTextSanitizer;
+import com.lingdi.service.read.DefaultActorReader;
 import com.lingdi.service.turn.FactValidator;
 import com.lingdi.service.turn.TurnStateApplier;
 import org.junit.jupiter.api.Test;
@@ -188,19 +189,15 @@ class DomainServicesTest {
 
     // ================= npc_status =================
 
-    private NpcStatusService npcService(List<Actor> store, Map<String, String> canonical) {
-        ActorRepo repo = mock(ActorRepo.class);
-        when(repo.findAll()).thenAnswer(inv -> new ArrayList<>(store));
-        ActorDirectory dir = mock(ActorDirectory.class);
-        when(dir.canonicalName(anyString())).thenAnswer(inv -> {
-            String key = inv.getArgument(0);
-            return canonical.getOrDefault(key, key);
-        });
-        return new NpcStatusService(repo, dir);
-    }
-
     private NpcStatusService npcService(List<Actor> store) {
-        return npcService(store, Map.of());
+        ActorRepo repo = mock(ActorRepo.class);
+        when(repo.findByKind(ActorKind.INDIVIDUAL)).thenAnswer(inv -> new ArrayList<>(store));
+        when(repo.findAll()).thenAnswer(inv -> new ArrayList<>(store));
+        when(repo.findByName(anyString())).thenAnswer(inv -> {
+            String key = inv.getArgument(0);
+            return store.stream().filter(a -> key.equals(a.getName())).findFirst();
+        });
+        return new NpcStatusService(new DefaultActorReader(repo));
     }
 
     @Test void normalizeNpcStatusVariants() {
@@ -214,8 +211,8 @@ class DomainServicesTest {
     }
 
     @Test void applyNpcStatusCanonicalizesAndSkipsIllegal() throws Exception {
-        Actor crow = actor("c_crow", "Crow");
-        NpcStatusService svc = npcService(List.of(crow), Map.of("Alias", "Crow"));
+        Actor crow = actor("c_crow", "Crow", "Alias");
+        NpcStatusService svc = npcService(List.of(crow));
         SaveState st = save();
         svc.applyNpcStatus(st, om.readTree("{\"Alias\":\"制服\",\"Wolf\":\"发呆\"}"), null);
         Map<?, ?> status = (Map<?, ?>) st.getData().get("npcStatus");
@@ -250,11 +247,9 @@ class DomainServicesTest {
     @Test void applyNpcStatusIgnoresLeftForPartyMember() throws Exception {
         Actor ally = actor("c_ally", "Ally");
         ActorRepo repo = mock(ActorRepo.class);
-        when(repo.findAll()).thenReturn(List.of(ally));
-        ActorDirectory dir = mock(ActorDirectory.class);
-        when(dir.find("Ally")).thenReturn(ally);
-        when(dir.canonicalName("Ally")).thenReturn("Ally");
-        NpcStatusService svc = new NpcStatusService(repo, dir);
+        when(repo.findByKind(ActorKind.INDIVIDUAL)).thenReturn(List.of(ally));
+        when(repo.findByName("Ally")).thenReturn(Optional.of(ally));
+        NpcStatusService svc = new NpcStatusService(new DefaultActorReader(repo));
         SaveState st = save();
         st.getData().put("party", new ArrayList<>(List.of("c_ally")));
         svc.applyNpcStatus(st, om.readTree("{\"Ally\":\"left\"}"), null);
@@ -265,9 +260,8 @@ class DomainServicesTest {
     @Test void sanitizeNpcStatusDropsLeftForPartyMember() {
         Actor ally = actor("c_ally", "Ally");
         ActorRepo repo = mock(ActorRepo.class);
-        ActorDirectory dir = mock(ActorDirectory.class);
-        when(dir.find("Ally")).thenReturn(ally);
-        NpcStatusService svc = new NpcStatusService(repo, dir);
+        when(repo.findByName("Ally")).thenReturn(Optional.of(ally));
+        NpcStatusService svc = new NpcStatusService(new DefaultActorReader(repo));
         SaveState st = save();
         st.getData().put("party", new ArrayList<>(List.of("c_ally")));
         st.getData().put("npcStatus", new LinkedHashMap<>(Map.of("Ally", "left")));
@@ -303,7 +297,7 @@ class DomainServicesTest {
         Actor ally = actor("c_ally", "Ally");
         Actor remote = actor("c_remote", "Remote");
         remote.getData().put("remote", true);
-        NpcStatusService svc = npcService(List.of(ally, remote), Map.of("Ally", "Ally", "Remote", "Remote"));
+        NpcStatusService svc = npcService(List.of(ally, remote));
         SaveState st = save();
         st.getData().put("party", new ArrayList<>(List.of("c_ally", "c_remote")));
         svc.autoDetectCaptures(st, "Hero 制服 Ally。Hero 按住 Remote。");
@@ -315,13 +309,10 @@ class DomainServicesTest {
     @Test void applyNpcStatusIgnoresPhysicalStatusForRemoteActor() throws Exception {
         Actor remote = actor("c_remote", "Remote");
         remote.getData().put("remote", true);
-        ActorDirectory dir = mock(ActorDirectory.class);
-        when(dir.find("Remote")).thenReturn(remote);
-        when(dir.isRemote(remote)).thenReturn(true);
-        when(dir.canonicalName("Remote")).thenReturn("Remote");
         ActorRepo repo = mock(ActorRepo.class);
-        when(repo.findAll()).thenReturn(List.of(remote));
-        NpcStatusService svc = new NpcStatusService(repo, dir);
+        when(repo.findByKind(ActorKind.INDIVIDUAL)).thenReturn(List.of(remote));
+        when(repo.findByName("Remote")).thenReturn(Optional.of(remote));
+        NpcStatusService svc = new NpcStatusService(new DefaultActorReader(repo));
         SaveState st = save();
         svc.applyNpcStatus(st, om.readTree("{\"Remote\":\"captured\"}"), null);
         Map<?, ?> status = (Map<?, ?>) st.getData().get("npcStatus");
@@ -379,12 +370,9 @@ class DomainServicesTest {
         Actor wolf = actor("c_wolf", "Wolf");
         wolf.getData().put("publicName", "SuitcaseMan");
         ActorRepo repo = mock(ActorRepo.class);
+        when(repo.findByKind(ActorKind.INDIVIDUAL)).thenReturn(List.of(wolf));
         when(repo.findAll()).thenReturn(List.of(wolf));
-        ActorDirectory dir = mock(ActorDirectory.class);
-        when(dir.find("Wolf")).thenReturn(wolf);
-        when(dir.find("SuitcaseMan")).thenReturn(wolf);
-        when(dir.canonicalName("SuitcaseMan")).thenReturn("Wolf");
-        NpcStatusService svc = new NpcStatusService(repo, dir);
+        NpcStatusService svc = new NpcStatusService(new DefaultActorReader(repo));
         SaveState st = save();
         Map<String, Object> raw = new LinkedHashMap<>();
         raw.put("Wolf", "captured");
