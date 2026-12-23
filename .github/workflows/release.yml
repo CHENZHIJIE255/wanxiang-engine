@@ -35,6 +35,14 @@ jobs:
         run: mvn -B -DskipTests package
       - name: Package Windows portable zip
         run: scripts/package-windows.sh
+      - name: Attest build provenance
+        if: github.event.repository.visibility == 'public'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            target/dist/*.zip
+            target/dist/*.jar
+            target/dist/*.sha256
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
