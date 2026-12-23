@@ -40,7 +40,8 @@ import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:lingdi_view_test;DB_CLOSE_DELAY=-1;NON_KEYWORDS=DAY,HOUR,MINUTE",
         "spring.jpa.hibernate.ddl-auto=validate",
-        "lingdi.llm.mock=true"
+        "lingdi.llm.mock=true",
+        "lingdi.scenario-dir=scenarios/timecop_1924"
 })
 class CharacterKnowledgeViewTest {
 
