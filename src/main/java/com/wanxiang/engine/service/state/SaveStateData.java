@@ -131,6 +131,10 @@ public final class SaveStateData {
         return mapList(raw().get("recentTurns"));
     }
 
+    public List<Map<String, Object>> lastFacts() {
+        return mapList(raw().get("lastFacts"));
+    }
+
     public List<Map<String, Object>> lastOptions() {
         return mapList(raw().get("lastOptions"));
     }

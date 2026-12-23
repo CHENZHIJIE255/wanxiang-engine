@@ -1,6 +1,8 @@
 package com.wanxiang.engine.service;
 
 import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.service.read.ActorView;
+import com.wanxiang.engine.service.state.ActorData;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -51,6 +53,53 @@ public class ActorMentionResolver {
         return null;
     }
 
+    /** 返回 text 中出现的角色视图（按首次出现位置排序）。 */
+    public List<ActorView> mentionedActorsView(String text, Collection<ActorView> actors) {
+        if (text == null || text.isBlank() || actors == null || actors.isEmpty()) return List.of();
+        String lower = text.toLowerCase(Locale.ROOT);
+        List<MentionView> found = new ArrayList<>();
+        for (ActorView actor : actors) {
+            if (actor == null) continue;
+            int index = firstIndexLower(lower, actor);
+            if (index >= 0) found.add(new MentionView(index, actor));
+        }
+        found.sort(Comparator.comparingInt(MentionView::index)
+                .thenComparing(m -> m.actor().id() == null ? "" : m.actor().id()));
+        LinkedHashSet<ActorView> unique = new LinkedHashSet<>();
+        for (MentionView m : found) unique.add(m.actor());
+        return new ArrayList<>(unique);
+    }
+
+    public ActorView firstMentionedView(String text, Collection<ActorView> actors, String excludeActorId) {
+        for (ActorView a : mentionedActorsView(text, actors)) {
+            if (a.id() == null || !a.id().equals(excludeActorId)) return a;
+        }
+        return null;
+    }
+
+    private int firstIndexLower(String lower, ActorView actor) {
+        int best = Integer.MAX_VALUE;
+        for (String token : knownNames(actor)) {
+            if (token.length() < MIN_TOKEN_LENGTH) continue;
+            int idx = lower.indexOf(token);
+            if (idx >= 0 && idx < best) best = idx;
+        }
+        return best == Integer.MAX_VALUE ? -1 : best;
+    }
+
+    public static Set<String> knownNames(ActorView actor) {
+        LinkedHashSet<String> tokens = new LinkedHashSet<>();
+        if (actor == null) return tokens;
+        add(tokens, actor.name());
+        ActorData data = actor.data();
+        add(tokens, data.publicName());
+        for (String alias : data.aliases()) add(tokens, alias);
+        Map<String, Object> pi = data.publicInfo();
+        add(tokens, pi.get("publicName"));
+        addList(tokens, pi.get("aliases"));
+        return tokens;
+    }
+
     public int firstIndex(String text, Actor actor) {
         if (text == null || text.isBlank() || actor == null) return -1;
         return firstIndexLower(text.toLowerCase(Locale.ROOT), actor);
@@ -93,4 +142,5 @@ public class ActorMentionResolver {
     }
 
     private record Mention(int index, Actor actor) {}
+    private record MentionView(int index, ActorView actor) {}
 }

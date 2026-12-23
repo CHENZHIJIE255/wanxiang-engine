@@ -2,7 +2,6 @@ package com.wanxiang.engine.web;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Arc;
 import com.wanxiang.engine.entity.ArcClue;
@@ -11,7 +10,6 @@ import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.Event;
 import com.wanxiang.engine.entity.Memory;
 import com.wanxiang.engine.entity.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.repo.ArcClueRepo;
 import com.wanxiang.engine.repo.ArcNodeRepo;
 import com.wanxiang.engine.repo.ArcRepo;
@@ -23,6 +21,8 @@ import com.wanxiang.engine.service.PrivateMessageService;
 import com.wanxiang.engine.service.SideQuestService;
 import com.wanxiang.engine.service.character.CharacterGoalService;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.state.ActorData;
 import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.turn.TurnPipeline;
@@ -46,7 +46,7 @@ import java.util.Map;
 public class PlayerReadController {
 
     private final SaveRepo saveRepo;
-    private final ActorRepo actorRepo;
+    private final ActorReader actorReader;
     private final EventRepo eventRepo;
     private final EventActorRepo eventActorRepo;
     private final MemoryRepo memoryRepo;
@@ -74,7 +74,7 @@ public class PlayerReadController {
             m.putAll(characterGoalService.publicPlayerState(st));
             m.putAll(privateMessageService.publicPlayerState(st));
         }
-        m.put("actors", actorRepo.count());
+        m.put("actors", actorReader.count());
         m.put("events", eventRepo.count());
         m.put("memories", memoryRepo.count());
         return m;
@@ -92,10 +92,10 @@ public class PlayerReadController {
         m.put("nodes", nodes.size());
         Map<String, String> locations = new LinkedHashMap<>();
         Map<String, String> regionParents = new LinkedHashMap<>();
-        for (Actor a : actorRepo.findByKind(ActorKind.REGION)) {
-            locations.put(a.getId(), a.getName());
-            String pid = ActorData.of(a).parentId();
-            if (!pid.isBlank()) regionParents.put(a.getId(), pid);
+        for (ActorView a : actorReader.regions()) {
+            locations.put(a.id(), a.name());
+            String pid = a.data().parentId();
+            if (!pid.isBlank()) regionParents.put(a.id(), pid);
         }
         m.put("locations", locations);
         // 地区层级：id -> parentId，供玩家界面展示 浙江 › 温州 › 鹿城 面包屑
@@ -135,18 +135,18 @@ public class PlayerReadController {
         Map<?, ?> status = data.npcStatus();
         java.util.Set<String> partyIds = new java.util.HashSet<>(data.party());
         List<Map<String, Object>> people = new ArrayList<>();
-        for (Actor a : actorRepo.findAll()) {
-            if (a.getKind() != ActorKind.INDIVIDUAL) continue;
-            ActorData actorData = ActorData.of(a);
+        for (ActorView a : actorReader.allIndividuals()) {
+            if (a.kind() != ActorKind.INDIVIDUAL) continue;
+            ActorData actorData = a.data();
             boolean known = actorData.known();
             boolean transientActor = actorData.transientActor();
-            if (!known && a.getControl() != Control.PLAYER && !partyIds.contains(a.getId()) && !transientActor) continue;
+            if (!known && a.control() != Control.PLAYER && !partyIds.contains(a.id()) && !transientActor) continue;
             Map<String, Object> p = new LinkedHashMap<>();
             String peopleObserver = st.getPlayerId() == null ? "" : st.getPlayerId();
-            p.put("name", peopleObserver.isBlank() ? a.getName() : knowledgeService.displayNameFor(peopleObserver, a));
+            p.put("name", peopleObserver.isBlank() ? a.name() : knowledgeService.displayNameForView(peopleObserver, a));
             p.put("aliases", actorData.aliases());
-            Object stv = status.get(a.getName());
-            p.put("status", stv == null ? (a.getControl() == Control.PLAYER ? "player" : "free") : stv);
+            Object stv = status.get(a.name());
+            p.put("status", stv == null ? (a.control() == Control.PLAYER ? "player" : "free") : stv);
             p.put("transient", transientActor);
             people.add(p);
         }
@@ -160,8 +160,8 @@ public class PlayerReadController {
             for (Object o : tl) {
                 if (!(o instanceof Map<?, ?> tm)) continue;
                 String name = String.valueOf(tm.get("name"));
-                boolean threatKnown = actorRepo.findByName(name)
-                        .map(a -> ActorData.of(a).known())
+                boolean threatKnown = actorReader.find(name)
+                        .map(a -> a.data().known())
                         .orElse(false);
                 if (!threatKnown) continue;
                 List<?> steps = tm.get("steps") instanceof List<?> sl ? sl : List.of();
@@ -250,7 +250,7 @@ public class PlayerReadController {
     public List<Map<String, Object>> memories(@RequestParam(required = false) String actorId) {
         SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow(() -> new IllegalStateException("No save found"));
         String playerId = st.getPlayerId();
-        String playerName = actorRepo.findById(playerId).map(Actor::getName).orElse(playerId);
+        String playerName = actorReader.find(playerId).map(ActorView::name).orElse(playerId);
         // 公开接口只返回主角自己的记忆，避免把 NPC 的主观记忆/秘密通过 actorId 参数泄露出去
         if (actorId != null && !actorId.isBlank() && !actorId.equals(playerId) && !actorId.equals(playerName)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only view the protagonist's own memories");

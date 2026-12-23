@@ -4,8 +4,10 @@ import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.service.character.CharacterAgentSelector;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
+import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.character.CharacterGoalService;
 import com.wanxiang.engine.service.character.CharacterMemorySlice;
 import com.wanxiang.engine.service.character.CharacterMemoryViewBuilder;
@@ -33,8 +35,7 @@ public class MemoryPrefetchService {
 
     private static final int MAX_PREFETCH_ACTORS = 6;
 
-    private final ActorRepo actorRepo;
-    private final ActorDirectory actorDirectory;
+    private final ActorReader actorReader;
     private final CharacterViewBuilder viewBuilder;
     private final CharacterMemoryViewBuilder memoryViewBuilder;
     private final CharacterGoalService characterGoalService;
@@ -50,17 +51,17 @@ public class MemoryPrefetchService {
         if (st == null) return PrefetchPlan.EMPTY;
         String query = memoryViewBuilder.buildQuery(st, playerInput);
         Set<String> ids = candidateActorIds(st, playerInput);
-        List<Actor> mentioned = mentionedActors(st, playerInput);
+        List<ActorView> mentioned = mentionedActors(st, playerInput);
         Map<String, CharacterMemorySlice> slices = new LinkedHashMap<>();
         for (String id : ids) {
-            Actor actor = actorRepo.findById(id).orElse(null);
-            if (actor == null || actor.getKind() != ActorKind.INDIVIDUAL || actor.getControl() == Control.PLAYER) continue;
+            ActorView actor = actorReader.find(id).orElse(null);
+            if (actor == null || actor.kind() != ActorKind.INDIVIDUAL || actor.control() == Control.PLAYER) continue;
             try {
-                Actor subject = mentionMatcher.firstMentioned(playerInput, mentioned, id);
-                slices.put(id, memoryViewBuilder.buildMemorySlice(st, actor, query,
-                        subject == null ? null : subject.getId()));
+                ActorView subject = mentionMatcher.firstMentionedView(playerInput, mentioned, id);
+                slices.put(id, memoryViewBuilder.buildMemorySliceView(st, actor, query,
+                        subject == null ? null : subject.id()));
             } catch (Exception e) {
-                log.warn("记忆预取失败（{}）：{}", actor.getName(), e.getMessage());
+                log.warn("记忆预取失败（{}）：{}", actor.name(), e.getMessage());
             }
         }
         return new PrefetchPlan(query, Map.copyOf(slices));
@@ -71,8 +72,8 @@ public class MemoryPrefetchService {
         if (actor == null) return CharacterMemorySlice.EMPTY;
         if (plan != null && plan.slices().containsKey(actor.getId())) return plan.slices().get(actor.getId());
         String query = plan != null && plan.query() != null ? plan.query() : playerInput;
-        Actor subject = mentionMatcher.firstMentioned(playerInput, mentionedActors(st, playerInput), actor.getId());
-        return memoryViewBuilder.buildMemorySlice(st, actor, query, subject == null ? null : subject.getId());
+        ActorView subject = mentionMatcher.firstMentionedView(playerInput, mentionedActors(st, playerInput), actor.getId());
+        return memoryViewBuilder.buildMemorySlice(st, actor, query, subject == null ? null : subject.id());
     }
 
     public Set<String> candidateActorIds(SaveState st, String playerInput) {
@@ -86,7 +87,7 @@ public class MemoryPrefetchService {
         }
         addLastFactActors(st, ids);
         for (String onSceneId : viewBuilder.onSceneActorIds(st)) addCandidate(st, ids, onSceneId);
-        for (Actor mentioned : mentionedActors(st, playerInput)) addCandidate(st, ids, mentioned.getId());
+        for (ActorView mentioned : mentionedActors(st, playerInput)) addCandidate(st, ids, mentioned.id());
         List<String> limited = new ArrayList<>();
         for (String id : ids) {
             if (limited.size() >= MAX_PREFETCH_ACTORS) break;
@@ -96,10 +97,7 @@ public class MemoryPrefetchService {
     }
 
     private void addLastFactActors(SaveState st, LinkedHashSet<String> ids) {
-        Object raw = st.getData() == null ? null : st.getData().get("lastFacts");
-        if (!(raw instanceof List<?> facts)) return;
-        for (Object o : facts) {
-            if (!(o instanceof Map<?, ?> f)) continue;
+        for (Map<String, Object> f : SaveStateData.of(st).lastFacts()) {
             addCandidate(st, ids, f.get("actor") == null ? "" : String.valueOf(f.get("actor")));
             if (f.get("perceived_by") instanceof List<?> perceived) {
                 for (Object p : perceived) addCandidate(st, ids, p == null ? "" : String.valueOf(p));
@@ -109,26 +107,25 @@ public class MemoryPrefetchService {
 
     private void addCandidate(SaveState st, LinkedHashSet<String> ids, String raw) {
         if (raw == null || raw.isBlank()) return;
-        Actor a = actorDirectory.find(raw.trim());
+        ActorView a = actorReader.find(raw.trim()).orElse(null);
         if (a == null) return;
-        if (a.getKind() != ActorKind.INDIVIDUAL || a.getControl() == Control.PLAYER) return;
-        if (a.getId().equals(st.getPlayerId())) return;
-        Map<?, ?> status = st.getData().get("npcStatus") instanceof Map<?, ?> m ? m : Map.of();
-        Object stv = status.get(a.getName());
+        if (a.kind() != ActorKind.INDIVIDUAL || a.control() == Control.PLAYER) return;
+        if (a.id().equals(st.getPlayerId())) return;
+        Object stv = SaveStateData.of(st).npcStatus().get(a.name());
         if ("captured".equals(stv) || "dead".equals(stv) || "left".equals(stv)) return;
-        ids.add(a.getId());
+        ids.add(a.id());
     }
 
     /** 玩家输入提到的非玩家 AI 角色（按输入出现位置排序，用于识别“向 A 问 B”的专项记忆目标）。 */
-    public List<Actor> mentionedActors(SaveState st, String input) {
+    public List<ActorView> mentionedActors(SaveState st, String input) {
         if (st == null || input == null || input.isBlank()) return List.of();
-        List<Actor> candidates = new ArrayList<>();
-        for (Actor a : actorRepo.findAll()) {
-            if (a.getKind() != ActorKind.INDIVIDUAL || a.getControl() == Control.PLAYER) continue;
-            if (a.getId().equals(st.getPlayerId())) continue;
+        List<ActorView> candidates = new ArrayList<>();
+        for (ActorView a : actorReader.allIndividuals()) {
+            if (a.kind() != ActorKind.INDIVIDUAL || a.control() == Control.PLAYER) continue;
+            if (a.id().equals(st.getPlayerId())) continue;
             candidates.add(a);
         }
-        return mentionMatcher.mentionedActors(input, candidates);
+        return mentionMatcher.mentionedActorsView(input, candidates);
     }
 
 }

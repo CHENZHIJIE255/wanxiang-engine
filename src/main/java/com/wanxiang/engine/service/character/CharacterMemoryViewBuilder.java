@@ -12,6 +12,7 @@ import com.wanxiang.engine.service.TurnReadContext;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
 import com.wanxiang.engine.service.knowledge.ObserverTextSanitizer;
 import com.wanxiang.engine.service.prompt.PromptLabels;
+import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +23,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -51,12 +53,28 @@ public class CharacterMemoryViewBuilder {
     /** 生成通用记忆切片，并在提供 subjectActorId 时额外取回该观察者关于目标角色的结构化记忆（最多 6 条）。 */
     public CharacterMemorySlice buildMemorySlice(SaveState st, Actor observer, String query, String subjectActorId) {
         if (st == null || observer == null) return CharacterMemorySlice.EMPTY;
-        String observerId = observer.getId();
+        return buildMemorySliceCore(st, observer.getId(),
+                (state, text) -> observerTextSanitizer.sanitizeForObserver(state, observer, text),
+                query, subjectActorId);
+    }
+
+    public CharacterMemorySlice buildMemorySliceView(SaveState st, ActorView observer, String query, String subjectActorId) {
+        if (st == null || observer == null) return CharacterMemorySlice.EMPTY;
+        return buildMemorySliceCore(st, observer.id(),
+                (state, text) -> observerTextSanitizer.sanitizeForObserverView(state, observer, text),
+                query, subjectActorId);
+    }
+
+    private interface ObserverSanitizer {
+        String sanitize(SaveState st, String text);
+    }
+
+    private CharacterMemorySlice buildMemorySliceCore(SaveState st, String observerId, ObserverSanitizer sanitizer,
+                                                      String query, String subjectActorId) {
         TurnReadContext readContext = new TurnReadContext(actorReader, impressionResolver, displayNameResolver);
         List<String> recentEvents = new ArrayList<>();
         for (Event e : knowledgeService.visibleEvents(observerId, 12)) {
-            String rel = observerTextSanitizer.sanitizeForObserver(st, observer,
-                    knowledgeService.relevantSummaryFor(observerId, e.getSummary()));
+            String rel = sanitizer.sanitize(st, knowledgeService.relevantSummaryFor(observerId, e.getSummary()));
             if (!rel.isBlank() && !recentEvents.contains(rel)) recentEvents.add(rel);
         }
         if (recentEvents.size() > RECENT_EVENT_LIMIT) {
@@ -67,7 +85,7 @@ public class CharacterMemoryViewBuilder {
         if (subjectActorId != null && !subjectActorId.isBlank() && !subjectActorId.equals(observerId)) {
             String token = MemoryMetadataService.subjectToken(subjectActorId);
             for (Memory m : memoryRepo.findByActorIdAndSubjectIdsContainingOrderBySalienceDesc(observerId, token)) {
-                String note = sanitizeMemoryNote(st, observer, m);
+                String note = sanitizeMemoryNote(st, observerId, sanitizer, m);
                 if (note == null || subjectMemories.contains(note)) continue;
                 subjectMemories.add(note);
                 if (subjectMemories.size() >= SUBJECT_MEMORY_LIMIT) break;
@@ -79,7 +97,7 @@ public class CharacterMemoryViewBuilder {
         Set<String> seen = new HashSet<>();
         int order = 0;
         for (Memory m : memoryRepo.findByActorIdOrderBySalienceDesc(observerId)) {
-            String note = sanitizeMemoryNote(st, observer, m);
+            String note = sanitizeMemoryNote(st, observerId, sanitizer, m);
             if (note == null || subjectMemories.contains(note) || !seen.add(note)) continue;
             double score = m.getSalience() * 1.5 + (m.isImportant() ? 0.6 : 0.0);
             String lower = note.toLowerCase(Locale.ROOT);
@@ -104,8 +122,7 @@ public class CharacterMemoryViewBuilder {
             ActorView subject = readContext.actor(subjectActorId);
             if (subject != null) {
                 // 标题必须使用观察者视角的称呼并再次脱敏，避免未识破角色真名泄露
-                subjectLabel = observerTextSanitizer.sanitizeForObserver(st, observer,
-                        readContext.displayNameFor(observerId, subject));
+                subjectLabel = sanitizer.sanitize(st, readContext.displayNameFor(observerId, subject));
             }
         }
         return new CharacterMemorySlice(List.copyOf(memories), List.copyOf(recentEvents),
@@ -115,31 +132,31 @@ public class CharacterMemoryViewBuilder {
     /** 当前输入 + 上一回合事实摘要作为记忆相关性查询文本（限制长度，避免把整份上下文带进来）。 */
     public String buildQuery(SaveState st, String playerInput) {
         StringBuilder sb = new StringBuilder(playerInput == null ? "" : playerInput);
-        Object raw = st == null || st.getData() == null ? null : st.getData().get("lastFacts");
-        if (raw instanceof List<?> facts && !facts.isEmpty()) {
-            List<?> tail = facts.size() > 4 ? facts.subList(facts.size() - 4, facts.size()) : facts;
-            for (Object o : tail) {
-                if (!(o instanceof java.util.Map<?, ?> f)) continue;
-                for (String key : List.of("name", "did", "result", "player_sees")) {
-                    Object v = f.get(key);
-                    if (v != null && !String.valueOf(v).isBlank()) sb.append(' ').append(v);
+        if (st != null) {
+            List<Map<String, Object>> facts = SaveStateData.of(st).lastFacts();
+            if (!facts.isEmpty()) {
+                List<Map<String, Object>> tail = facts.size() > 4 ? facts.subList(facts.size() - 4, facts.size()) : facts;
+                for (Map<String, Object> f : tail) {
+                    for (String key : List.of("name", "did", "result", "player_sees")) {
+                        Object v = f.get(key);
+                        if (v != null && !String.valueOf(v).isBlank()) sb.append(' ').append(v);
+                    }
                 }
             }
         }
         return sb.length() > QUERY_FACT_CHARS ? sb.substring(0, QUERY_FACT_CHARS) : sb.toString();
     }
 
-    private String sanitizeMemoryNote(SaveState st, Actor observer, Memory m) {
+    private String sanitizeMemoryNote(SaveState st, String observerId, ObserverSanitizer sanitizer, Memory m) {
         if (m == null) return null;
         String note = m.getNote();
         if (note == null || note.isBlank()) return null;
         if (note.startsWith(PromptLabels.get("character_view_builder.002"))) {
-            String rel = observerTextSanitizer.sanitizeForObserver(st, observer,
-                    knowledgeService.relevantSummaryFor(observer.getId(), note.substring(3)));
+            String rel = sanitizer.sanitize(st, knowledgeService.relevantSummaryFor(observerId, note.substring(3)));
             if (rel.isBlank()) return null;
             return PromptLabels.get("character_view_builder.002") + rel;
         }
-        note = observerTextSanitizer.sanitizeForObserver(st, observer, note);
+        note = sanitizer.sanitize(st, note);
         return note.isBlank() ? null : note;
     }
 
