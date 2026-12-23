@@ -1,15 +1,14 @@
 package com.wanxiang.engine.service.secret;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
-import com.wanxiang.engine.service.ActorDirectory;
-import com.wanxiang.engine.service.StateData;
 import com.wanxiang.engine.service.character.CharacterAgentService;
 import com.wanxiang.engine.service.character.CharacterViewBuilder;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
+import com.wanxiang.engine.service.state.SaveStateData;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -30,8 +29,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class SecretExposureDetector {
 
-    private final ActorRepo actorRepo;
-    private final ActorDirectory actorDirectory;
+    private final ActorReader actorReader;
     private final KnowledgeService knowledgeService;
     private final CharacterViewBuilder viewBuilder;
 
@@ -40,11 +38,11 @@ public class SecretExposureDetector {
         List<Map<String, Object>> out = new ArrayList<>();
         if (st == null || st.getPlayerId() == null || st.getPlayerId().isBlank()) return out;
         String playerId = st.getPlayerId();
-        Actor player = actorRepo.findById(playerId).orElse(null);
+        ActorView player = actorReader.find(playerId).orElse(null);
         if (player == null) return out;
         List<String> present = new ArrayList<>(presentActorIds(st, facts, factRoot));
         String input = playerInput == null ? "" : playerInput;
-        List<Actor> validIndividuals = validIndividuals(st);
+        List<ActorView> validIndividuals = validIndividuals(st);
 
         Map<String, Map<String, Object>> builders = new LinkedHashMap<>();
         Map<String, LinkedHashSet<String>> heardMap = new LinkedHashMap<>();
@@ -53,7 +51,7 @@ public class SecretExposureDetector {
         if (facts != null && facts.isArray()) {
             for (JsonNode f : facts) {
                 String actorId = f.path("actor").asText("");
-                Actor speaker = actorRepo.findById(actorId).orElse(null);
+                ActorView speaker = actorReader.find(actorId).orElse(null);
                 if (speaker == null) continue;
                 String vis = f.path("visible").asText("full");
                 String search = "partial".equals(vis)
@@ -65,22 +63,22 @@ public class SecretExposureDetector {
                     if (sid.isBlank() || String.valueOf(secret.get("ownerId")).equals("null")) continue;
                     String hit = SecretMatcher.findHit(search, secret);
                     if (hit == null) continue;
-                    String key = sid + "|" + speaker.getId();
-                    Map<String, Object> b = builders.computeIfAbsent(key, k -> newExposureBuilder(st, secret, speaker.getId(), present));
+                    String key = sid + "|" + speaker.id();
+                    Map<String, Object> b = builders.computeIfAbsent(key, k -> newExposureBuilder(st, secret, speaker.id(), present));
                     addSource(b, "fact");
                     if (b.get("matched") == null) b.put("matched", hit);
                     LinkedHashSet<String> heard = heardMap.computeIfAbsent(key, k -> new LinkedHashSet<>());
                     boolean hasPerceived = f.path("perceived_by").isArray();
                     if (hasPerceived) {
-                        for (Actor observer : validIndividuals) {
-                            if (observer.getId().equals(speaker.getId())) continue;
-                            if (KnowledgeService.perceivesFact(observer, f)) heard.add(observer.getId());
+                        for (ActorView observer : validIndividuals) {
+                            if (observer.id().equals(speaker.id())) continue;
+                            if (KnowledgeService.perceivesFactView(observer, f)) heard.add(observer.id());
                         }
                     } else {
                         for (String id : present) {
-                            if (id.equals(speaker.getId())) continue;
-                            Actor observer = actorRepo.findById(id).orElse(null);
-                            if (observer != null && KnowledgeService.perceivesFact(observer, f)) heard.add(id);
+                            if (id.equals(speaker.id())) continue;
+                            ActorView observer = actorReader.find(id).orElse(null);
+                            if (observer != null && KnowledgeService.perceivesFactView(observer, f)) heard.add(id);
                         }
                     }
                 }
@@ -101,9 +99,9 @@ public class SecretExposureDetector {
             addSource(b, "player_input");
             if (b.get("matched") == null) b.put("matched", inputHit);
             LinkedHashSet<String> heard = heardMap.computeIfAbsent(key, k -> new LinkedHashSet<>());
-            for (Actor observer : validIndividuals) {
-                if (observer.getId().equals(playerId)) continue;
-                if (KnowledgeService.perceivesPlayerActionFully(observer, playerId, facts)) heard.add(observer.getId());
+            for (ActorView observer : validIndividuals) {
+                if (observer.id().equals(playerId)) continue;
+                if (KnowledgeService.perceivesPlayerActionFullyView(observer, playerId, facts)) heard.add(observer.id());
             }
         }
 
@@ -130,18 +128,18 @@ public class SecretExposureDetector {
         for (CharacterAgentService.AgentContribution c : contributions) {
             String text = (c.speech() == null ? "" : c.speech()) + " " + (c.action() == null ? "" : c.action());
             if (text.isBlank()) continue;
-            Actor speaker = actorRepo.findById(c.actorId()).orElse(null);
+            ActorView speaker = actorReader.find(c.actorId()).orElse(null);
             if (speaker == null) continue;
             for (Map<String, Object> secret : knowledgeService.allSecretDescriptors()) {
                 String sid = String.valueOf(secret.get("id"));
                 if (sid.isBlank() || String.valueOf(secret.get("ownerId")).equals("null")) continue;
                 String hit = SecretMatcher.findHit(text, secret);
                 if (hit == null) continue;
-                Map<String, Object> b = newExposureBuilder(st, secret, speaker.getId(), present);
+                Map<String, Object> b = newExposureBuilder(st, secret, speaker.id(), present);
                 addSource(b, "agent_output");
                 b.put("matched", hit);
                 List<String> heard = new ArrayList<>();
-                for (String id : present) if (!id.equals(speaker.getId())) heard.add(id);
+                for (String id : present) if (!id.equals(speaker.id())) heard.add(id);
                 b.put("heardBy", heard);
                 out.add(b);
             }
@@ -192,26 +190,26 @@ public class SecretExposureDetector {
             if (!explicit.isArray()) explicit = factRoot.path("deltas").path("character_agents");
             if (explicit.isArray()) {
                 for (JsonNode n : explicit) {
-                    Actor a = actorDirectory.find(n.asText(""));
-                    if (a != null) ids.add(a.getId());
+                    ActorView a = actorReader.find(n.asText("")).orElse(null);
+                    if (a != null) ids.add(a.id());
                 }
             }
         }
         if (facts != null && facts.isArray()) {
             for (JsonNode f : facts) {
-                Actor a = actorRepo.findById(f.path("actor").asText("")).orElse(null);
-                if (a != null) ids.add(a.getId());
+                ActorView a = actorReader.find(f.path("actor").asText("")).orElse(null);
+                if (a != null) ids.add(a.id());
             }
         }
-        Map<?, ?> status = st.getData().get("npcStatus") instanceof Map<?, ?> m ? m : Map.of();
+        Map<String, Object> status = SaveStateData.of(st).npcStatus();
         LinkedHashSet<String> present = new LinkedHashSet<>();
         for (String id : ids) {
-            Actor a = actorRepo.findById(id).orElse(null);
+            ActorView a = actorReader.find(id).orElse(null);
             if (a == null) continue;
-            if (a.getId().equals(st.getPlayerId())) { present.add(id); continue; }
-            if (a.getKind() != ActorKind.INDIVIDUAL) continue;
-            if (viewBuilder.isRemoteActor(a)) continue;
-            if (isUnavailable(status.get(a.getName()))) continue;
+            if (a.id().equals(st.getPlayerId())) { present.add(id); continue; }
+            if (a.kind() != ActorKind.INDIVIDUAL) continue;
+            if (viewBuilder.isRemoteActorView(a)) continue;
+            if (isUnavailable(status.get(a.name()))) continue;
             present.add(id);
         }
         return present;
@@ -219,12 +217,12 @@ public class SecretExposureDetector {
 
     // ================= 内部工具 =================
 
-    private List<Actor> validIndividuals(SaveState st) {
-        Map<?, ?> npcStatus = st.getData().get("npcStatus") instanceof Map<?, ?> m ? m : Map.of();
-        List<Actor> out = new ArrayList<>();
-        for (Actor a : actorRepo.findAll()) {
-            if (a.getKind() != ActorKind.INDIVIDUAL) continue;
-            if (isUnavailable(npcStatus.get(a.getName()))) continue;
+    private List<ActorView> validIndividuals(SaveState st) {
+        Map<String, Object> npcStatus = SaveStateData.of(st).npcStatus();
+        List<ActorView> out = new ArrayList<>();
+        for (ActorView a : actorReader.allIndividuals()) {
+            if (a.kind() != ActorKind.INDIVIDUAL) continue;
+            if (isUnavailable(npcStatus.get(a.name()))) continue;
             out.add(a);
         }
         return out;
@@ -238,36 +236,36 @@ public class SecretExposureDetector {
                                                 List<CharacterAgentService.AgentContribution> contributions) {
         LinkedHashSet<String> present = new LinkedHashSet<>(presentActorIds(st, null, factRoot));
         Set<String> speakerIds = new LinkedHashSet<>();
-        Map<?, ?> status = st.getData().get("npcStatus") instanceof Map<?, ?> m ? m : Map.of();
+        Map<String, Object> status = SaveStateData.of(st).npcStatus();
         if (contributions != null) {
             for (CharacterAgentService.AgentContribution c : contributions) {
                 speakerIds.add(c.actorId());
-                Actor a = actorRepo.findById(c.actorId()).orElse(null);
-                if (a == null || a.getKind() != ActorKind.INDIVIDUAL) continue;
-                if (a.getId().equals(st.getPlayerId())) continue;
-                if (viewBuilder.isRemoteActor(a)) continue;
-                if (isUnavailable(status.get(a.getName()))) continue;
-                present.add(a.getId());
+                ActorView a = actorReader.find(c.actorId()).orElse(null);
+                if (a == null || a.kind() != ActorKind.INDIVIDUAL) continue;
+                if (a.id().equals(st.getPlayerId())) continue;
+                if (viewBuilder.isRemoteActorView(a)) continue;
+                if (isUnavailable(status.get(a.name()))) continue;
+                present.add(a.id());
             }
         }
         if (facts != null && facts.isArray()) {
             for (JsonNode f : facts) {
                 LinkedHashSet<String> idsInFact = new LinkedHashSet<>();
-                Actor fa = actorRepo.findById(f.path("actor").asText("")).orElse(null);
-                if (fa != null) idsInFact.add(fa.getId());
+                ActorView fa = actorReader.find(f.path("actor").asText("")).orElse(null);
+                if (fa != null) idsInFact.add(fa.id());
                 if (f.path("perceived_by").isArray()) {
                     for (JsonNode n : f.path("perceived_by")) {
-                        Actor pa = actorDirectory.find(n.asText(""));
-                        if (pa != null) idsInFact.add(pa.getId());
+                        ActorView pa = actorReader.find(n.asText("")).orElse(null);
+                        if (pa != null) idsInFact.add(pa.id());
                     }
                 }
                 boolean linked = idsInFact.contains(st.getPlayerId()) || idsInFact.stream().anyMatch(speakerIds::contains);
                 if (!linked) continue;
                 for (String id : idsInFact) {
-                    Actor a = actorRepo.findById(id).orElse(null);
-                    if (a == null || a.getKind() != ActorKind.INDIVIDUAL) continue;
-                    if (viewBuilder.isRemoteActor(a)) continue;
-                    if (isUnavailable(status.get(a.getName()))) continue;
+                    ActorView a = actorReader.find(id).orElse(null);
+                    if (a == null || a.kind() != ActorKind.INDIVIDUAL) continue;
+                    if (viewBuilder.isRemoteActorView(a)) continue;
+                    if (isUnavailable(status.get(a.name()))) continue;
                     present.add(id);
                 }
             }
@@ -277,7 +275,7 @@ public class SecretExposureDetector {
 
     private Map<String, Object> newExposureBuilder(SaveState st, Map<String, Object> secret, String revealedBy, List<String> present) {
         Map<String, Object> e = new LinkedHashMap<>();
-        e.put("turn", StateData.turnNo(st) + 1);
+        e.put("turn", SaveStateData.of(st).turnNo() + 1);
         e.put("day", st.getDay());
         e.put("hour", st.getHour());
         e.put("minute", st.getMinute());
@@ -286,7 +284,7 @@ public class SecretExposureDetector {
         e.put("secretText", secret.get("text") == null ? "" : String.valueOf(secret.get("text")));
         e.put("keywords", new ArrayList<>(SecretMatcher.keywordsOf(secret)));
         e.put("revealedBy", revealedBy);
-        e.put("revealedByName", actorRepo.findById(revealedBy).map(Actor::getName).orElse(revealedBy));
+        e.put("revealedByName", actorReader.find(revealedBy).map(ActorView::name).orElse(revealedBy));
         e.put("matched", null);
         e.put("sources", new ArrayList<String>());
         e.put("present", new ArrayList<>(present));
