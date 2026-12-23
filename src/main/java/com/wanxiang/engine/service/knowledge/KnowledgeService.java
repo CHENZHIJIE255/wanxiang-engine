@@ -370,6 +370,14 @@ public class KnowledgeService {
         return copy;
     }
 
+    /** 按角色 id 追加主观认知日志（供只依赖 ActorReader 的读/写协调服务调用，实体读取与保存在本服务内完成） */
+    public Map<String, Object> appendRelationByActorId(String actorId, Map<String, Object> entry, int turn) {
+        if (actorId == null || actorId.isBlank() || entry == null) return null;
+        Actor observer = actorRepo.findById(actorId).orElse(null);
+        if (observer == null) return null;
+        return appendRelation(observer, entry, turn);
+    }
+
     /** reset：用静态初始认知快照重建 relations/impressions，丢弃运行时新增认知 */
     public void restoreInitialRelations(Actor actor) {
         if (actor == null || actor.getData() == null) return;

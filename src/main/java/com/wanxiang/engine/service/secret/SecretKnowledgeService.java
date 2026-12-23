@@ -1,13 +1,13 @@
 package com.wanxiang.engine.service.secret;
 
-import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.service.StateData;
 import com.wanxiang.engine.service.character.CharacterAgentService;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
 import com.wanxiang.engine.service.prompt.PromptLabels;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -31,7 +31,7 @@ public class SecretKnowledgeService {
 
     private final SecretStateStore stateStore;
     private final KnowledgeService knowledgeService;
-    private final ActorRepo actorRepo;
+    private final ActorReader actorReader;
 
     /**
      * 把本回合暴露台账的 heardBy 逐个落到角色自己的知识账本：
@@ -54,7 +54,7 @@ public class SecretKnowledgeService {
             List<String> sources = SecretStateStore.stringList(e.get("sources"));
             for (String actorId : SecretStateStore.stringList(e.get("heardBy"))) {
                 if (actorId.isBlank() || actorId.equals(ownerId)) continue;
-                Actor actor = actorRepo.findById(actorId).orElse(null);
+                ActorView actor = actorReader.find(actorId).orElse(null);
                 if (actor == null) continue;
                 if (staticallyKnows(actorId, secret)) continue;
                 if (stateStore.hasKnowledgeLog(st, actorId, sid)) continue;
@@ -74,7 +74,7 @@ public class SecretKnowledgeService {
                 entry.put("how", limitText(how, 240));
                 entry.put("confidence", "known");
                 stateStore.appendKnowledgeEntry(st, actorId, entry);
-                ensureLearnedSecretRelation(actor, ownerId, sid, entry);
+                ensureLearnedSecretRelation(actor.id(), ownerId, sid, entry);
                 recorded++;
             }
         }
@@ -183,11 +183,11 @@ public class SecretKnowledgeService {
 
     /** 角色级派生知识视图（用于写入 data/secrets/characters/<actorId>.json） */
     public Map<String, Object> characterKnowledgeView(String actorId, SaveState st) {
-        Actor actor = actorId == null ? null : actorRepo.findById(actorId).orElse(null);
+        ActorView actor = actorId == null ? null : actorReader.find(actorId).orElse(null);
         Map<String, Object> doc = new LinkedHashMap<>();
         doc.put("_generated", true);
         doc.put("actorId", actorId);
-        doc.put("actorName", actor == null ? actorId : actor.getName());
+        doc.put("actorName", actor == null ? actorId : actor.name());
         doc.put("turn", st == null ? 0 : StateData.turnNo(st) + 1);
         List<Map<String, Object>> known = new ArrayList<>();
         if (st != null && actorId != null) {
@@ -197,9 +197,9 @@ public class SecretKnowledgeService {
                 Map<String, Object> item = new LinkedHashMap<>();
                 item.put("secretId", sid);
                 String ownerId = str(secret.get("ownerId"));
-                Actor owner = ownerId.isBlank() ? null : actorRepo.findById(ownerId).orElse(null);
+                ActorView owner = ownerId.isBlank() ? null : actorReader.find(ownerId).orElse(null);
                 item.put("ownerId", ownerId);
-                item.put("ownerKnownAs", owner == null ? ownerId : knowledgeService.displayNameFor(actorId, owner));
+                item.put("ownerKnownAs", owner == null ? ownerId : knowledgeService.displayNameForView(actorId, owner));
                 item.put("text", secret.get("text") == null ? "" : String.valueOf(secret.get("text")));
                 Map<String, Object> prov = secretProvenance(actorId, sid, st);
                 for (Map.Entry<String, Object> en : prov.entrySet()) item.put(en.getKey(), en.getValue());
@@ -219,12 +219,12 @@ public class SecretKnowledgeService {
         if (stateStore.isLegacyMigrated(st)) return 0;
         int migrated = 0;
         int turn = StateData.turnNo(st) + 1;
-        for (Actor a : actorRepo.findAll()) {
-            if (a.getKind() != ActorKind.INDIVIDUAL) continue;
-            for (String sid : stateStore.knowledgeCacheSecretIds(st, a.getId())) {
+        for (ActorView a : actorReader.allIndividuals()) {
+            if (a.kind() != ActorKind.INDIVIDUAL) continue;
+            for (String sid : stateStore.knowledgeCacheSecretIds(st, a.id())) {
                 Map<String, Object> secret = knowledgeService.findSecret(sid);
-                if (secret == null || a.getId().equals(str(secret.get("ownerId")))) continue;
-                if (stateStore.hasKnowledgeLog(st, a.getId(), sid)) continue;
+                if (secret == null || a.id().equals(str(secret.get("ownerId")))) continue;
+                if (stateStore.hasKnowledgeLog(st, a.id(), sid)) continue;
                 Map<String, Object> entry = new LinkedHashMap<>();
                 entry.put("turn", turn);
                 entry.put("day", st.getDay());
@@ -236,15 +236,15 @@ public class SecretKnowledgeService {
                 entry.put("sources", new ArrayList<>(List.of("legacy")));
                 entry.put("how", PromptLabels.get("secret_knowledge.009"));
                 entry.put("confidence", "known");
-                stateStore.appendKnowledgeEntry(st, a.getId(), entry);
+                stateStore.appendKnowledgeEntry(st, a.id(), entry);
                 migrated++;
             }
-            for (Map<String, Object> r : knowledgeService.relationsOf(a.getId())) {
+            for (Map<String, Object> r : knowledgeService.relationsOf(a.id())) {
                 if (!"learned_secret".equals(str(r.get("topic")))) continue;
                 String sid = str(r.get("secretId"));
-                if (sid.isBlank() || stateStore.hasKnowledgeLog(st, a.getId(), sid)) continue;
+                if (sid.isBlank() || stateStore.hasKnowledgeLog(st, a.id(), sid)) continue;
                 Map<String, Object> secret = knowledgeService.findSecret(sid);
-                if (secret == null || a.getId().equals(str(secret.get("ownerId")))) continue;
+                if (secret == null || a.id().equals(str(secret.get("ownerId")))) continue;
                 Map<String, Object> entry = new LinkedHashMap<>();
                 entry.put("turn", StateData.num(r.get("turn"), turn));
                 entry.put("day", st.getDay());
@@ -260,7 +260,7 @@ public class SecretKnowledgeService {
                 copyIfPresent(entry, r, "subject");
                 if (entry.containsKey("subject")) entry.put("revealedBy", entry.remove("subject"));
                 entry.put("confidence", "known");
-                stateStore.appendKnowledgeEntry(st, a.getId(), entry);
+                stateStore.appendKnowledgeEntry(st, a.id(), entry);
                 migrated++;
             }
         }
@@ -274,7 +274,7 @@ public class SecretKnowledgeService {
             String matched = str(e.get("matched"));
             for (String actorId : SecretStateStore.stringList(e.get("heardBy"))) {
                 if (actorId.isBlank() || actorId.equals(ownerId)) continue;
-                if (!actorRepo.existsById(actorId)) continue;
+                if (!actorReader.existsById(actorId)) continue;
                 if (stateStore.hasKnowledgeLog(st, actorId, sid)) continue;
                 Map<String, Object> entry = new LinkedHashMap<>();
                 entry.put("turn", StateData.num(e.get("turn"), turn));
@@ -309,7 +309,7 @@ public class SecretKnowledgeService {
         if (st == null || st.getData() == null || contributions == null || contributions.isEmpty()) return affected;
         for (CharacterAgentService.AgentContribution c : contributions) {
             if (c.grantedSecrets() == null || c.grantedSecrets().isEmpty()) continue;
-            Actor actor = actorRepo.findById(c.actorId()).orElse(null);
+            ActorView actor = actorReader.find(c.actorId()).orElse(null);
             if (actor == null) continue;
             for (String sid : c.grantedSecrets()) {
                 if (sid == null || sid.isBlank()) continue;
@@ -330,7 +330,7 @@ public class SecretKnowledgeService {
                 entry.put("how", PromptLabels.get("secret_knowledge.011"));
                 entry.put("confidence", "known");
                 stateStore.appendKnowledgeEntry(st, c.actorId(), entry);
-                ensureLearnedSecretRelation(actor, ownerId, sid, entry);
+                ensureLearnedSecretRelation(actor.id(), ownerId, sid, entry);
                 if (!affected.contains(c.actorId())) affected.add(c.actorId());
             }
         }
@@ -348,14 +348,14 @@ public class SecretKnowledgeService {
         return false;
     }
 
-    private void ensureLearnedSecretRelation(Actor observer, String ownerId, String secretId, Map<String, Object> knowledgeEntry) {
-        if (observer == null || ownerId == null || ownerId.isBlank()) return;
-        if (knowledgeService.relationsOf(observer.getId()).stream().anyMatch(r ->
+    private void ensureLearnedSecretRelation(String observerId, String ownerId, String secretId, Map<String, Object> knowledgeEntry) {
+        if (observerId == null || observerId.isBlank() || ownerId == null || ownerId.isBlank()) return;
+        if (knowledgeService.relationsOf(observerId).stream().anyMatch(r ->
                 "learned_secret".equals(str(r.get("topic"))) && secretId.equals(str(r.get("secretId"))))) return;
-        Actor owner = actorRepo.findById(ownerId).orElse(null);
+        ActorView owner = actorReader.find(ownerId).orElse(null);
         Map<String, Object> entry = new LinkedHashMap<>();
         entry.put("source", "runtime");
-        entry.put("observer", observer.getId());
+        entry.put("observer", observerId);
         entry.put("subject", ownerId);
         entry.put("topic", "learned_secret");
         entry.put("secretId", secretId);
@@ -364,23 +364,23 @@ public class SecretKnowledgeService {
         entry.put("confidence", "known");
         entry.put("importance", 0.5);
         entry.put("keyEvent", false);
-        if (owner != null && knowledgeService.impressionFor(observer.getId(), ownerId) == null) {
-            entry.put("knownAs", knowledgeService.displayNameFor(observer.getId(), owner));
+        if (owner != null && knowledgeService.impressionFor(observerId, ownerId) == null) {
+            entry.put("knownAs", knowledgeService.displayNameForView(observerId, owner));
         }
-        knowledgeService.appendRelation(observer, entry, StateData.num(knowledgeEntry.get("turn"), 1));
+        knowledgeService.appendRelationByActorId(observerId, entry, StateData.num(knowledgeEntry.get("turn"), 1));
     }
 
     private String actorDisplayName(String observerId, String actorId) {
         if (actorId == null || actorId.isBlank()) return PromptLabels.get("secret_knowledge.012");
-        Actor a = actorRepo.findById(actorId).orElse(null);
+        ActorView a = actorReader.find(actorId).orElse(null);
         if (a == null) return actorId;
-        return observerId == null ? a.getName() : knowledgeService.displayNameFor(observerId, a);
+        return observerId == null ? a.name() : knowledgeService.displayNameForView(observerId, a);
     }
 
     private void addRevealerName(Map<String, Object> out, String observerId, String revealedBy) {
         if (revealedBy == null || revealedBy.isBlank()) return;
-        Actor a = actorRepo.findById(revealedBy).orElse(null);
-        if (a != null) out.put("revealedByName", observerId == null ? a.getName() : knowledgeService.displayNameFor(observerId, a));
+        ActorView a = actorReader.find(revealedBy).orElse(null);
+        if (a != null) out.put("revealedByName", observerId == null ? a.name() : knowledgeService.displayNameForView(observerId, a));
     }
 
     private static void copyIfPresent(Map<String, Object> out, Map<?, ?> src, String key) {
