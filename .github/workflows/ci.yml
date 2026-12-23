@@ -52,17 +52,17 @@ jobs:
         run: mvn -B -DskipTests package
       - name: Start backend (mock mode)
         run: |
-          java -Dfile.encoding=UTF-8 -jar target/lingdi-engine-0.1.0.jar \
+          java -Dfile.encoding=UTF-8 -jar target/wanxiang-engine-0.1.0.jar \
             --server.port=18080 \
-            --lingdi.llm.mock=true \
-            --lingdi.scenario-dir=scenarios/timecop_1924 \
-            --lingdi.runtime-dir=/tmp/lingdi-e2e-runtime \
-            > /tmp/lingdi-e2e-backend.log 2>&1 &
+            --wanxiang.llm.mock=true \
+            --wanxiang.scenario-dir=scenarios/timecop_1924 \
+            --wanxiang.runtime-dir=/tmp/wanxiang-e2e-runtime \
+            > /tmp/wanxiang-e2e-backend.log 2>&1 &
           for i in $(seq 1 45); do
             if curl -fsS http://127.0.0.1:18080/api/health >/dev/null; then exit 0; fi
             sleep 1
           done
-          cat /tmp/lingdi-e2e-backend.log
+          cat /tmp/wanxiang-e2e-backend.log
           exit 1
       - name: Install frontend dependencies and Chromium
         working-directory: web

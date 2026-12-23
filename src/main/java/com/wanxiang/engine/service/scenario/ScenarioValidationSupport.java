@@ -1,0 +1,105 @@
+package com.wanxiang.engine.service.scenario;
+
+import com.wanxiang.engine.scenario.Extensible;
+import com.wanxiang.engine.scenario.ScenarioFileLimits;
+import com.wanxiang.engine.scenario.ValidationIssue;
+import com.wanxiang.engine.scenario.ValidationResult;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+/** 剧本结构化校验共享的常量、路径检查、错误收集器与跨校验器结果载体。 */
+final class ScenarioValidationSupport {
+
+    static final int ID_MAX = 16;
+    static final int NAME_MAX = 64;
+    static final int FACT_TEXT_MAX = 1024;
+    static final int CLUE_TEXT_MAX = 512;
+    private static final Pattern ID_PATTERN = Pattern.compile("^[A-Za-z0-9_-]{1,16}$");
+
+    private ScenarioValidationSupport() {}
+
+    static void ext(Collector c, String path, Extensible bean) {
+        if (bean == null) return;
+        for (String key : bean.getExtra().keySet()) {
+            c.error("unknown_field", path, key, path + " has unknown field: " + key);
+        }
+    }
+
+    static void checkRelativeFile(Path root, String rel, String label, String path, String field, Collector c) {
+        if (rel == null || rel.isBlank()) return;
+        Path base = root.toAbsolutePath().normalize();
+        Path p = base.resolve(rel).normalize();
+        if (!p.startsWith(base)) {
+            c.error("path_escape", path, field, label + " path escapes the scenario root: " + rel);
+            return;
+        }
+        if (!Files.isRegularFile(p)) {
+            c.error("missing_file", path, field, label + " points to a missing file: " + rel);
+            return;
+        }
+        try {
+            long size = Files.size(p);
+            if (size > ScenarioFileLimits.MAX_TEXT_BYTES) {
+                c.error("file_too_large", path, field,
+                        label + " exceeds " + ScenarioFileLimits.MAX_TEXT_BYTES + " bytes limit (" + size + " bytes): " + rel);
+            }
+        } catch (Exception ignored) { }
+    }
+
+    static void checkDocMap(Path root, Map<String, String> map, String label, Collector c) {
+        if (map == null) return;
+        map.forEach((k, rel) -> checkRelativeFile(root, rel, label + "." + k, "world/world.json", label + "." + k, c));
+    }
+
+    static void checkId(String id, String label, String path, String field, Collector c) {
+        if (id == null) return;
+        if (id.length() > ID_MAX) {
+            c.error("id_too_long", path, field, label + " ID exceeds " + ID_MAX + " characters: " + id);
+        } else if (!ID_PATTERN.matcher(id).matches()) {
+            c.error("invalid_id", path, field,
+                    label + " ID must contain only letters, digits, '_' or '-' (max " + ID_MAX + " chars): " + id);
+        }
+    }
+
+    static void checkEnum(String value, List<String> allowed, String label, String path, String field, Collector c) {
+        String v = value == null || value.isBlank() ? allowed.get(0) : value;
+        if (!allowed.contains(v)) c.error("invalid_enum", path, field, label + " is invalid: " + value);
+    }
+
+    static String trim(String s) { return s == null ? "" : s.trim(); }
+    static String nz(String s) { return s == null ? "" : s; }
+
+    static class CharacterInfo {
+        final Set<String> ids = new LinkedHashSet<>();
+        final Map<String, String> controls = new HashMap<>();
+        final Map<String, Set<String>> knownBy = new LinkedHashMap<>();
+        final Map<String, String> relationSubjects = new LinkedHashMap<>();
+    }
+
+    /** 收集 error/warning，保持输出顺序 */
+    static final class Collector {
+        private final List<ValidationIssue> errors = new ArrayList<>();
+        private final List<ValidationIssue> warnings = new ArrayList<>();
+
+        void error(String code, String path, String field, String message) {
+            errors.add(ValidationIssue.error(code, path, field, message));
+        }
+
+        void warn(String code, String path, String field, String message) {
+            warnings.add(ValidationIssue.warning(code, path, field, message));
+        }
+
+        ValidationResult result() {
+            return new ValidationResult(errors, warnings);
+        }
+    }
+}

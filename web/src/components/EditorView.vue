@@ -19,7 +19,7 @@ import { useEditorWorkspace } from '../composables/useEditorWorkspace'
 const CodeEditor = defineAsyncComponent(() => import('./CodeEditor.vue'))
 const emit = defineEmits(['portal', 'play'])
 const { t, locale } = useI18n()
-const draftId = ref(localStorage.getItem('lingdi.editor.draftId') || '')
+const draftId = ref(localStorage.getItem('wanxiang.editor.draftId') || '')
 
 const {
   sessions, activeSessionId, session, chatInput, sending,

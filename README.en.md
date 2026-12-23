@@ -58,7 +58,7 @@ Requires Java 17 and Maven:
 
 ```bash
 mvn -q -DskipTests package
-java -Dfile.encoding=UTF-8 -jar target/lingdi-engine-0.1.0.jar --server.port=18080
+java -Dfile.encoding=UTF-8 -jar target/wanxiang-engine-0.1.0.jar --server.port=18080
 ```
 
 Open <http://localhost:18080>.
@@ -89,7 +89,7 @@ LLM_MOCK=false \
 LLM_BASE_URL=https://api.deepseek.com/v1 \
 LLM_API_KEY=sk-xxxx \
 LLM_MODEL=deepseek-chat \
-java -jar target/lingdi-engine-0.1.0.jar --server.port=18080
+java -jar target/wanxiang-engine-0.1.0.jar --server.port=18080
 ```
 
 ## Privacy and Safety
@@ -177,7 +177,7 @@ sha256sum -c Wanxiang-Engine-0.1.0-Windows.zip.sha256
 Public release builds use GitHub Actions and include Artifact Attestations (for releases built after attestation support was added):
 
 ```bash
-gh attestation verify Wanxiang-Engine-0.1.0-Windows.zip -R CHENZHIJIE255/lingdi-engine
+gh attestation verify Wanxiang-Engine-0.1.0-Windows.zip -R CHENZHIJIE255/wanxiang-engine
 ```
 
 Or build from source:

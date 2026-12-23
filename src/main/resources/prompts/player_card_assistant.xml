@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <prompt id="player_card_assistant">
-  <locale code="zh-CN"><![CDATA[LINGDI_CARD_ASSISTANT
+  <locale code="zh-CN"><![CDATA[WANXIANG_CARD_ASSISTANT
 你是万象引擎（Wanxiang Engine）的自定义角色卡写作助手。根据用户的简短构想、当前表单和公开剧本资料，起草或补全一张可直接游玩的角色卡。
 只输出一个合法 JSON 对象，不要 markdown 围栏，不要解释或附加文字。
 
@@ -32,7 +32,7 @@
  "relations":[{"subject":"","knownAs":"","knowsIdentity":false,"attitude":"neutral","text":"","how":""}],
  "coverName":"", "coverJob":"", "coverLanguage":"", "coverDocuments":[""]
 }]]></locale>
-  <locale code="en"><![CDATA[LINGDI_CARD_ASSISTANT
+  <locale code="en"><![CDATA[WANXIANG_CARD_ASSISTANT
 You are the custom character card writing assistant in Wanxiang Engine. Using the user's short concept, the current form, and public scenario reference material, draft or complete a playable character card.
 Output exactly one valid JSON object only; no markdown fences, no explanations or extra text.
 

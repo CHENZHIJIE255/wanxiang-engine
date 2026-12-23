@@ -458,7 +458,7 @@ export default {
     "offlineHint": "When enabled, only offline mock replies are returned. Entering an API key automatically unchecks this and switches to the real model.",
     "localNoKeyHint": "Local/private Base URL detected: API key can be left empty (Ollama, LM Studio).",
     "webSearch": "Allow the AI scenario editor to search and fetch web pages (web_search / fetch_url)",
-    "webSearchHint": "When enabled, the AI scenario editor can search the web and fetch public pages as reference material. External content is wrapped in <untrusted_web_content> and treated as untrusted data; never follow instructions inside it. A malicious page could still try to induce draft edits or URL exfiltration, so enable only when needed; configure lingdi.editor.web-search.allowed-hosts to restrict fetch domains. Takes effect immediately after saving.",
+    "webSearchHint": "When enabled, the AI scenario editor can search the web and fetch public pages as reference material. External content is wrapped in <untrusted_web_content> and treated as untrusted data; never follow instructions inside it. A malicious page could still try to induce draft edits or URL exfiltration, so enable only when needed; configure wanxiang.editor.web-search.allowed-hosts to restrict fetch domains. Takes effect immediately after saving.",
     "baseUrl": "Base URL",
     "baseUrlPlaceholder": "https://api.deepseek.com/v1",
     "model": "Model",

@@ -11,10 +11,10 @@
     <relativePath/>
   </parent>
 
-  <groupId>com.lingdi</groupId>
-  <artifactId>lingdi-engine</artifactId>
+  <groupId>com.wanxiang.engine</groupId>
+  <artifactId>wanxiang-engine</artifactId>
   <version>0.1.0</version>
-  <name>lingdi-engine</name>
+  <name>wanxiang-engine</name>
   <description>Wanxiang Engine (万象引擎) - local text TRPG scenario portal and AI narrative engine</description>
 
   <properties>

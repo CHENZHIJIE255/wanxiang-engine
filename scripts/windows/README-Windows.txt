@@ -30,7 +30,7 @@
 - 项目不收集遥测数据；API Key 在日志与错误输出中会脱敏。
 
 五、目录说明
-- lingdi-engine-__VERSION__.jar：引擎主程序
+- wanxiang-engine-__VERSION__.jar：引擎主程序
 - jre/：Windows x64 精简 Java 运行环境
 - run.bat / run.ps1：启动脚本
 - scenarios/：示例剧本

@@ -58,7 +58,7 @@ http://localhost:18080
 
 ```bash
 mvn -q -DskipTests package
-java -Dfile.encoding=UTF-8 -jar target/lingdi-engine-0.1.0.jar --server.port=18080
+java -Dfile.encoding=UTF-8 -jar target/wanxiang-engine-0.1.0.jar --server.port=18080
 ```
 
 浏览器打开 <http://localhost:18080>。
@@ -89,7 +89,7 @@ LLM_MOCK=false \
 LLM_BASE_URL=https://api.deepseek.com/v1 \
 LLM_API_KEY=sk-xxxx \
 LLM_MODEL=deepseek-chat \
-java -jar target/lingdi-engine-0.1.0.jar --server.port=18080
+java -jar target/wanxiang-engine-0.1.0.jar --server.port=18080
 ```
 
 ## 隐私与数据安全
@@ -186,7 +186,7 @@ sha256sum -c Wanxiang-Engine-0.1.0-Windows.zip.sha256
 后续版本在公开仓库通过 GitHub Actions 构建时会生成 Artifact Attestation，可使用 GitHub CLI 验证构建来源：
 
 ```bash
-gh attestation verify Wanxiang-Engine-0.1.0-Windows.zip -R CHENZHIJIE255/lingdi-engine
+gh attestation verify Wanxiang-Engine-0.1.0-Windows.zip -R CHENZHIJIE255/wanxiang-engine
 ```
 
 也可以从源码自行构建：

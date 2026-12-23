@@ -6,8 +6,8 @@ cd "$(dirname "$0")/.."
 PORT="${PORT:-18080}"
 BUILD_WEB="${BUILD_WEB:-1}"
 export PORT
-JAR="target/lingdi-engine-0.1.0.jar"
-LOG="${LINGDI_LOG:-/tmp/lingdi-run.log}"
+JAR="target/wanxiang-engine-0.1.0.jar"
+LOG="${WANXIANG_LOG:-/tmp/wanxiang-run.log}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 BACKUP_DIR="backups/$STAMP"
 
@@ -51,11 +51,11 @@ wait_health() {
 restore_backup() {
   echo "部署失败，尝试恢复旧版本..." >&2
   stop_port
-  if [ ! -f "$BACKUP_DIR/lingdi-engine-old.jar" ] && [ ! -d "$BACKUP_DIR/data" ]; then
+  if [ ! -f "$BACKUP_DIR/wanxiang-engine-old.jar" ] && [ ! -d "$BACKUP_DIR/data" ]; then
     echo "没有可用备份，无法自动恢复" >&2
     return 0
   fi
-  if [ -f "$BACKUP_DIR/lingdi-engine-old.jar" ]; then cp -a "$BACKUP_DIR/lingdi-engine-old.jar" "$JAR"; fi
+  if [ -f "$BACKUP_DIR/wanxiang-engine-old.jar" ]; then cp -a "$BACKUP_DIR/wanxiang-engine-old.jar" "$JAR"; fi
   if [ -d "$BACKUP_DIR/data" ]; then rm -rf data && cp -a "$BACKUP_DIR/data" data; fi
   start_service || true
   if wait_health; then echo "已恢复旧版本并通过健康检查" >&2; else echo "恢复后健康检查仍失败，请人工检查 $LOG" >&2; fi
@@ -65,7 +65,7 @@ restore_backup() {
 stop_port
 mkdir -p "$BACKUP_DIR"
 if [ -d data ]; then cp -a data "$BACKUP_DIR/data"; fi
-if [ -f "$JAR" ]; then cp -a "$JAR" "$BACKUP_DIR/lingdi-engine-old.jar"; fi
+if [ -f "$JAR" ]; then cp -a "$JAR" "$BACKUP_DIR/wanxiang-engine-old.jar"; fi
 echo "备份已保存：$BACKUP_DIR"
 
 if [ "$BUILD_WEB" != "0" ] && [ -f web/package.json ]; then

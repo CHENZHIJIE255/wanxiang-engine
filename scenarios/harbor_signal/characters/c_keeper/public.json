@@ -1,0 +1,17 @@
+{
+  "id": "c_keeper",
+  "name": "Mara Voss",
+  "publicName": "Mara Voss",
+  "kind": "INDIVIDUAL",
+  "control": "AI",
+  "templates": [],
+  "data": {
+    "role": "Keeper of Blackrock Light",
+    "aliases": [
+      "the Keeper",
+      "Mara"
+    ],
+    "known": true,
+    "regionId": "r_harbor"
+  }
+}

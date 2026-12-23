@@ -29,7 +29,7 @@ Wanxiang Engine __VERSION__ - Windows Portable Package
 - No telemetry is collected; API keys are redacted from logs and error output.
 
 5. Contents
-- lingdi-engine-__VERSION__.jar: main engine
+- wanxiang-engine-__VERSION__.jar: main engine
 - jre/: bundled Windows x64 runtime
 - run.bat / run.ps1: launchers
 - scenarios/: sample scenarios (Chinese and English)

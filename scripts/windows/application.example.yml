@@ -5,13 +5,13 @@ server:
 
 spring:
   datasource:
-    url: jdbc:h2:file:./data/lingdi;AUTO_SERVER=TRUE;NON_KEYWORDS=DAY,HOUR,MINUTE
+    url: jdbc:h2:file:./data/wanxiang;AUTO_SERVER=TRUE;NON_KEYWORDS=DAY,HOUR,MINUTE
   jpa:
     hibernate:
       ddl-auto: validate
     open-in-view: false
 
-lingdi:
+wanxiang:
   llm:
     # true = 离线 Mock（无需 API Key）；false = 使用真实 OpenAI 兼容接口
     mock: true

@@ -1,0 +1,17 @@
+{
+  "id": "c_player",
+  "name": "Elena Ward",
+  "publicName": "Inspector Ward",
+  "kind": "INDIVIDUAL",
+  "control": "PLAYER",
+  "templates": [],
+  "data": {
+    "role": "Harbor inspector from the regional office",
+    "aliases": [
+      "Inspector Ward",
+      "the Inspector"
+    ],
+    "known": true,
+    "regionId": "r_harbor"
+  }
+}

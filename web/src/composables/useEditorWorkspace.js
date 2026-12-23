@@ -348,7 +348,7 @@ async function selectDraft(id, autoOpen = true) {
   }
   cancelAutoSave()
   draftId.value = id
-  localStorage.setItem('lingdi.editor.draftId', id)
+  localStorage.setItem('wanxiang.editor.draftId', id)
   lastSavedAt.value = null
   saveState.value = 'idle'
   closeStream()
@@ -464,7 +464,7 @@ function confirmDeleteDraft(targetId = draftId.value) {
           validation.value = null
           lastSavedAt.value = null
           saveState.value = 'idle'
-          localStorage.removeItem('lingdi.editor.draftId')
+          localStorage.removeItem('wanxiang.editor.draftId')
         }
         await loadDrafts()
         message.success(t('editor.draftDeleted'))
@@ -769,7 +769,7 @@ async function submitPublish() {
       cancelAutoSave()
       closeStream()
       draftId.value = ''
-      localStorage.removeItem('lingdi.editor.draftId')
+      localStorage.removeItem('wanxiang.editor.draftId')
       draft.value = null
       files.value = []
       references.value = []

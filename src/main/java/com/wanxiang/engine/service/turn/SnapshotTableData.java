@@ -1,0 +1,26 @@
+package com.wanxiang.engine.service.turn;
+
+import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.entity.Arc;
+import com.wanxiang.engine.entity.ArcClue;
+import com.wanxiang.engine.entity.Attitude;
+import com.wanxiang.engine.entity.Belief;
+import com.wanxiang.engine.entity.Event;
+import com.wanxiang.engine.entity.EventActor;
+import com.wanxiang.engine.entity.Memory;
+import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.entity.ThreadItem;
+
+import java.util.List;
+
+/** 快照/存档包中的运行时表数据集合；JSON 编解码由 TurnSnapshotCodec 统一负责。 */
+record SnapshotTableData(List<SaveState> saveStates,
+                         List<Actor> actors,
+                         List<Event> events,
+                         List<EventActor> eventActors,
+                         List<Memory> memories,
+                         List<Attitude> attitudes,
+                         List<Belief> beliefs,
+                         List<Arc> arcs,
+                         List<ArcClue> arcClues,
+                         List<ThreadItem> threads) {}

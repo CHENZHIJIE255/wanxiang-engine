@@ -9,7 +9,7 @@ spring:
     baseline-version: 1
     validate-on-migrate: true
   datasource:
-    url: jdbc:h2:file:./data/lingdi;AUTO_SERVER=TRUE;NON_KEYWORDS=DAY,HOUR,MINUTE
+    url: jdbc:h2:file:./data/wanxiang;AUTO_SERVER=TRUE;NON_KEYWORDS=DAY,HOUR,MINUTE
     driver-class-name: org.h2.Driver
     username: sa
     password:
@@ -29,51 +29,51 @@ spring:
 
 logging:
   file:
-    name: ${LINGDI_LOG_FILE:data/logs/app.log}
+    name: ${WANXIANG_LOG_FILE:data/logs/app.log}
   logback:
     rollingpolicy:
       max-file-size: 10MB
       max-history: 7
 
-lingdi:
+wanxiang:
   logs:
-    dir: ${LINGDI_LOGS_DIR:data/logs}
+    dir: ${WANXIANG_LOGS_DIR:data/logs}
   # 多剧本门户：剧本库根目录，每个子目录是一个标准剧本包（含 scenario.json）
-  scenarios-dir: ${LINGDI_SCENARIOS_DIR:scenarios}
+  scenarios-dir: ${WANXIANG_SCENARIOS_DIR:scenarios}
   # 可选：首次启动（还没有 activity 标记时）优先打开的剧本目录；之后以门户最后打开的剧本为准
   scenario-dir: ${SCENARIO_DIR:}
   # 每个剧本独立的运行时目录：<runtime-dir>/<scenarioId>/{secrets,audit,snapshots,saves/current}
-  runtime-dir: ${LINGDI_RUNTIME_DIR:data/scenarios}
+  runtime-dir: ${WANXIANG_RUNTIME_DIR:data/scenarios}
   debug:
-    enabled: ${LINGDI_DEBUG:false}
+    enabled: ${WANXIANG_DEBUG:false}
   audit:
     # 旧版单目录覆盖项，默认留空即按活动剧本隔离；仅用于兼容旧配置
-    dir: ${LINGDI_AUDIT_DIR:}
+    dir: ${WANXIANG_AUDIT_DIR:}
     prompts:
-      enabled: ${LINGDI_AUDIT_PROMPTS:true}
+      enabled: ${WANXIANG_AUDIT_PROMPTS:true}
   secrets:
     # 旧版单目录覆盖项，默认留空即按活动剧本隔离
-    dir: ${LINGDI_SECRETS_DIR:}
+    dir: ${WANXIANG_SECRETS_DIR:}
   snapshots:
     # 旧版单目录覆盖项，默认留空即按活动剧本隔离
-    dir: ${LINGDI_SNAPSHOTS_DIR:}
+    dir: ${WANXIANG_SNAPSHOTS_DIR:}
   rollback:
-    max-steps: ${LINGDI_ROLLBACK_MAX_STEPS:10}
+    max-steps: ${WANXIANG_ROLLBACK_MAX_STEPS:10}
   review:
     # 审校重写后始终执行严格二次审校；保留旧环境变量键仅用于兼容配置解析（不再关闭二次复审）
-    recheck-enabled: ${LINGDI_REVIEW_RECHECK_ENABLED:true}
+    recheck-enabled: ${WANXIANG_REVIEW_RECHECK_ENABLED:true}
   prompt:
     dedup:
-      enabled: ${LINGDI_PROMPT_DEDUP:true}
+      enabled: ${WANXIANG_PROMPT_DEDUP:true}
   editor:
     agent:
-      max-steps: ${LINGDI_EDITOR_MAX_STEPS:60}
-    max-prompt-chars: ${LINGDI_EDITOR_MAX_PROMPT_CHARS:60000}
+      max-steps: ${WANXIANG_EDITOR_MAX_STEPS:60}
+    max-prompt-chars: ${WANXIANG_EDITOR_MAX_PROMPT_CHARS:60000}
     # 会话历史 token 预算（jtokkit CL100K_BASE 估算；与字符预算同时生效，取更严格者）
-    max-prompt-tokens: ${LINGDI_EDITOR_MAX_PROMPT_TOKENS:24000}
+    max-prompt-tokens: ${WANXIANG_EDITOR_MAX_PROMPT_TOKENS:24000}
     web-search:
-      enabled: ${LINGDI_EDITOR_WEB_SEARCH:false}
-      url: "${LINGDI_EDITOR_WEB_SEARCH_URL:https://www.bing.com/search?format=rss&q={query}}"
+      enabled: ${WANXIANG_EDITOR_WEB_SEARCH:false}
+      url: "${WANXIANG_EDITOR_WEB_SEARCH_URL:https://www.bing.com/search?format=rss&q={query}}"
   llm:
     # 改成 false 走真实模型：OpenAI 兼容 /v1/chat/completions
     # 例：LLM_MOCK=false LLM_BASE_URL=https://api.deepseek.com/v1 LLM_API_KEY=sk-xxx LLM_MODEL=deepseek-chat
@@ -82,18 +82,18 @@ lingdi:
     api-key: ${LLM_API_KEY:}
     model: ${LLM_MODEL:gpt-4o-mini}
     # 引导页/API 设置保存的本地配置（优先级高于上面的默认值；API Key 只保存在本机）
-    settings-file: ${LINGDI_LLM_SETTINGS_FILE:config/llm-settings.json}
+    settings-file: ${WANXIANG_LLM_SETTINGS_FILE:config/llm-settings.json}
     timeout-seconds: 60
     json-mode: true      # 不支持的端点可改 false
     effort: ${LLM_EFFORT:high}      # low | high | max（显式传 reasoning_effort 才进思考模式）
     temperature: 0.7
     max-tokens: 16384
     # 游戏回合与编辑器 AI 生成任务共用模型时的最大并发请求数
-    max-concurrent: ${LINGDI_LLM_MAX_CONCURRENT:4}
+    max-concurrent: ${WANXIANG_LLM_MAX_CONCURRENT:4}
     # 剧本创作/编辑器 AI 的专用参数覆盖（可选；设置页可即时开启）
     editor:
-      enabled: ${LINGDI_LLM_EDITOR_PROFILE:false}
-      model: ${LINGDI_LLM_EDITOR_MODEL:}
-      effort: ${LINGDI_LLM_EDITOR_EFFORT:}
-      temperature: ${LINGDI_LLM_EDITOR_TEMPERATURE:0.4}
-      max-tokens: ${LINGDI_LLM_EDITOR_MAX_TOKENS:16384}
+      enabled: ${WANXIANG_LLM_EDITOR_PROFILE:false}
+      model: ${WANXIANG_LLM_EDITOR_MODEL:}
+      effort: ${WANXIANG_LLM_EDITOR_EFFORT:}
+      temperature: ${WANXIANG_LLM_EDITOR_TEMPERATURE:0.4}
+      max-tokens: ${WANXIANG_LLM_EDITOR_MAX_TOKENS:16384}

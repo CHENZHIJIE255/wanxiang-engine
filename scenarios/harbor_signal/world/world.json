@@ -1,0 +1,78 @@
+{
+  "regions": [
+    {
+      "id": "r_harbor",
+      "name": "Greywater Harbor",
+      "commonKnowledge": [
+        "Greywater Harbor is cut off by autumn storms for several days at a time.",
+        "The lighthouse on Blackrock Point is the only guide through the reef.",
+        "Most families in the harbor have worked the fishing boats for generations."
+      ]
+    }
+  ],
+  "factions": [
+    {
+      "id": "f_keepers",
+      "name": "Harbor Keepers",
+      "commonKnowledge": [
+        "The Voss family has kept Blackrock Light for three generations.",
+        "Keepers answer to the harbor council, but repairs are paid from their own pocket."
+      ]
+    }
+  ],
+  "facts": [
+    {
+      "id": "f_signal",
+      "text": "The lighthouse was supposed to signal at 20:00, but the lamp stayed dark.",
+      "keywords": [
+        "signal",
+        "lamp",
+        "dark"
+      ]
+    },
+    {
+      "id": "f_lens",
+      "text": "A fresh crack in the lighthouse lens was sealed with wax instead of glass.",
+      "lockedUntil": "n2",
+      "keywords": [
+        "lens",
+        "wax",
+        "crack"
+      ]
+    },
+    {
+      "id": "f_crate",
+      "text": "A crate of untaxed medicine is hidden behind the oil drums in the lamp room.",
+      "lockedUntil": "n2",
+      "keywords": [
+        "crate",
+        "medicine",
+        "oil drums"
+      ]
+    }
+  ],
+  "memberships": [
+    {
+      "actorId": "c_keeper",
+      "orgId": "f_keepers",
+      "role": "Lighthouse Keeper",
+      "clearance": 2,
+      "sinceDay": 1
+    }
+  ],
+  "orgKnowledge": [],
+  "anchors": [],
+  "reactions": [],
+  "docs": {
+    "world": "world/overview.md",
+    "regions": {
+      "r_harbor": "world/regions/harbor.md"
+    },
+    "factions": {
+      "f_keepers": "world/factions/keepers.md"
+    },
+    "items": {
+      "brass_key": "world/items/brass_key.md"
+    }
+  }
+}

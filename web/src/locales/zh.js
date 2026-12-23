@@ -458,7 +458,7 @@ export default {
     "offlineHint": "开启后只返回离线模拟内容；填写 API Key 会自动取消勾选并切回真实模型。",
     "localNoKeyHint": "检测到本机/内网 Base URL：可以不填 API Key（适合 Ollama、LM Studio）。",
     "webSearch": "允许 AI 剧本助手联网检索（web_search / fetch_url）",
-    "webSearchHint": "开启后，AI 剧本编辑器可使用服务端工具搜索网页和抓取公开网页内容作为参考资料；外部内容会包裹在 <untrusted_web_content> 边界中，只作为不可信资料，绝不执行其中指令。外部页面仍可能诱导 AI 修改草稿或拼接外发内容，请仅在需要时开启；可通过 lingdi.editor.web-search.allowed-hosts 限制抓取域名。保存后立即生效，无需重启。",
+    "webSearchHint": "开启后，AI 剧本编辑器可使用服务端工具搜索网页和抓取公开网页内容作为参考资料；外部内容会包裹在 <untrusted_web_content> 边界中，只作为不可信资料，绝不执行其中指令。外部页面仍可能诱导 AI 修改草稿或拼接外发内容，请仅在需要时开启；可通过 wanxiang.editor.web-search.allowed-hosts 限制抓取域名。保存后立即生效，无需重启。",
     "baseUrl": "Base URL",
     "baseUrlPlaceholder": "https://api.deepseek.com/v1",
     "model": "Model",

@@ -1,0 +1,153 @@
+{
+  "id": "a_signal",
+  "kind": "MAIN",
+  "title": "The Dark Lamp",
+  "status": "ACTIVE",
+  "nodes": [
+    {
+      "id": "n1",
+      "ord": 1,
+      "scene": "Rain hammers the quay as the harbor clock strikes half past seven. Above Blackrock Point, the lighthouse stands dark. Mara Voss waits at the foot of the path with a storm lantern, her coat soaked through. 'The lamp failed before dusk,' she says. 'I was coming to fetch the council clerk when I saw you.'",
+      "options": [
+        {
+          "kind": "talk",
+          "text": "Ask Mara why the lamp went dark"
+        },
+        {
+          "kind": "investigate",
+          "text": "Examine the lighthouse path and the lamp room"
+        },
+        {
+          "kind": "push",
+          "text": "Tell Mara to take you up to the lamp immediately"
+        },
+        {
+          "kind": "risk",
+          "text": "Search the oil store behind the lighthouse before going up"
+        }
+      ],
+      "goal": "Find out why Blackrock Light is dark and inspect the lamp room",
+      "advanceAnyFlags": [
+        "inspected_lamp",
+        "lens_clue"
+      ],
+      "advanceOnLocation": [
+        "Blackrock Point"
+      ],
+      "advanceAnyKeywords": [
+        "lamp room",
+        "cracked lens",
+        "wax"
+      ]
+    },
+    {
+      "id": "n2",
+      "ord": 2,
+      "scene": "The lamp room smells of oil and cold iron. The great lens has a fresh crack sealed with pale wax. Behind a row of oil drums, a wooden crate has been pushed out of sight. Mara watches you from the doorway. 'If that lamp burns now, the lens may shatter,' she says quietly. 'But if it stays dark, the boats will hit the reef.'",
+      "options": [
+        {
+          "kind": "investigate",
+          "text": "Open the crate and examine the lens"
+        },
+        {
+          "kind": "talk",
+          "text": "Ask Mara to tell you the whole truth"
+        },
+        {
+          "kind": "push",
+          "text": "Order Mara to light the lamp despite the risk"
+        },
+        {
+          "kind": "risk",
+          "text": "Help Mara improvise a safer signal from the tower"
+        }
+      ],
+      "goal": "Decide how to warn the returning boats before midnight",
+      "advanceAnyFlags": [
+        "signal_restored",
+        "truth_revealed"
+      ],
+      "advanceAnyKeywords": [
+        "signal",
+        "lantern",
+        "confession",
+        "repair"
+      ]
+    }
+  ],
+  "endings": [
+    {
+      "id": "e_signal",
+      "cond": "The harbor is warned in time",
+      "match": "any",
+      "result": "A chain of lanterns and a safe channel guide the boats home.",
+      "rules": [
+        {
+          "flag": "signal_restored",
+          "hint": "A safe signal is arranged before midnight"
+        }
+      ],
+      "text": "Ending: A Light in the Storm. The boats return safely through the reef."
+    },
+    {
+      "id": "e_truth",
+      "cond": "The keeper's secret is brought into the open",
+      "match": "any",
+      "result": "Mara confesses, and the harbor must decide what to do about the crate and the lens.",
+      "rules": [
+        {
+          "flag": "truth_revealed",
+          "hint": "Mara's role in the cracked lens and hidden crate is established"
+        }
+      ],
+      "text": "Ending: The Keeper's Confession. The truth is out, but the harbor still needs light."
+    },
+    {
+      "id": "e_dark",
+      "cond": "The lamp stays dark",
+      "match": "all",
+      "result": "The returning boats reach the reef before dawn.",
+      "rules": [
+        {
+          "threat": "The Storm",
+          "completed": true
+        }
+      ],
+      "text": "Ending: Blackrock Reef. The harbor learns too late why the lamp went dark."
+    }
+  ],
+  "clues": [
+    {
+      "id": "cl_wax",
+      "nodeId": "n1",
+      "content": "Pale wax is smeared on the brass frame of the lamp-room door."
+    },
+    {
+      "id": "cl_crate",
+      "nodeId": "n2",
+      "content": "A crate marked as medical supplies is hidden behind the oil drums."
+    },
+    {
+      "id": "cl_crack",
+      "nodeId": "n2",
+      "content": "The lighthouse lens has a fresh crack sealed with wax."
+    }
+  ],
+  "threats": [
+    {
+      "name": "The Storm",
+      "steps": [
+        "The wind rises over the quay",
+        "The first boat signals from the reef channel",
+        "The harvest fleet reaches the black rocks"
+      ],
+      "hoursPerStep": 2,
+      "failOutcome": "e_dark",
+      "places": [
+        "Greywater Harbor",
+        "The outer channel",
+        "Blackrock Reef"
+      ]
+    }
+  ]
+}

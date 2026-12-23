@@ -1,0 +1,52 @@
+package com.wanxiang.engine.scenario;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** templates/*.json 的类型化 JavaBean 模型 */
+@Data
+@NoArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class TemplateDef extends Extensible {
+    private String id;
+    private String name;
+    private TemplateData data = new TemplateData();
+
+    @Data
+    @NoArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class TemplateData extends Extensible {
+        private boolean transientBase;
+        @JsonProperty("default")
+        private boolean defaultTemplate;
+        private String description;
+        private String summary;
+        @JsonFormat(with = JsonFormat.Feature.ACCEPT_SINGLE_VALUE_AS_ARRAY)
+        private List<String> tags = new ArrayList<>();
+        private List<String> commonKnowledge = new ArrayList<>();
+        private List<WorldviewDef> worldview = new ArrayList<>();
+        private Map<String, Object> values = new LinkedHashMap<>();
+        private List<String> constraints = new ArrayList<>();
+        private String speech;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class WorldviewDef extends Extensible {
+        private String text;
+        private Double certainty;
+        private Boolean falsifiable;
+    }
+}

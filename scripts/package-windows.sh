@@ -21,7 +21,7 @@ if [[ ! "$VERSION" =~ ^[A-Za-z0-9._-]+$ ]]; then
   exit 2
 fi
 
-JAR="target/lingdi-engine-${VERSION}.jar"
+JAR="target/wanxiang-engine-${VERSION}.jar"
 if [[ ! -f "$JAR" ]]; then
   echo "Missing $JAR. Run 'mvn -q -DskipTests package' first." >&2
   exit 1
@@ -59,22 +59,22 @@ DIST="$ROOT/target/dist"
 rm -rf "$STAGE"
 mkdir -p "$STAGE/config" "$STAGE/scenarios" "$DIST"
 
-cp "$JAR" "$STAGE/lingdi-engine-${VERSION}.jar"
+cp "$JAR" "$STAGE/wanxiang-engine-${VERSION}.jar"
 cp -R "$JRE_SRC" "$STAGE/jre"
 cp -R scenarios/timecop_1924 "$STAGE/scenarios/timecop_1924"
 cp -R scenarios/harbor_signal "$STAGE/scenarios/harbor_signal"
 cp THIRD_PARTY_NOTICES.md "$STAGE/THIRD_PARTY_NOTICES.md"
 cp scripts/windows/application.example.yml "$STAGE/config/application.example.yml"
-sed -e "s/__JAR__/lingdi-engine-${VERSION}.jar/g" \
+sed -e "s/__JAR__/wanxiang-engine-${VERSION}.jar/g" \
     -e "s/__VERSION__/${VERSION}/g" \
     scripts/windows/run.bat > "$STAGE/run.bat"
-sed -e "s/__JAR__/lingdi-engine-${VERSION}.jar/g" \
+sed -e "s/__JAR__/wanxiang-engine-${VERSION}.jar/g" \
     -e "s/__VERSION__/${VERSION}/g" \
     scripts/windows/run.ps1 > "$STAGE/run.ps1"
-sed -e "s/__JAR__/lingdi-engine-${VERSION}.jar/g" \
+sed -e "s/__JAR__/wanxiang-engine-${VERSION}.jar/g" \
     -e "s/__VERSION__/${VERSION}/g" \
     scripts/windows/README-Windows.txt > "$STAGE/README-Windows.txt"
-sed -e "s/__JAR__/lingdi-engine-${VERSION}.jar/g" \
+sed -e "s/__JAR__/wanxiang-engine-${VERSION}.jar/g" \
     -e "s/__VERSION__/${VERSION}/g" \
     scripts/windows/README-Windows-en.txt > "$STAGE/README-Windows-en.txt"
 if [[ -f LICENSE ]]; then cp LICENSE "$STAGE/LICENSE"; fi
@@ -82,22 +82,22 @@ if [[ -f LICENSE ]]; then cp LICENSE "$STAGE/LICENSE"; fi
 COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 BUILT="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
 JRE_VERSION="$(grep -m1 '^JAVA_VERSION=' "$STAGE/jre/release" 2>/dev/null | cut -d= -f2- | tr -d '"\r' || true)"
-JAR_SHA="$(sha256sum "$STAGE/lingdi-engine-${VERSION}.jar" | awk '{print $1}')"
+JAR_SHA="$(sha256sum "$STAGE/wanxiang-engine-${VERSION}.jar" | awk '{print $1}')"
 {
   echo "Wanxiang Engine ${VERSION} (Windows portable package)"
   echo "Git commit: ${COMMIT}"
   echo "Built: ${BUILT}"
   if [[ -n "$JRE_VERSION" ]]; then echo "Bundled Runtime: Eclipse Temurin JRE ${JRE_VERSION} (Windows x64, jre/)"; fi
-  echo "Internal jar: lingdi-engine-${VERSION}.jar"
+  echo "Internal jar: wanxiang-engine-${VERSION}.jar"
   echo "Jar SHA-256: ${JAR_SHA}"
 } > "$STAGE/VERSION.txt"
 
-rm -f "$DIST/${NAME}.zip" "$DIST/${NAME}.zip.sha256" "$DIST/lingdi-engine-${VERSION}.jar" "$DIST/lingdi-engine-${VERSION}.jar.sha256"
-cp "$JAR" "$DIST/lingdi-engine-${VERSION}.jar"
-( cd "$DIST" && sha256sum "lingdi-engine-${VERSION}.jar" > "lingdi-engine-${VERSION}.jar.sha256" )
+rm -f "$DIST/${NAME}.zip" "$DIST/${NAME}.zip.sha256" "$DIST/wanxiang-engine-${VERSION}.jar" "$DIST/wanxiang-engine-${VERSION}.jar.sha256"
+cp "$JAR" "$DIST/wanxiang-engine-${VERSION}.jar"
+( cd "$DIST" && sha256sum "wanxiang-engine-${VERSION}.jar" > "wanxiang-engine-${VERSION}.jar.sha256" )
 ( cd "$STAGE_ROOT" && zip -qr "$DIST/${NAME}.zip" "$NAME" )
 ( cd "$DIST" && sha256sum "${NAME}.zip" > "${NAME}.zip.sha256" )
 
 if [[ -n "$JRE_TMP" ]]; then rm -rf "$JRE_TMP"; fi
 echo "Built: $DIST/${NAME}.zip"
-echo "Built: $DIST/lingdi-engine-${VERSION}.jar"
+echo "Built: $DIST/wanxiang-engine-${VERSION}.jar"

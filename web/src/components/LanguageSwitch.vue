@@ -5,7 +5,7 @@ const { locale } = useI18n()
 
 function setLang(lang) {
   locale.value = lang
-  localStorage.setItem('lingdi.lang', lang)
+  localStorage.setItem('wanxiang.lang', lang)
   document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN'
 }
 </script>

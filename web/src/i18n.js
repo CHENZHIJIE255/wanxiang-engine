@@ -2,7 +2,7 @@ import { createI18n } from 'vue-i18n'
 import zh from './locales/zh.js'
 import en from './locales/en.js'
 
-const saved = (typeof localStorage !== 'undefined' && localStorage.getItem('lingdi.lang')) || 'zh'
+const saved = (typeof localStorage !== 'undefined' && localStorage.getItem('wanxiang.lang')) || 'zh'
 
 export const messages = { zh, en }
 

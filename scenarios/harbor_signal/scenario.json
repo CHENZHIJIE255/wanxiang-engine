@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "language": "en",
+  "scenarioId": "s_harbor_signal",
+  "name": "The Harbor Signal",
+  "version": "0.1.0",
+  "description": "A short English demo scenario. A storm isolates Greywater Harbor, the lighthouse lamp stays dark, and its keeper has something to hide. Inspect the lighthouse, question Mara Voss, and decide what truth the harbor can survive.",
+  "entry": {
+    "day": 1,
+    "hour": 19,
+    "minute": 30,
+    "location": "r_harbor"
+  },
+  "playerId": "c_player",
+  "startArc": "a_signal",
+  "party": [
+    "c_keeper"
+  ]
+}

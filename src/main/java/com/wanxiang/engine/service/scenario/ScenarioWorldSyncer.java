@@ -1,0 +1,222 @@
+package com.wanxiang.engine.service.scenario;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.wanxiang.engine.entity.*;
+import com.wanxiang.engine.repo.*;
+import com.wanxiang.engine.scenario.ScenarioFileLimits;
+import com.wanxiang.engine.scenario.ScenarioPackage;
+import com.wanxiang.engine.scenario.TemplateDef;
+import com.wanxiang.engine.scenario.WorldDef;
+import com.wanxiang.engine.service.IdGen;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** 剧本静态同步：世界地区/派系、组织成员与知识、世界事实、路人模板与文档文本块。 */
+@Service
+@RequiredArgsConstructor
+class ScenarioWorldSyncer {
+
+    private final ObjectMapper om;
+    private final IdGen idGen;
+    private final ActorRepo actorRepo;
+    private final MembershipRepo membershipRepo;
+    private final OrgKnowledgeRepo orgKnowledgeRepo;
+    private final WorldFactRepo worldFactRepo;
+    private final TemplateRepo templateRepo;
+    private final TextBlockRepo textBlockRepo;
+
+    void syncWorldActors(WorldDef world) {
+        Set<String> regionIds = new LinkedHashSet<>();
+        if (world.getRegions() != null) {
+            for (WorldDef.RegionDef r : world.getRegions()) {
+                String id = trim(r.getId());
+                if (id.isEmpty()) continue;
+                if (!regionIds.add(id)) throw new IllegalArgumentException("Duplicate world region ID: " + id);
+                upsertWorldActor(ActorKind.REGION, id, r.getName(), toMap(r));
+            }
+        }
+        Set<String> factionIds = new LinkedHashSet<>();
+        if (world.getFactions() != null) {
+            for (WorldDef.FactionDef f : world.getFactions()) {
+                String id = trim(f.getId());
+                if (id.isEmpty()) continue;
+                if (!factionIds.add(id)) throw new IllegalArgumentException("Duplicate world faction ID: " + id);
+                upsertWorldActor(ActorKind.FACTION, id, f.getName(), toMap(f));
+            }
+        }
+        for (Actor actor : actorRepo.findByKind(ActorKind.REGION)) {
+            if (!regionIds.contains(actor.getId())) actorRepo.delete(actor);
+        }
+        for (Actor actor : actorRepo.findByKind(ActorKind.FACTION)) {
+            if (!factionIds.contains(actor.getId())) actorRepo.delete(actor);
+        }
+    }
+
+    private void upsertWorldActor(ActorKind kind, String id, String name, Map<String, Object> data) {
+        Actor actor = actorRepo.findById(id).orElse(null);
+        if (actor != null && actor.getKind() != kind) {
+            throw new IllegalArgumentException("Actor ID conflict: " + id + " is already used by " + actor.getKind());
+        }
+        if (actor == null) {
+            actor = Actor.builder().id(id).kind(kind).control(null).templates(new ArrayList<>()).build();
+        }
+        actor.setName(name == null || name.isBlank() ? id : name);
+        actor.setData(data);
+        actorRepo.save(actor);
+    }
+
+    void syncMemberships(WorldDef world) {
+        membershipRepo.deleteAll();
+        orgKnowledgeRepo.deleteAll();
+        if (world.getMemberships() != null) {
+            for (WorldDef.MembershipDef m : world.getMemberships()) {
+                membershipRepo.save(Membership.builder().id(idGen.next("mb"))
+                        .actorId(nz(m.getActorId())).orgId(nz(m.getOrgId()))
+                        .role(nz(m.getRole())).clearance(m.getClearance())
+                        .sinceDay(m.getSinceDay()).build());
+            }
+        }
+        if (world.getOrgKnowledge() != null) {
+            for (WorldDef.OrgKnowledgeDef k : world.getOrgKnowledge()) {
+                orgKnowledgeRepo.save(OrgKnowledge.builder().id(idGen.next("ok"))
+                        .orgId(nz(k.getOrgId())).factId(nz(k.getFactId()))
+                        .minClearance(k.getMinClearance())
+                        .source(k.getSource()).confidence(k.getConfidence()).build());
+            }
+        }
+    }
+
+    void syncFacts(WorldDef world) {
+        Set<String> ids = new LinkedHashSet<>();
+        if (world.getFacts() != null) {
+            for (WorldDef.FactDef f : world.getFacts()) {
+                String id = trim(f.getId());
+                if (id.isEmpty()) continue;
+                if (!ids.add(id)) throw new IllegalArgumentException("Duplicate world fact ID: " + id);
+                WorldFact wf = worldFactRepo.findById(id).orElseGet(() -> WorldFact.builder().id(id).build());
+                wf.setText(nz(f.getText()));
+                wf.setLockedUntil(blankToNull(f.getLockedUntil()));
+                String kw = "";
+                if (f.getKeywords() != null) {
+                    List<String> nonBlank = f.getKeywords().stream().filter(k -> k != null && !k.isBlank()).toList();
+                    kw = String.join(",", nonBlank);
+                }
+                wf.setKeywords(kw.isBlank() ? null : kw);
+                worldFactRepo.save(wf);
+            }
+        }
+        for (WorldFact wf : worldFactRepo.findAll()) {
+            if (!ids.contains(wf.getId())) worldFactRepo.delete(wf);
+        }
+    }
+
+    void syncTemplates(List<ScenarioPackage.TemplateEntry> templates) {
+        Map<String, TemplateDef> byId = new LinkedHashMap<>();
+        if (templates != null) {
+            for (ScenarioPackage.TemplateEntry entry : templates) {
+                TemplateDef t = entry.getTemplate();
+                String id = trim(t.getId());
+                if (id.isEmpty()) continue;
+                if (byId.containsKey(id)) throw new IllegalArgumentException("Duplicate template ID: " + id);
+                byId.put(id, t);
+            }
+        }
+        for (Map.Entry<String, TemplateDef> e : byId.entrySet()) {
+            TemplateDef t = e.getValue();
+            Template tpl = templateRepo.findById(e.getKey()).orElseGet(() -> Template.builder().id(e.getKey()).build());
+            tpl.setName(t.getName() == null || t.getName().isBlank() ? e.getKey() : t.getName());
+            tpl.setData(toMap(t.getData() == null ? new TemplateDef.TemplateData() : t.getData()));
+            templateRepo.save(tpl);
+        }
+        for (Template tpl : templateRepo.findAll()) {
+            if (!byId.containsKey(tpl.getId())) templateRepo.delete(tpl);
+        }
+    }
+
+    private record DocSpec(OwnerType type, String ownerId, String field, Path file) {}
+
+    void syncDocs(Path root, WorldDef world) throws Exception {
+        WorldDef.Docs docs = world.getDocs();
+        List<DocSpec> specs = new ArrayList<>();
+        if (docs != null) {
+            if (notBlank(docs.getWorld())) {
+                specs.add(new DocSpec(OwnerType.WORLD, "world", "overview", resolveInside(root, docs.getWorld())));
+            }
+            if (docs.getRegions() != null) {
+                for (Map.Entry<String, String> e : docs.getRegions().entrySet()) {
+                    if (notBlank(e.getValue())) specs.add(new DocSpec(OwnerType.REGION, e.getKey(), "lore", resolveInside(root, e.getValue())));
+                }
+            }
+            if (docs.getFactions() != null) {
+                for (Map.Entry<String, String> e : docs.getFactions().entrySet()) {
+                    if (notBlank(e.getValue())) specs.add(new DocSpec(OwnerType.WORLD, e.getKey(), "lore", resolveInside(root, e.getValue())));
+                }
+            }
+            if (docs.getItems() != null) {
+                for (Map.Entry<String, String> e : docs.getItems().entrySet()) {
+                    if (notBlank(e.getValue())) specs.add(new DocSpec(OwnerType.WORLD, "i_" + e.getKey(), "lore", resolveInside(root, e.getValue())));
+                }
+            }
+        }
+        Set<String> expected = new LinkedHashSet<>();
+        for (DocSpec s : specs) expected.add(s.type + "|" + s.ownerId + "|" + s.field);
+        for (TextBlock tb : textBlockRepo.findAll()) {
+            if (tb.getOwnerType() != OwnerType.WORLD && tb.getOwnerType() != OwnerType.REGION) continue;
+            String key = tb.getOwnerType() + "|" + tb.getOwnerId() + "|" + tb.getField();
+            if (!expected.contains(key)) textBlockRepo.delete(tb);
+        }
+        for (DocSpec s : specs) {
+            TextBlock existing = textBlockRepo.findByOwnerIdAndField(s.ownerId, s.field).orElse(null);
+            if (!Files.isRegularFile(s.file)) {
+                if (existing != null && (existing.getOwnerType() == OwnerType.WORLD || existing.getOwnerType() == OwnerType.REGION)) {
+                    textBlockRepo.delete(existing);
+                }
+                continue;
+            }
+            String content = ScenarioFileLimits.readText(s.file, "scenario doc " + s.file.getFileName());
+            TextBlock tb = existing != null ? existing
+                    : TextBlock.builder().id(idGen.next("tb")).ownerType(s.type).ownerId(s.ownerId).field(s.field).gmOnly(false).build();
+            tb.setOwnerType(s.type);
+            tb.setContent(content);
+            textBlockRepo.save(tb);
+        }
+    }
+
+    private Path resolveInside(Path root, String relative) {
+        Path base = root.toAbsolutePath().normalize();
+        Path p = base.resolve(relative == null ? "" : relative).normalize();
+        if (!p.startsWith(base)) throw new IllegalArgumentException("Scenario file path escapes the scenario root: " + relative);
+        return p;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> toMap(Object bean) {
+        if (bean == null) return new LinkedHashMap<>();
+        return om.convertValue(bean, om.getTypeFactory().constructMapType(LinkedHashMap.class, String.class, Object.class));
+    }
+
+    private static String trim(String s) {
+        return s == null ? "" : s.trim();
+    }
+
+    private static String nz(String s) {
+        return s == null ? "" : s;
+    }
+
+    private static boolean notBlank(String s) {
+        return s != null && !s.isBlank();
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s;
+    }
+}

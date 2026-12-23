@@ -21,7 +21,7 @@ test('health endpoint responds and portal renders', async ({ page, request }) =>
 
 test('english locale renders portal without Chinese UI leakage', async ({ page }) => {
   const errors = collectPageErrors(page)
-  await page.addInitScript(() => localStorage.setItem('lingdi.lang', 'en'))
+  await page.addInitScript(() => localStorage.setItem('wanxiang.lang', 'en'))
   await page.goto('/')
   await expect(page.locator('.portal-screen')).toContainText('Scenario Library')
   await expect(page.locator('.portal-screen')).not.toContainText('剧本库')
