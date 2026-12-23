@@ -35,6 +35,13 @@ class SaveStateDataTest {
         assertTrue(none.customPlayer().isEmpty());
         assertTrue(none.intents().isEmpty());
         assertTrue(none.pendingProposals().isEmpty());
+        assertTrue(none.scheduledEvents().isEmpty());
+        assertTrue(none.sideQuests().isEmpty());
+        assertTrue(none.gates().isEmpty());
+        assertTrue(none.privateMessages().isEmpty());
+        assertTrue(none.actorGoals().isEmpty());
+        assertTrue(none.eventReactionsFired().isEmpty());
+        assertTrue(none.stallGuard().isEmpty());
         assertTrue(none.agendaProgress().isEmpty());
         assertTrue(none.playerVisibleData().isEmpty());
 
@@ -76,6 +83,13 @@ class SaveStateDataTest {
         data.put("customPlayer", new LinkedHashMap<>(Map.of("mode", "new")));
         data.put("intents", new LinkedHashMap<>(Map.of("c_1", new LinkedHashMap<>(Map.of("goal", "g")))));
         data.put("pendingProposals", new LinkedHashMap<>(Map.of("p_1", new LinkedHashMap<>(Map.of("text", "t")))));
+        data.put("scheduledEvents", new ArrayList<>(List.of(new LinkedHashMap<>(Map.of("event", "bell")))));
+        data.put("sideQuests", new LinkedHashMap<>(Map.of("sq_1", new LinkedHashMap<>(Map.of("status", "active")))));
+        data.put("gates", new LinkedHashMap<>(Map.of("g_1", new LinkedHashMap<>(Map.of("open", false)))));
+        data.put("privateMessages", new ArrayList<>(List.of(new LinkedHashMap<>(Map.of("text", "hi")))));
+        data.put("actorGoals", new LinkedHashMap<>(Map.of("c_1", new LinkedHashMap<>(Map.of("goal", "g")))));
+        data.put("eventReactionsFired", new ArrayList<>(List.of("er_1")));
+        data.put("stallGuard", new LinkedHashMap<>(Map.of("count", 1)));
         data.put("agendaProgress", new LinkedHashMap<>(Map.of("c_1", new LinkedHashMap<>(Map.of("step", 1)))));
         SaveState st = SaveState.builder().slot("slot1").data(data).build();
         SaveStateData view = SaveStateData.of(st);
@@ -88,6 +102,13 @@ class SaveStateDataTest {
         view.customPlayer().put("mode", "old");
         view.intents().put("c_2", Map.of("goal", "h"));
         view.pendingProposals().put("p_2", Map.of("text", "u"));
+        view.scheduledEvents().get(0).put("event", "changed");
+        view.sideQuests().put("sq_2", Map.of("status", "done"));
+        view.gates().put("g_2", Map.of("open", true));
+        view.privateMessages().get(0).put("text", "changed");
+        view.actorGoals().put("c_2", Map.of("goal", "h"));
+        view.eventReactionsFired().add("er_2");
+        view.stallGuard().put("count", 9);
         view.agendaProgress().put("c_2", Map.of("step", 2));
         view.playerVisibleData().put("injected", true);
 
@@ -99,6 +120,16 @@ class SaveStateDataTest {
         assertEquals("new", view.customPlayer().get("mode"));
         assertFalse(view.intents().containsKey("c_2"));
         assertFalse(view.pendingProposals().containsKey("p_2"));
+        assertEquals("bell", view.scheduledEvents().get(0).get("event"));
+        assertTrue(view.sideQuests().containsKey("sq_1"));
+        assertFalse(view.sideQuests().containsKey("sq_2"));
+        assertTrue(view.gates().containsKey("g_1"));
+        assertFalse(view.gates().containsKey("g_2"));
+        assertEquals("hi", view.privateMessages().get(0).get("text"));
+        assertTrue(view.actorGoals().containsKey("c_1"));
+        assertFalse(view.actorGoals().containsKey("c_2"));
+        assertEquals(List.of("er_1"), view.eventReactionsFired());
+        assertEquals(1, view.stallGuard().get("count"));
         assertFalse(view.agendaProgress().containsKey("c_2"));
         assertFalse(st.getData().containsKey("injected"));
         assertEquals(Boolean.TRUE, ((Map<String, Object>) st.getData().get("flags")).get("a"));

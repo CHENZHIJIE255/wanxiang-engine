@@ -199,6 +199,34 @@ public final class SaveStateData {
         return map(raw().get("pendingProposals"));
     }
 
+    public List<Map<String, Object>> scheduledEvents() {
+        return mapList(raw().get("scheduledEvents"));
+    }
+
+    public Map<String, Object> sideQuests() {
+        return map(raw().get("sideQuests"));
+    }
+
+    public Map<String, Object> gates() {
+        return map(raw().get("gates"));
+    }
+
+    public List<Map<String, Object>> privateMessages() {
+        return mapList(raw().get("privateMessages"));
+    }
+
+    public Map<String, Object> actorGoals() {
+        return map(raw().get("actorGoals"));
+    }
+
+    public List<String> eventReactionsFired() {
+        return stringList(raw().get("eventReactionsFired"));
+    }
+
+    public Map<String, Object> stallGuard() {
+        return map(raw().get("stallGuard"));
+    }
+
     public Map<String, Object> entry() {
         return map(raw().get("entry"));
     }
