@@ -11,6 +11,7 @@ import com.wanxiang.engine.service.character.CharacterAgentService;
 import com.wanxiang.engine.service.character.CharacterGoalService;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
 import com.wanxiang.engine.service.knowledge.KnowledgeValidator;
+import com.wanxiang.engine.service.read.DefaultActorReader;
 import com.wanxiang.engine.service.secret.SecretClaimService;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -43,7 +44,6 @@ class AgentOutputGateTest {
 
         KnowledgeService knowledge = mock(KnowledgeService.class);
         KnowledgeValidator validator = mock(KnowledgeValidator.class);
-        ActorDirectory directory = mock(ActorDirectory.class);
         ActorRepo actorRepo = mock(ActorRepo.class);
         CharacterGoalService goals = mock(CharacterGoalService.class);
         SecretClaimService claims = mock(SecretClaimService.class);
@@ -58,16 +58,10 @@ class AgentOutputGateTest {
         when(knowledge.findSecret("s1")).thenReturn(secret);
         when(knowledge.authorizedSecretIds(anyString(), any())).thenReturn(Set.of());
         when(knowledge.impressionFor(anyString(), anyString())).thenReturn(null);
-        when(knowledge.displayNameFor(anyString(), any())).thenReturn("朋友");
-        when(knowledge.secretInfo(any())).thenReturn(Map.of());
-        when(knowledge.publicInfo(any())).thenReturn(Map.of());
-        when(knowledge.secretsOf(any())).thenReturn(List.of());
-        when(directory.find(anyString())).thenAnswer(inv -> {
-            String key = inv.getArgument(0);
-            if (dealer.getName().equals(key) || dealer.getId().equals(key)) return dealer;
-            if (friend.getName().equals(key) || friend.getId().equals(key)) return friend;
-            return null;
-        });
+        when(knowledge.displayNameForView(anyString(), any())).thenReturn("朋友");
+        when(knowledge.secretInfoView(any())).thenReturn(Map.of());
+        when(knowledge.publicInfoView(any())).thenReturn(Map.of());
+        when(knowledge.secretsOfView(any())).thenReturn(List.of());
         when(actorRepo.findById(anyString())).thenAnswer(inv -> {
             String id = inv.getArgument(0);
             if (hero.getId().equals(id)) return Optional.of(hero);
@@ -75,11 +69,18 @@ class AgentOutputGateTest {
             if (dealer.getId().equals(id)) return Optional.of(dealer);
             return Optional.empty();
         });
+        when(actorRepo.findByName(anyString())).thenAnswer(inv -> {
+            String name = inv.getArgument(0);
+            if (friend.getName().equals(name)) return Optional.of(friend);
+            if (dealer.getName().equals(name)) return Optional.of(dealer);
+            return Optional.empty();
+        });
         when(goals.sanitizeProposals(any(), any(), any())).thenReturn(List.of());
         when(goals.sanitizeGoalUpdates(any(), any(), any())).thenReturn(List.of());
         when(privateMessages.sanitizeMessages(any(), any(), any())).thenReturn(List.of());
         when(claims.hasUnverifiedClaim(any(), eq("s1"), eq(hero.getId()))).thenReturn(true);
         when(validator.checkAgentOutput(any(), any(), anyString(), any())).thenReturn(List.of());
+        when(validator.checkPromptLeakView(any(), any(), any())).thenReturn(List.of());
         when(validator.evidenceSupports(anyString(), anyString())).thenReturn(true);
         when(validator.checkSecretLearning(any(), eq(friend.getId()), eq("s1"), anyString()))
                 .thenAnswer(inv -> {
@@ -88,7 +89,7 @@ class AgentOutputGateTest {
                             ? List.of() : List.of("没有证据");
                 });
 
-        AgentOutputGate gate = new AgentOutputGate(knowledge, validator, directory, actorRepo, goals, claims, privateMessages);
+        AgentOutputGate gate = new AgentOutputGate(knowledge, validator, new DefaultActorReader(actorRepo), actorRepo, goals, claims, privateMessages);
         Map<String, Object> relation = new LinkedHashMap<>();
         relation.put("subject", "毒贩");
         relation.put("topic", "learned_secret");

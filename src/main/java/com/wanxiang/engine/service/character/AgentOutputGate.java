@@ -4,10 +4,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.SaveState;
 import com.wanxiang.engine.repo.ActorRepo;
-import com.wanxiang.engine.service.ActorDirectory;
 import com.wanxiang.engine.service.PrivateMessageService;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
 import com.wanxiang.engine.service.knowledge.KnowledgeValidator;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.secret.SecretClaimService;
 import com.wanxiang.engine.service.secret.SecretMatcher;
 import lombok.RequiredArgsConstructor;
@@ -36,7 +37,7 @@ public class AgentOutputGate {
 
     private final KnowledgeService knowledgeService;
     private final KnowledgeValidator knowledgeValidator;
-    private final ActorDirectory actorDirectory;
+    private final ActorReader actorReader;
     private final ActorRepo actorRepo;
     private final CharacterGoalService characterGoalService;
     private final SecretClaimService secretClaimService;
@@ -192,7 +193,7 @@ public class AgentOutputGate {
         List<Map<String, Object>> out = new ArrayList<>();
         for (Map<String, Object> p : safe) {
             Object toId = p.get("targetId");
-            Actor target = toId == null ? null : actorRepo.findById(String.valueOf(toId)).orElse(null);
+            ActorView target = toId == null ? null : actorReader.find(String.valueOf(toId)).orElse(null);
             if (target == null) continue;
             StringBuilder text = new StringBuilder();
             for (String key : List.of("topic", "argument", "offer", "suggestedGoal", "evidence")) {
@@ -201,9 +202,9 @@ public class AgentOutputGate {
             if (p.get("suggestedSteps") instanceof List<?> steps) {
                 for (Object s : steps) text.append(' ').append(s);
             }
-            List<String> leaks = knowledgeValidator.checkPromptLeak(st, target, text.toString());
+            List<String> leaks = knowledgeValidator.checkPromptLeakView(st, target, text.toString());
             if (!leaks.isEmpty()) {
-                log.warn("拦截会向目标泄露未授权秘密的劝说提案（{} -> {}）：{}", actor.getId(), target.getId(), String.join("；", leaks));
+                log.warn("拦截会向目标泄露未授权秘密的劝说提案（{} -> {}）：{}", actor.getId(), target.id(), String.join("；", leaks));
                 continue;
             }
             out.add(p);
@@ -216,11 +217,11 @@ public class AgentOutputGate {
         List<Map<String, Object>> out = new ArrayList<>();
         for (Map<String, Object> m : safe) {
             String toId = str(m.get("targetId"));
-            Actor target = toId.isBlank() ? null : actorRepo.findById(toId).orElse(null);
+            ActorView target = toId.isBlank() ? null : actorReader.find(toId).orElse(null);
             if (target == null) continue;
-            List<String> leaks = knowledgeValidator.checkPromptLeak(st, target, str(m.get("text")));
+            List<String> leaks = knowledgeValidator.checkPromptLeakView(st, target, str(m.get("text")));
             if (!leaks.isEmpty()) {
-                log.warn("拦截会向收件人泄露未授权秘密的私聊（{} -> {}）：{}", actor.getId(), target.getId(), String.join("；", leaks));
+                log.warn("拦截会向收件人泄露未授权秘密的私聊（{} -> {}）：{}", actor.getId(), target.id(), String.join("；", leaks));
                 continue;
             }
             out.add(m);
@@ -235,13 +236,13 @@ public class AgentOutputGate {
         if (raw == null) return out;
         Set<String> authorized = knowledgeService.authorizedSecretIds(observerId, st);
         for (Map<String, Object> r : raw) {
-            Actor subject = actorDirectory.find(str(r.get("subjectRaw")));
-            if (subject == null) subject = actorDirectory.find(str(r.get("subject")));
+            ActorView subject = actorReader.find(str(r.get("subjectRaw"))).orElse(null);
+            if (subject == null) subject = actorReader.find(str(r.get("subject"))).orElse(null);
             if (subject == null) {
                 log.warn("忽略无法解析对象的角色认知变化（{}）：{}", observerId, r.get("subjectRaw") != null ? r.get("subjectRaw") : r.get("subject"));
                 continue;
             }
-            if (subject.getId().equals(observerId)) continue;
+            if (subject.id().equals(observerId)) continue;
             String topic = str(r.get("topic"));
             if (topic.isBlank()) topic = "attitude";
             if (!CharacterAgentContract.TOPICS.contains(topic)) {
@@ -281,21 +282,21 @@ public class AgentOutputGate {
 
             Map<String, Object> e = new LinkedHashMap<>();
             e.put("observer", observerId);
-            e.put("subject", subject.getId());
+            e.put("subject", subject.id());
             e.put("topic", topic);
             if (!str(r.get("from")).isBlank()) e.put("from", str(r.get("from")));
             if (!str(r.get("to")).isBlank()) e.put("to", str(r.get("to")));
             if (!str(r.get("attitude")).isBlank()) e.put("attitude", str(r.get("attitude")));
             if (!str(r.get("knownAs")).isBlank()) {
                 e.put("knownAs", str(r.get("knownAs")));
-            } else if (knowledgeService.impressionFor(observerId, subject.getId()) == null) {
-                e.put("knownAs", knowledgeService.displayNameFor(observerId, subject));
+            } else if (knowledgeService.impressionFor(observerId, subject.id()) == null) {
+                e.put("knownAs", knowledgeService.displayNameForView(observerId, subject));
             }
             if (r.get("knowsIdentity") instanceof Boolean b) {
                 boolean knowsId = b;
-                String trueName = String.valueOf(knowledgeService.secretInfo(subject).getOrDefault("trueName", subject.getName()));
-                String publicName = String.valueOf(knowledgeService.publicInfo(subject).getOrDefault("publicName", subject.getName()));
-                if (!trueName.equals(publicName) && !observerHasAnySecretOf(observerId, subject.getId(), authorized)) knowsId = false;
+                String trueName = String.valueOf(knowledgeService.secretInfoView(subject).getOrDefault("trueName", subject.name()));
+                String publicName = String.valueOf(knowledgeService.publicInfoView(subject).getOrDefault("publicName", subject.name()));
+                if (!trueName.equals(publicName) && !observerHasAnySecretOf(observerId, subject, authorized)) knowsId = false;
                 e.put("knowsIdentity", knowsId);
             }
             if (topic.equals("learned_secret")) {
@@ -315,8 +316,8 @@ public class AgentOutputGate {
         return out;
     }
 
-    private boolean observerHasAnySecretOf(String observerId, String subjectId, Set<String> authorized) {
-        for (Map<String, Object> s : knowledgeService.secretsOf(actorRepo.findById(subjectId).orElse(null))) {
+    private boolean observerHasAnySecretOf(String observerId, ActorView subject, Set<String> authorized) {
+        for (Map<String, Object> s : knowledgeService.secretsOfView(subject)) {
             if (authorized.contains(String.valueOf(s.get("id")))) return true;
         }
         return false;
