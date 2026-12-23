@@ -3,6 +3,7 @@ package com.wanxiang.engine.service.secret;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.SaveState;
 import com.wanxiang.engine.service.StateData;
+import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.character.CharacterAgentService;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
 import com.wanxiang.engine.service.prompt.PromptLabels;
@@ -41,6 +42,7 @@ public class SecretKnowledgeService {
      */
     public int recordExposureKnowledge(SaveState st, List<Map<String, Object>> exposures) {
         if (st == null || st.getData() == null || exposures == null || exposures.isEmpty()) return 0;
+        int nextTurn = SaveStateData.of(st).turnNo() + 1;
         int recorded = 0;
         for (Map<String, Object> e : exposures) {
             if (e == null) continue;
@@ -61,7 +63,7 @@ public class SecretKnowledgeService {
                 String revealerName = actorDisplayName(actorId, revealedBy);
                 String how = PromptLabels.get("secret_knowledge.001") + revealerName + PromptLabels.get("secret_knowledge.002") + (matched.isBlank() ? "" : PromptLabels.get("secret_knowledge.003") + matched + PromptLabels.get("secret_knowledge.004"));
                 Map<String, Object> entry = new LinkedHashMap<>();
-                entry.put("turn", StateData.num(e.get("turn"), StateData.turnNo(st) + 1));
+                entry.put("turn", StateData.num(e.get("turn"), nextTurn));
                 entry.put("day", StateData.num(e.get("day"), st.getDay()));
                 entry.put("hour", StateData.num(e.get("hour"), st.getHour()));
                 entry.put("minute", StateData.num(e.get("minute"), st.getMinute()));
@@ -188,7 +190,7 @@ public class SecretKnowledgeService {
         doc.put("_generated", true);
         doc.put("actorId", actorId);
         doc.put("actorName", actor == null ? actorId : actor.name());
-        doc.put("turn", st == null ? 0 : StateData.turnNo(st) + 1);
+        doc.put("turn", st == null ? 0 : SaveStateData.of(st).turnNo() + 1);
         List<Map<String, Object>> known = new ArrayList<>();
         if (st != null && actorId != null) {
             for (String sid : knowledgeService.authorizedSecretIds(actorId, st)) {
@@ -218,7 +220,7 @@ public class SecretKnowledgeService {
         if (st == null || st.getData() == null) return 0;
         if (stateStore.isLegacyMigrated(st)) return 0;
         int migrated = 0;
-        int turn = StateData.turnNo(st) + 1;
+        int turn = SaveStateData.of(st).turnNo() + 1;
         for (ActorView a : actorReader.allIndividuals()) {
             if (a.kind() != ActorKind.INDIVIDUAL) continue;
             for (String sid : stateStore.knowledgeCacheSecretIds(st, a.id())) {

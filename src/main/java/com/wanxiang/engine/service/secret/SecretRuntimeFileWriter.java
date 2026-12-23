@@ -3,11 +3,11 @@ package com.wanxiang.engine.service.secret;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.SaveState;
-import com.wanxiang.engine.service.StateData;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
+import com.wanxiang.engine.service.state.SaveStateData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -46,13 +46,13 @@ public class SecretRuntimeFileWriter {
             Files.createDirectories(dir);
             Map<String, Object> doc = new LinkedHashMap<>();
             doc.put("_generated", true);
-            doc.put("turn", StateData.turnNo(st) + 1);
+            doc.put("turn", SaveStateData.of(st).turnNo() + 1);
             doc.put("time", PromptLabels.get("secret_runtime_writer.001") + st.getDay() + PromptLabels.get("secret_runtime_writer.002") + String.format("%02d:%02d", st.getHour(), st.getMinute()));
             doc.put("exposures", exposures);
             writeAtomic(dir.resolve("current-secrets.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(doc) + "\n");
 
             StringBuilder sb = new StringBuilder();
-            sb.append(PromptLabels.get("secret_runtime_writer.003")).append(StateData.turnNo(st) + 1).append(PromptLabels.get("secret_runtime_writer.004")).append(st.getDay()).append(PromptLabels.get("secret_runtime_writer.005"))
+            sb.append(PromptLabels.get("secret_runtime_writer.003")).append(SaveStateData.of(st).turnNo() + 1).append(PromptLabels.get("secret_runtime_writer.004")).append(st.getDay()).append(PromptLabels.get("secret_runtime_writer.005"))
               .append(String.format("%02d:%02d", st.getHour(), st.getMinute())).append(PromptLabels.get("secret_runtime_writer.006"));
             for (Map<String, Object> e : exposures) {
                 sb.append(PromptLabels.get("secret_runtime_writer.007")).append(e.get("secretId")).append("\n");
@@ -98,7 +98,7 @@ public class SecretRuntimeFileWriter {
     public synchronized void appendAccessLog(SaveState st, Actor actor, List<String> secretIds) {
         if (st == null || actor == null) return;
         Map<String, Object> rec = new LinkedHashMap<>();
-        rec.put("turn", StateData.turnNo(st) + 1);
+        rec.put("turn", SaveStateData.of(st).turnNo() + 1);
         rec.put("day", st.getDay());
         rec.put("hour", st.getHour());
         rec.put("minute", st.getMinute());

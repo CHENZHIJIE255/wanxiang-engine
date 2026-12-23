@@ -3,6 +3,7 @@ package com.wanxiang.engine.service;
 import com.wanxiang.engine.entity.Arc;
 import com.wanxiang.engine.entity.SaveState;
 import com.wanxiang.engine.repo.ArcRepo;
+import com.wanxiang.engine.service.state.SaveStateData;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -20,10 +21,11 @@ public class EndingResolver {
         Arc arc = arcRepo.findById(arcId).orElse(null);
         if (arc == null) return null;
         if (!(arc.getData().get("endings") instanceof List<?> endings)) return null;
-        Map<String, Object> flags = StateData.map(st, "flags");
-        Map<String, Object> status = StateData.map(st, "npcStatus");
+        SaveStateData stateData = SaveStateData.of(st);
+        Map<String, Object> flags = stateData.flags();
+        Map<String, Object> status = stateData.npcStatus();
         Object threats = arc.getData().get("threats");
-        Map<?, ?> prog = st.getData().get("threatProgress") instanceof Map<?, ?> m ? m : Map.of();
+        Map<String, Object> prog = stateData.threatProgress();
         for (Object eo : endings) {
             if (!(eo instanceof Map<?, ?> e)) continue;
             if (!(e.get("rules") instanceof List<?> rules) || rules.isEmpty()) continue;

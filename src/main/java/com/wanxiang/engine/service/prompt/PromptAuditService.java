@@ -2,9 +2,9 @@ package com.wanxiang.engine.service.prompt;
 
 import com.wanxiang.engine.ai.LlmRuntimeConfig;
 import com.wanxiang.engine.entity.SaveState;
-import com.wanxiang.engine.service.StateData;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
 import com.wanxiang.engine.support.LogRedactor;
+import com.wanxiang.engine.service.state.SaveStateData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,7 +48,7 @@ public class PromptAuditService {
     }
 
     public void recordBlocked(SaveState st, String stage, String systemPrompt, String userPrompt, String reason) {
-        int turnNo = st == null ? 0 : StateData.turnNo(st) + 1;
+        int turnNo = st == null ? 0 : SaveStateData.of(st).turnNo() + 1;
         append(st, turnNo, stage, "BLOCKED", systemPrompt, userPrompt,
                 "（未发送给模型：生成前硬拦截：" + (reason == null ? "" : reason) + "）", 0L, null);
     }
@@ -60,7 +60,7 @@ public class PromptAuditService {
             synchronized (lock) {
                 Path dir = runtimePaths.auditDir().resolve("prompts");
                 Files.createDirectories(dir);
-                int n = turnNo > 0 ? turnNo : (st == null ? 0 : StateData.turnNo(st) + 1);
+                int n = turnNo > 0 ? turnNo : (st == null ? 0 : SaveStateData.of(st).turnNo() + 1);
                 Path file = dir.resolve(String.format("turn-%04d.txt", n));
                 String apiKey = currentApiKey();
                 String sys = LogRedactor.redact(systemPrompt == null ? "" : systemPrompt, apiKey);

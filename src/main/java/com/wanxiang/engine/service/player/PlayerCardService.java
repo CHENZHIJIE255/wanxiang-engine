@@ -17,11 +17,11 @@ import com.wanxiang.engine.repo.BeliefRepo;
 import com.wanxiang.engine.repo.SaveRepo;
 import com.wanxiang.engine.repo.TextBlockRepo;
 import com.wanxiang.engine.service.IdGen;
-import com.wanxiang.engine.service.StateData;
 import com.wanxiang.engine.service.character.CharacterDataSupport;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
 import com.wanxiang.engine.service.turn.TurnPipeline;
 import com.wanxiang.engine.service.turn.TurnSnapshotService;
+import com.wanxiang.engine.service.state.SaveStateData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -77,7 +77,7 @@ public class PlayerCardService {
     private Map<String, Object> doSaveCard(Map<String, Object> req) throws Exception {
         SaveState st = saveRepo.findById(TurnPipeline.SLOT)
                 .orElseThrow(() -> new IllegalStateException("No save found; start or import a scenario first"));
-        if (StateData.turnNo(st) > 0 || st.getData().get("ending") != null) {
+        if (SaveStateData.of(st).turnNo() > 0 || SaveStateData.of(st).ending() != null) {
             throw new IllegalArgumentException("The protagonist card can only be edited at turn 0; reset the game first");
         }
         String requestedMode = PlayerCardValidationService.str(req, "mode", "replace").toLowerCase(Locale.ROOT);

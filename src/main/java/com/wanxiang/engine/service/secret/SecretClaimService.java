@@ -142,7 +142,7 @@ public class SecretClaimService {
     public List<Map<String, Object>> claimsFor(SaveState st, String actorId) {
         List<Map<String, Object>> out = new ArrayList<>();
         if (st == null || actorId == null || actorId.isBlank()) return out;
-        int current = StateData.turnNo(st) + 1;
+        int current = SaveStateData.of(st).turnNo() + 1;
         List<Map<String, Object>> visible = new ArrayList<>();
         for (Map<String, Object> c : secretStateStore.claims(st)) {
             if (!"unverified".equals(str(c.get("status")))) continue;
@@ -229,7 +229,7 @@ public class SecretClaimService {
     /** 事实/叙事/审校上下文：未经证实指控，不得当作事实 */
     public String contextBlock(SaveState st) {
         if (st == null) return "";
-        int current = StateData.turnNo(st) + 1;
+        int current = SaveStateData.of(st).turnNo() + 1;
         List<Map<String, Object>> claims = new ArrayList<>();
         for (Map<String, Object> c : secretStateStore.claims(st)) {
             if (!"unverified".equals(str(c.get("status")))) continue;

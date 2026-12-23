@@ -10,6 +10,7 @@ import com.wanxiang.engine.repo.MemoryRepo;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
+import com.wanxiang.engine.service.state.SaveStateData;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -136,7 +137,7 @@ public class GameToolService {
             if (actor == null) return PromptLabels.get("game_tool.014");
             actorId = actor.id();
         }
-        Map<String, Object> all = st == null ? Map.of() : StateData.map(st, "pendingProposals");
+        Map<String, Object> all = st == null ? Map.of() : SaveStateData.of(st).pendingProposals();
         List<Map<String, Object>> rows = new ArrayList<>();
         for (Object o : all.values()) {
             if (!(o instanceof Map<?, ?> m)) continue;

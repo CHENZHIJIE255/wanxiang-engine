@@ -61,26 +61,25 @@ public class PartyStateService {
     public void applyPartyStatus(SaveState st, JsonNode ps) {
         boolean hasPs = ps != null && ps.isObject();
         if (!hasPs && !(st.getData().get("partyStatus") instanceof Map<?, ?>)) return;
-        Map<String, Object> all = StateData.map(st, "partyStatus");
+        SaveStateData stateData = SaveStateData.of(st);
+        Map<String, Object> all = new LinkedHashMap<>(stateData.partyStatus());
         purgeInvalidEntries(st, all);
         if (hasPs) applyStatusTo(st, all, ps);
-        st.getData().put("partyStatus", all);
+        stateData.partyStatus(all);
     }
 
     /** 只读视图：旧 partyStatus 叠加本回合 deltas.party_status，供审校等“生效状态”预览使用 */
     public Map<String, Object> mergedPartyStatus(SaveState st, JsonNode ps) {
         Map<String, Object> all = new LinkedHashMap<>();
-        if (st.getData().get("partyStatus") instanceof Map<?, ?> old) {
-            for (Map.Entry<?, ?> en : old.entrySet()) {
-                if (!(en.getValue() instanceof Map<?, ?> em)) continue;
-                String key = String.valueOf(en.getKey());
-                String playerId = st.getPlayerId();
-                String playerName = playerId == null ? null : actorReader.find(playerId).map(ActorView::name).orElse(playerId);
-                if (key.equals(playerId) || key.equals(playerName)) continue;
-                Map<String, Object> entry = new LinkedHashMap<>();
-                for (Map.Entry<?, ?> f : em.entrySet()) entry.put(String.valueOf(f.getKey()), f.getValue());
-                all.put(key, entry);
-            }
+        for (Map.Entry<String, Object> en : SaveStateData.of(st).partyStatus().entrySet()) {
+            if (!(en.getValue() instanceof Map<?, ?> em)) continue;
+            String key = en.getKey();
+            String playerId = st.getPlayerId();
+            String playerName = playerId == null ? null : actorReader.find(playerId).map(ActorView::name).orElse(playerId);
+            if (key.equals(playerId) || key.equals(playerName)) continue;
+            Map<String, Object> entry = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> f : em.entrySet()) entry.put(String.valueOf(f.getKey()), f.getValue());
+            all.put(key, entry);
         }
         purgeInvalidEntries(st, all);
         if (ps != null && ps.isObject()) applyStatusTo(st, all, ps);

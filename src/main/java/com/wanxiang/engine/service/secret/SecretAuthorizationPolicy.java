@@ -1,7 +1,7 @@
 package com.wanxiang.engine.service.secret;
 
 import com.wanxiang.engine.entity.SaveState;
-import com.wanxiang.engine.service.StateData;
+import com.wanxiang.engine.service.state.SaveStateData;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -72,7 +72,7 @@ public class SecretAuthorizationPolicy {
         if (st == null || st.getData() == null) return false;
         if (stateStore.logSecretIds(st, actorId).contains(secretId)) return true;
         if (stateStore.knowledgeCacheSecretIds(st, actorId).contains(secretId)) return true;
-        int pendingTurn = StateData.turnNo(st) + 1;
+        int pendingTurn = SaveStateData.of(st).turnNo() + 1;
         return stateStore.exposureHeardSecretIds(st, actorId, pendingTurn).contains(secretId);
     }
 }
