@@ -187,6 +187,14 @@ public final class RegionHierarchy {
         return names;
     }
 
+    public static Set<String> lineageIds(ActorView region, Map<String, ActorView> byId) {
+        Set<String> ids = new LinkedHashSet<>();
+        for (ActorView a : lineageRootToLeaf(region, byId)) {
+            if (a != null && a.id() != null && !a.id().isBlank()) ids.add(a.id());
+        }
+        return ids;
+    }
+
     public static String lineagePathLabel(ActorView region, Map<String, ActorView> byId) {
         List<String> names = lineageNames(region, byId);
         return names.size() <= 1 ? "" : String.join(" › ", names);

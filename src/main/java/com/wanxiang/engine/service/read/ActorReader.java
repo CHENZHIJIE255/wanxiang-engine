@@ -15,4 +15,8 @@ public interface ActorReader {
     List<ActorView> factions();
 
     long count();
+
+    boolean existsById(String id);
+
+    List<ActorView> all();
 }

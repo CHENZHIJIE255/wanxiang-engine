@@ -54,6 +54,16 @@ public class DefaultActorReader implements ActorReader {
         return actorRepo.count();
     }
 
+    @Override
+    public boolean existsById(String id) {
+        return id != null && !id.isBlank() && actorRepo.existsById(id);
+    }
+
+    @Override
+    public List<ActorView> all() {
+        return actorRepo.findAll().stream().map(this::toView).toList();
+    }
+
     private boolean matchesAlias(Actor actor, String key) {
         ActorData data = ActorData.of(actor);
         if (!data.publicName().isBlank() && key.equalsIgnoreCase(data.publicName())) return true;

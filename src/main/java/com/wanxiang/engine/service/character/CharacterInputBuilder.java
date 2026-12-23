@@ -3,11 +3,12 @@ package com.wanxiang.engine.service.character;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.service.StateData;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
 import com.wanxiang.engine.service.knowledge.ObserverTextSanitizer;
 import com.wanxiang.engine.service.prompt.PromptLabels;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -20,7 +21,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class CharacterInputBuilder {
 
-    private final ActorRepo actorRepo;
+    private final ActorReader actorReader;
     private final KnowledgeService knowledgeService;
     private final ObserverTextSanitizer observerTextSanitizer;
 
@@ -36,8 +37,8 @@ public class CharacterInputBuilder {
     /** 生成单个角色 Agent 的 user prompt；只使用该角色可见的视图与公开事实 */
     public String buildInput(SaveState st, Actor actor, Map<String, Object> view, String playerInput, JsonNode facts) {
         // 对观察者使用其眼中的主角称呼：不知道真名的 NPC 只看到公开称呼/化名
-        Actor playerActor = st.getPlayerId() == null ? null : actorRepo.findById(st.getPlayerId()).orElse(null);
-        String protagonist = playerActor == null ? "" : knowledgeService.displayNameFor(actor.getId(), playerActor);
+        ActorView playerActor = st.getPlayerId() == null ? null : actorReader.find(st.getPlayerId()).orElse(null);
+        String protagonist = playerActor == null ? "" : knowledgeService.displayNameForView(actor.getId(), playerActor);
         StringBuilder sb = new StringBuilder();
         sb.append(PromptLabels.get("character_view_builder.006"));
         sb.append(PromptLabels.get("character_view_builder.007")).append(view.get("name")).append(PromptLabels.get("character_view_builder.008")).append(view.get("actorId")).append(PromptLabels.get("character_view_builder.009"));
@@ -145,7 +146,7 @@ public class CharacterInputBuilder {
                 }
                 if (m.get("knownBy") instanceof List<?> kb) {
                     List<String> names = new ArrayList<>();
-                    for (Object k : kb) names.add(knowledgeService.displayNameFor(actor.getId(), actorRepo.findById(String.valueOf(k)).orElse(null)));
+                    for (Object k : kb) names.add(actorReader.find(String.valueOf(k)).map(a -> knowledgeService.displayNameForView(actor.getId(), a)).orElse(""));
                     if (!names.isEmpty()) sb.append(PromptLabels.get("character_view_builder.037")).append(String.join(PromptLabels.get("character_view_builder.036"), names));
                 }
                 sb.append("\n");
@@ -322,9 +323,9 @@ public class CharacterInputBuilder {
                 } else {
                     // full 或 hidden：对能感知到它的 NPC 来说都是该角色知道的事实（hidden 只是玩家不知道）
                     // 事实里的 actor/name 是规范真名（如主角真名），给其他角色看时必须换成该角色眼中的称呼
-                    Actor factActor = actorId.isBlank() ? null : actorRepo.findById(actorId).orElse(null);
+                    ActorView factActor = actorId.isBlank() ? null : actorReader.find(actorId).orElse(null);
                     String shown = factActor == null ? f.path("name").asText("")
-                            : knowledgeService.displayNameFor(actor.getId(), factActor);
+                            : knowledgeService.displayNameForView(actor.getId(), factActor);
                     text = shown + PromptLabels.get("character_view_builder.029") + f.path("did").asText("") + PromptLabels.get("character_view_builder.026") + f.path("result").asText("");
                     text = sanitizeForObserver(st, actor, text);
                 }
@@ -418,9 +419,9 @@ public class CharacterInputBuilder {
     private String proposalActorName(SaveState st, Actor observer, Object actorId, Object fallbackName) {
         String id = actorId == null ? "" : String.valueOf(actorId).trim();
         if (!id.isBlank()) {
-            Actor a = actorRepo.findById(id).orElse(null);
+            ActorView a = actorReader.find(id).orElse(null);
             if (a != null) {
-                String shown = knowledgeService.displayNameFor(observer.getId(), a);
+                String shown = knowledgeService.displayNameForView(observer.getId(), a);
                 if (shown != null && !shown.isBlank()) return sanitizeForObserver(st, observer, shown);
             }
         }

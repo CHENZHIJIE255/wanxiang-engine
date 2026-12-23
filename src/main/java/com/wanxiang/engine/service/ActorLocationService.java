@@ -127,6 +127,37 @@ public class ActorLocationService {
         return out;
     }
 
+    /** 玩家图鉴公开地区（ActorView 读路径版本） */
+    public Map<String, Object> codexRegionView(SaveState st, ActorView a) {
+        if (a == null || st == null) return Map.of();
+        String rid;
+        if (a.control() == Control.PLAYER) {
+            rid = currentPlayerRegionId(st);
+        } else {
+            Object pub = a.data().publicInfo().get("regionId");
+            rid = pub == null ? "" : String.valueOf(pub).trim();
+            if (rid.isBlank()) {
+                SaveStateData stateData = SaveStateData.of(st);
+                boolean known = a.data().known();
+                boolean party = stateData.party().contains(a.id());
+                if (known || party) {
+                    Object locs = stateData.actorLocations().get(a.id());
+                    if (locs instanceof Map<?, ?> em) {
+                        Object v = em.get("regionId");
+                        if (v != null) rid = String.valueOf(v).trim();
+                    }
+                }
+            }
+        }
+        if (rid.isBlank()) return Map.of();
+        List<String> path = regionPath(st, rid);
+        if (path.isEmpty()) return Map.of();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("regionId", rid);
+        out.put("regionPath", path);
+        return out;
+    }
+
     public List<String> regionPath(SaveState st, String regionId) {
         if (regionId == null || regionId.isBlank()) return List.of();
         List<ActorView> regions = actorReader.regions();

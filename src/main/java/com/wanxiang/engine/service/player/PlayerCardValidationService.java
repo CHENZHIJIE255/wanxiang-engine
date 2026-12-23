@@ -1,7 +1,7 @@
 package com.wanxiang.engine.service.player;
 
-import com.wanxiang.engine.entity.Actor;
-import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -17,7 +17,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class PlayerCardValidationService {
 
-    private final ActorRepo actorRepo;
+    private final ActorReader actorReader;
     private final PlayerCardOptionsService playerCardOptionsService;
 
     double weight(Map<String, Object> req, String key, double def, String label) {
@@ -111,7 +111,7 @@ public class PlayerCardValidationService {
             LinkedHashSet<String> kb = new LinkedHashSet<>();
             kb.add(customId);
             for (String k : knownBy) {
-                if (k.equals(customId) || actorRepo.existsById(k)) kb.add(k);
+                if (k.equals(customId) || actorReader.existsById(k)) kb.add(k);
                 else throw new IllegalArgumentException("Unknown character in secret knownBy: " + k);
             }
             String id = str(m, "id", "");
@@ -180,11 +180,11 @@ public class PlayerCardValidationService {
             String subject = str(m, "subject", "");
             if (subject.isBlank()) continue;
             if (subject.equals(customId)) throw new IllegalArgumentException("A character cannot have a relation to itself");
-            Actor target = actorRepo.findById(subject)
+            ActorView target = actorReader.find(subject)
                     .orElseThrow(() -> new IllegalArgumentException("Unknown relation subject: " + subject));
             String attitude = str(m, "attitude", "neutral").toLowerCase(Locale.ROOT);
             if (!attitudes.contains(attitude)) throw new IllegalArgumentException("Invalid relation attitude: " + attitude);
-            String knownAs = limit(str(m, "knownAs", target.getName()), 80, "Relation knownAs");
+            String knownAs = limit(str(m, "knownAs", target.name()), 80, "Relation knownAs");
             String text = limit(str(m, "text", ""), 300, "Relation text");
             String how = limit(str(m, "how", ""), 200, "Relation how");
             boolean knowsIdentity = Boolean.TRUE.equals(m.get("knowsIdentity")) || "true".equalsIgnoreCase(String.valueOf(m.get("knowsIdentity")));
@@ -205,12 +205,11 @@ public class PlayerCardValidationService {
     }
 
     void ensureNameAvailable(String playerId, String name) {
-        for (Actor a : actorRepo.findAll()) {
-            if (a.getId().equals(playerId)) continue;
-            if (name.equals(a.getName())) throw new IllegalArgumentException("Character name already exists: " + name);
-            Object al = a.getData().get("aliases");
-            if (al instanceof List<?> ll) for (Object o : ll) {
-                if (name.equals(String.valueOf(o))) throw new IllegalArgumentException("Name conflicts with another character alias: " + name);
+        for (ActorView a : actorReader.all()) {
+            if (a.id().equals(playerId)) continue;
+            if (name.equals(a.name())) throw new IllegalArgumentException("Character name already exists: " + name);
+            for (String alias : a.aliases()) {
+                if (name.equals(alias)) throw new IllegalArgumentException("Name conflicts with another character alias: " + name);
             }
         }
     }

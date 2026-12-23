@@ -1,13 +1,11 @@
 package com.wanxiang.engine.service;
 
-import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Belief;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.Membership;
 import com.wanxiang.engine.entity.SaveState;
 import com.wanxiang.engine.entity.TextBlock;
-import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.repo.ArcClueRepo;
 import com.wanxiang.engine.repo.BeliefRepo;
 import com.wanxiang.engine.repo.MembershipRepo;
@@ -15,6 +13,10 @@ import com.wanxiang.engine.repo.MemoryRepo;
 import com.wanxiang.engine.repo.SaveRepo;
 import com.wanxiang.engine.repo.TextBlockRepo;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.state.ActorData;
 import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.turn.TurnPipeline;
@@ -40,7 +42,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class RegionCodexService {
 
-    private final ActorRepo actorRepo;
+    private final ActorReader actorReader;
     private final SaveRepo saveRepo;
     private final MembershipRepo membershipRepo;
     private final BeliefRepo beliefRepo;
@@ -66,8 +68,8 @@ public class RegionCodexService {
     }
 
     private Map<String, Object> buildRegions(SaveState st) {
-        List<Actor> regions = actorRepo.findByKind(ActorKind.REGION);
-        Map<String, Actor> byId = RegionHierarchy.byId(regions);
+        List<ActorView> regions = actorReader.regions();
+        Map<String, ActorView> byId = RegionHierarchy.byViewId(regions);
         String currentId = st == null || st.getLocationId() == null ? "" : st.getLocationId().trim();
 
         Set<String> visited = new LinkedHashSet<>();
@@ -76,37 +78,37 @@ public class RegionCodexService {
                 if (!id.isBlank()) visited.add(id);
             }
         }
-        Actor current = byId.get(currentId);
+        ActorView current = byId.get(currentId);
         if (current == null && st != null) {
             String loc = SaveStateData.of(st).location();
-            current = RegionHierarchy.resolveBest(regions, loc == null ? "" : loc, currentId);
+            current = RegionHierarchy.resolveBestView(regions, loc == null ? "" : loc, currentId);
         }
         if (current != null) visited.addAll(RegionHierarchy.lineageIds(current, byId));
 
         // 补齐已访问地区的祖先链（兼容旧存档），并过滤已不存在的地区
         Set<String> expanded = new LinkedHashSet<>();
         for (String id : visited) {
-            Actor r = byId.get(id);
+            ActorView r = byId.get(id);
             if (r != null) expanded.addAll(RegionHierarchy.lineageIds(r, byId));
         }
         List<String> ids = new ArrayList<>(expanded);
         ids.sort(Comparator
                 .comparingInt((String id) -> RegionHierarchy.depth(byId.get(id), byId))
                 .thenComparing(id -> {
-                    Actor r = byId.get(id);
-                    return r.getName() == null ? "" : r.getName();
+                    ActorView r = byId.get(id);
+                    return r.name() == null ? "" : r.name();
                 }));
 
         List<Map<String, Object>> outRegions = new ArrayList<>();
         for (String id : ids) {
-            Actor r = byId.get(id);
+            ActorView r = byId.get(id);
             Map<String, Object> rec = new LinkedHashMap<>();
-            rec.put("id", r.getId());
+            rec.put("id", r.id());
             rec.put("name", displayName(r));
             rec.put("parentId", RegionHierarchy.parentId(r));
             rec.put("path", RegionHierarchy.lineageNames(r, byId));
-            rec.put("current", r.getId().equals(currentId));
-            String currency = ActorData.of(r).currency();
+            rec.put("current", r.id().equals(currentId));
+            String currency = r.data().currency();
             if (!currency.isEmpty()) rec.put("currency", currency);
             rec.put("commonKnowledge", commonKnowledge(r));
             outRegions.add(rec);
@@ -118,7 +120,7 @@ public class RegionCodexService {
     }
 
     private List<Map<String, Object>> buildFactions(SaveState st) {
-        List<Actor> factions = actorRepo.findByKind(ActorKind.FACTION);
+        List<ActorView> factions = actorReader.factions();
         if (factions.isEmpty()) return List.of();
         String playerId = st == null || st.getPlayerId() == null ? "" : st.getPlayerId();
         Map<String, String> ownRoles = new LinkedHashMap<>();
@@ -131,9 +133,9 @@ public class RegionCodexService {
         }
         List<String> visibleText = collectVisibleTexts(st, playerId);
         List<Map<String, Object>> out = new ArrayList<>();
-        for (Actor f : factions) {
+        for (ActorView f : factions) {
             String name = displayName(f);
-            boolean known = ownRoles.containsKey(f.getId());
+            boolean known = ownRoles.containsKey(f.id());
             if (!known && !name.isBlank()) {
                 for (String text : visibleText) {
                     if (text.contains(name)) {
@@ -144,11 +146,11 @@ public class RegionCodexService {
             }
             if (!known) continue;
             Map<String, Object> rec = new LinkedHashMap<>();
-            rec.put("id", f.getId());
+            rec.put("id", f.id());
             rec.put("name", name);
-            rec.put("member", ownRoles.containsKey(f.getId()));
-            if (ownRoles.containsKey(f.getId()) && !ownRoles.get(f.getId()).isBlank()) {
-                rec.put("playerRole", ownRoles.get(f.getId()));
+            rec.put("member", ownRoles.containsKey(f.id()));
+            if (ownRoles.containsKey(f.id()) && !ownRoles.get(f.id()).isBlank()) {
+                rec.put("playerRole", ownRoles.get(f.id()));
             }
             rec.put("commonKnowledge", commonKnowledge(f));
             out.add(rec);
@@ -194,14 +196,14 @@ public class RegionCodexService {
         Map<String, Object> status = stateData.npcStatus();
         String playerId = st.getPlayerId() == null ? "" : st.getPlayerId();
         List<Map<String, Object>> people = new ArrayList<>();
-        for (Actor a : actorRepo.findAll()) {
-            if (a.getKind() != ActorKind.INDIVIDUAL) continue;
-            ActorData actorData = ActorData.of(a);
+        for (ActorView a : actorReader.allIndividuals()) {
+            if (a.kind() != ActorKind.INDIVIDUAL) continue;
+            ActorData actorData = a.data();
             boolean known = actorData.known();
             boolean transientActor = actorData.transientActor();
-            if (!known && a.getControl() != Control.PLAYER && !partyIds.contains(a.getId()) && !transientActor) continue;
+            if (!known && a.control() != Control.PLAYER && !partyIds.contains(a.id()) && !transientActor) continue;
             Map<String, Object> p = new LinkedHashMap<>();
-            p.put("name", playerId.isBlank() ? displayName(a) : knowledgeService.displayNameFor(playerId, a));
+            p.put("name", playerId.isBlank() ? displayName(a) : knowledgeService.displayNameForView(playerId, a));
             String role = actorData.role();
             if (!role.isBlank()) p.put("role", role);
             List<String> aliases = actorData.aliases();
@@ -213,11 +215,11 @@ public class RegionCodexService {
                 }
                 if (!safeAliases.isEmpty()) p.put("aliases", safeAliases);
             }
-            Object stv = status.get(a.getName());
-            p.put("status", stv == null ? (a.getControl() == Control.PLAYER ? "player" : "free") : stv);
+            Object stv = status.get(a.name());
+            p.put("status", stv == null ? (a.control() == Control.PLAYER ? "player" : "free") : stv);
             p.put("transient", transientActor);
-            p.put("player", a.getControl() == Control.PLAYER);
-            Map<String, Object> regionInfo = actorLocationService.codexRegion(st, a);
+            p.put("player", a.control() == Control.PLAYER);
+            Map<String, Object> regionInfo = actorLocationService.codexRegionView(st, a);
             if (!regionInfo.isEmpty()) {
                 p.put("regionId", regionInfo.get("regionId"));
                 p.put("regionPath", regionInfo.get("regionPath"));
@@ -253,13 +255,13 @@ public class RegionCodexService {
         return texts;
     }
 
-    private static String displayName(Actor a) {
-        return a.getName() == null || a.getName().isBlank() ? a.getId() : a.getName();
+    private static String displayName(ActorView a) {
+        return a.name() == null || a.name().isBlank() ? a.id() : a.name();
     }
 
-    private static List<String> commonKnowledge(Actor a) {
+    private static List<String> commonKnowledge(ActorView a) {
         List<String> commonKnowledge = new ArrayList<>();
-        for (String raw : ActorData.of(a).commonKnowledge()) {
+        for (String raw : a.data().commonKnowledge()) {
             String line = raw == null ? "" : raw.trim();
             if (!line.isEmpty()) commonKnowledge.add(line);
         }

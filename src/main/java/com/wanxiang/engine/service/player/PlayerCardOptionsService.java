@@ -2,10 +2,10 @@ package com.wanxiang.engine.service.player;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.entity.Actor;
-import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
+import com.wanxiang.engine.service.state.ActorData;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,7 +24,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class PlayerCardOptionsService {
 
-    private final ActorRepo actorRepo;
+    private final ActorReader actorReader;
     private final ScenarioRuntimePaths runtimePaths;
     private final ObjectMapper om;
     private final PlayerCardOverrideService playerCardOverrideService;
@@ -45,8 +45,8 @@ public class PlayerCardOptionsService {
             view.put("keepOriginalAs", str(sel, "keepOriginalAs", "party"));
             String originalId = str(sel, "originalPlayerId", "");
             view.put("originalPlayerId", originalId);
-            Actor orig = originalId.isBlank() ? null : actorRepo.findById(originalId).orElse(null);
-            view.put("originalName", orig == null ? "" : orig.getName());
+            ActorView orig = originalId.isBlank() ? null : actorReader.find(originalId).orElse(null);
+            view.put("originalName", orig == null ? "" : orig.name());
         } else {
             view.put("mode", "preset");
         }
@@ -55,24 +55,23 @@ public class PlayerCardOptionsService {
 
     public Map<String, Object> buildOptions(String selfId) {
         List<Map<String, Object>> actors = new ArrayList<>();
-        for (Actor a : actorRepo.findAll()) {
-            if (a.getKind() != ActorKind.INDIVIDUAL) continue;
-            if (selfId != null && selfId.equals(a.getId())) continue;
-            Map<String, Object> d = a.getData() == null ? Map.of() : a.getData();
+        for (ActorView a : actorReader.allIndividuals()) {
+            if (selfId != null && selfId.equals(a.id())) continue;
+            ActorData d = a.data();
             Map<String, Object> row = new LinkedHashMap<>();
-            row.put("id", a.getId());
-            row.put("name", a.getName());
-            row.put("publicName", str(d, "publicName", a.getName()));
-            row.put("role", str(d, "role", ""));
+            row.put("id", a.id());
+            row.put("name", a.name());
+            String publicName = d.publicName();
+            row.put("publicName", publicName.isBlank() ? a.name() : publicName);
+            row.put("role", d.role());
             actors.add(row);
         }
         actors.sort((a, b) -> String.valueOf(a.get("name")).compareToIgnoreCase(String.valueOf(b.get("name"))));
         List<Map<String, Object>> regions = new ArrayList<>();
-        for (Actor a : actorRepo.findAll()) {
-            if (a.getKind() != ActorKind.REGION) continue;
+        for (ActorView a : actorReader.regions()) {
             Map<String, Object> row = new LinkedHashMap<>();
-            row.put("id", a.getId());
-            row.put("name", a.getName());
+            row.put("id", a.id());
+            row.put("name", a.name());
             regions.add(row);
         }
         Map<String, Object> out = new LinkedHashMap<>();
@@ -97,8 +96,8 @@ public class PlayerCardOptionsService {
 
     public List<String> regionIds() {
         List<String> ids = new ArrayList<>();
-        for (Actor a : actorRepo.findAll()) {
-            if (a.getKind() == ActorKind.REGION && a.getId() != null) ids.add(a.getId());
+        for (ActorView a : actorReader.regions()) {
+            if (a.id() != null) ids.add(a.id());
         }
         return ids;
     }
