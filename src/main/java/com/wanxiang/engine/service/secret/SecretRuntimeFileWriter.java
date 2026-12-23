@@ -3,9 +3,10 @@ package com.wanxiang.engine.service.secret;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.service.StateData;
 import com.wanxiang.engine.service.prompt.PromptLabels;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,7 +35,7 @@ import java.util.Map;
 public class SecretRuntimeFileWriter {
 
     private final ObjectMapper om;
-    private final ActorRepo actorRepo;
+    private final ActorReader actorReader;
     private final SecretKnowledgeService secretKnowledgeService;
     private final ScenarioRuntimePaths runtimePaths;
 
@@ -145,7 +146,7 @@ public class SecretRuntimeFileWriter {
     private String displayNames(List<String> ids) {
         if (ids == null || ids.isEmpty()) return PromptLabels.get("secret_runtime_writer.023");
         List<String> out = new ArrayList<>();
-        for (String id : ids) out.add(actorRepo.findById(id).map(Actor::getName).orElse(id));
+        for (String id : ids) out.add(actorReader.find(id).map(ActorView::name).orElse(id));
         return String.join(PromptLabels.get("secret_runtime_writer.024"), out);
     }
 

@@ -13,4 +13,6 @@ public interface ActorReader {
     List<ActorView> regions();
 
     List<ActorView> factions();
+
+    long count();
 }

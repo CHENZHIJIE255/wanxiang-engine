@@ -33,7 +33,7 @@ class TurnReadContextTest {
         Actor subject = actor("c_sub", "真名");
         when(repo.findById("c_sub")).thenReturn(Optional.of(subject));
 
-        ActorImpressionResolver imp = new ActorImpressionResolver(repo);
+        ActorImpressionResolver imp = new ActorImpressionResolver(new DefaultActorReader(repo));
         ActorDisplayNameResolver display = new ActorDisplayNameResolver(imp);
         TurnReadContext ctx = new TurnReadContext(new DefaultActorReader(repo), imp, display);
 

@@ -1,9 +1,9 @@
 package com.wanxiang.engine.web;
 
-import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.Memory;
-import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.service.MemoryMetadataService;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -18,11 +18,15 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class MemoryResponseAssembler {
 
-    private final ActorRepo actorRepo;
+    private final ActorReader actorReader;
 
     public List<Map<String, Object>> toViews(List<Memory> list) {
         Map<String, String> names = new HashMap<>();
-        actorRepo.findAll().forEach(a -> names.put(a.getId(), a.getName()));
+        java.util.List<ActorView> all = new ArrayList<>();
+        all.addAll(actorReader.allIndividuals());
+        all.addAll(actorReader.regions());
+        all.addAll(actorReader.factions());
+        all.forEach(a -> names.put(a.id(), a.name()));
         List<Map<String, Object>> out = new ArrayList<>();
         if (list == null) return out;
         for (Memory m : list) {

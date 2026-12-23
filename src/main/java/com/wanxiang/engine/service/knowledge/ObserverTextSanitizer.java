@@ -42,6 +42,21 @@ public class ObserverTextSanitizer {
         List<Map<String, Object>> allSecrets = knowledgeService.allSecretDescriptors();
         String allowedCorpusNorm = KnowledgeLeakPolicy.allowedCorpusNormalized(
                 knowledgeService, actorReader, observerId, observer, authorized, allSecrets);
+        return sanitizeCore(st, observerId, authorized, allSecrets, allowedCorpusNorm, text);
+    }
+
+    public String sanitizeForObserverView(SaveState st, ActorView observer, String text) {
+        if (text == null || text.isBlank() || observer == null) return text == null ? "" : text;
+        String observerId = observer.id();
+        Set<String> authorized = new LinkedHashSet<>(knowledgeService.authorizedSecretIds(observerId, st));
+        List<Map<String, Object>> allSecrets = knowledgeService.allSecretDescriptors();
+        String allowedCorpusNorm = KnowledgeLeakPolicy.allowedCorpusNormalizedView(
+                knowledgeService, actorReader, observerId, observer, authorized, allSecrets);
+        return sanitizeCore(st, observerId, authorized, allSecrets, allowedCorpusNorm, text);
+    }
+
+    private String sanitizeCore(SaveState st, String observerId, Set<String> authorized,
+                                List<Map<String, Object>> allSecrets, String allowedCorpusNorm, String text) {
         String out = text;
         List<String> terms = new ArrayList<>();
         for (Map<String, Object> sec : allSecrets) {
@@ -87,4 +102,5 @@ public class ObserverTextSanitizer {
         }
         return out.replaceAll("\\s{2,}", " ").trim();
     }
+
 }

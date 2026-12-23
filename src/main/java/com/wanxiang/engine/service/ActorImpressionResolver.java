@@ -1,9 +1,9 @@
 package com.wanxiang.engine.service;
 
 import com.wanxiang.engine.entity.Actor;
-import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.service.character.CharacterDataSupport;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
+import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.state.ActorData;
 import lombok.RequiredArgsConstructor;
@@ -22,10 +22,10 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class ActorImpressionResolver {
 
-    private final ActorRepo actorRepo;
+    private final ActorReader actorReader;
 
     public List<Map<String, Object>> relationsOf(String actorId) {
-        return relationsOf(actorId == null ? null : actorRepo.findById(actorId).orElse(null));
+        return relationsOf(actorId == null ? null : actorReader.find(actorId).orElse(null));
     }
 
     public List<Map<String, Object>> relationsOf(Actor actor) {
@@ -37,7 +37,7 @@ public class ActorImpressionResolver {
     }
 
     public Map<String, Object> impressionsOf(String actorId) {
-        Actor a = actorId == null ? null : actorRepo.findById(actorId).orElse(null);
+        ActorView a = actorId == null ? null : actorReader.find(actorId).orElse(null);
         return impressionsOf(a);
     }
 

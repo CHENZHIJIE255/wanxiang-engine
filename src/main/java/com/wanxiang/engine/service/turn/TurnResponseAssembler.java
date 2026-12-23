@@ -4,12 +4,12 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.EventActor;
 import com.wanxiang.engine.entity.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.repo.EventActorRepo;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -25,7 +25,7 @@ import java.util.Set;
 public class TurnResponseAssembler {
 
     private final EventActorRepo eventActorRepo;
-    private final ActorRepo actorRepo;
+    private final ActorReader actorReader;
     private final ObjectMapper om;
 
     public Map<String, Object> assemble(SaveState snapshot, TurnDraft draft, TurnApplied applied) {
@@ -46,11 +46,11 @@ public class TurnResponseAssembler {
         resp.put("scheduledEvents", applied.scheduledEvents());
         // 玩家可见的只给 full 事实；partial/hidden 的原始事实与 GM 上下文不放进公开响应
         ArrayNode publicFacts = om.createArrayNode();
-        Actor publicPlayer = actorRepo.findById(snapshot.getPlayerId()).orElse(null);
+        ActorView publicPlayer = actorReader.find(snapshot.getPlayerId()).orElse(null);
         if (draft.facts() != null && draft.facts().isArray()) {
             for (JsonNode f : draft.facts()) {
                 if (!"full".equals(f.path("visible").asText("full"))) continue;
-                if (publicPlayer != null && !KnowledgeService.perceivesFact(publicPlayer, f)) continue;
+                if (publicPlayer != null && !KnowledgeService.perceivesFactView(publicPlayer, f)) continue;
                 ObjectNode pub = f.deepCopy();
                 // perceived_by 是 GM/引擎内部元数据（可能含未识破角色 id），不放进公开响应
                 pub.remove("perceived_by");

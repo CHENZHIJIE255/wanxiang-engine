@@ -169,6 +169,18 @@ public final class ActorData {
         return map(raw().get("state"));
     }
 
+    public Map<String, Object> stats() {
+        return map(raw().get("stats"));
+    }
+
+    public String persona() {
+        return string(raw().get("persona"));
+    }
+
+    public String examples() {
+        return string(raw().get("examples"));
+    }
+
     public List<Map<String, Object>> relations() {
         return mapList(raw().get("relations"));
     }

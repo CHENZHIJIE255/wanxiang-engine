@@ -3,6 +3,7 @@ package com.wanxiang.engine.service.knowledge;
 import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
+import com.wanxiang.engine.service.state.ActorData;
 import com.wanxiang.engine.service.secret.SecretMatcher;
 
 import java.util.List;
@@ -49,6 +50,47 @@ final class KnowledgeLeakPolicy {
 
         // 3) 所有角色的公开资料/公开称呼，以及观察者已知的角色显示名；地区名称是公开地理信息；
         //    派系名称/资料可能本身就是秘密（如隐藏组织），不加入白名单
+        if (actorReader != null) {
+            for (ActorView a : actorReader.allIndividuals()) {
+                if (a == null) continue;
+                appendValue(raw, knowledgeService.publicInfoView(a));
+                try { appendValue(raw, knowledgeService.displayNameForView(observerId, a)); } catch (Exception ignored) { }
+            }
+            for (ActorView r : actorReader.regions()) {
+                if (r != null) appendValue(raw, r.name());
+            }
+        }
+        return SecretMatcher.normalize(raw.toString());
+    }
+
+    static String allowedCorpusNormalizedView(KnowledgeService knowledgeService, ActorReader actorReader,
+                                             String observerId, ActorView observer, Set<String> authorized,
+                                             List<Map<String, Object>> allSecrets) {
+        if (knowledgeService == null || observer == null) return "";
+        StringBuilder raw = new StringBuilder();
+        if (allSecrets != null) {
+            for (Map<String, Object> sec : allSecrets) {
+                if (sec == null) continue;
+                String sid = String.valueOf(sec.get("id"));
+                String owner = String.valueOf(sec.get("ownerId"));
+                if (!observerId.equals(owner) && (authorized == null || !authorized.contains(sid))) continue;
+                for (String kw : SecretMatcher.keywordsOf(sec)) raw.append(kw).append('\n');
+                raw.append(SecretMatcher.secretTextOf(sec)).append('\n');
+            }
+        }
+        ActorData data = observer.data();
+        appendValue(raw, observer.name());
+        appendValue(raw, knowledgeService.publicInfoView(observer));
+        appendValue(raw, knowledgeService.secretInfoView(observer));
+        appendValue(raw, observer.publicName());
+        appendValue(raw, data.role());
+        appendValue(raw, data.cardFields());
+        appendValue(raw, data.aliases());
+        if (data.known()) appendValue(raw, true);
+        appendValue(raw, data.stats());
+        appendValue(raw, data.agenda());
+        appendValue(raw, data.persona());
+        appendValue(raw, data.examples());
         if (actorReader != null) {
             for (ActorView a : actorReader.allIndividuals()) {
                 if (a == null) continue;

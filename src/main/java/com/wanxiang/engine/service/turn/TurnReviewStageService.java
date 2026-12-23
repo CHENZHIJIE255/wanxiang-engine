@@ -5,15 +5,15 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.wanxiang.engine.ai.LlmRuntimeConfig;
-import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.service.LlmGateway;
 import com.wanxiang.engine.service.character.CharacterAgentService;
 import com.wanxiang.engine.service.character.CharacterGoalService;
 import com.wanxiang.engine.service.context.ContextBudgetService;
 import com.wanxiang.engine.service.context.ContextBuilder;
 import com.wanxiang.engine.service.prompt.PromptLabels;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.scenario.ScenarioPromptService;
 import com.wanxiang.engine.service.secret.SecretClaimService;
 import com.wanxiang.engine.support.LogRedactor;
@@ -45,7 +45,7 @@ public class TurnReviewStageService {
     private final FactValidator factValidator;
     private final CharacterAgentService characterAgentService;
     private final TurnNarrativeStageService narrativeStage;
-    private final ActorRepo actorRepo;
+    private final ActorReader actorReader;
 
     /** 调用状态记录员并合并事实层 deltas、角色 Agent 记忆与审计信息。 */
     public JsonNode recordAndMerge(SaveState st, String input, String narration,
@@ -198,7 +198,7 @@ public class TurnReviewStageService {
 
     private String protagonistName(SaveState st) {
         if (st == null || st.getPlayerId() == null) return "";
-        return actorRepo.findById(st.getPlayerId()).map(Actor::getName).orElse("");
+        return actorReader.find(st.getPlayerId()).map(ActorView::name).orElse("");
     }
 
     private String redactForLog(String text) {

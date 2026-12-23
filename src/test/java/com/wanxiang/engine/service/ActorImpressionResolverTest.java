@@ -4,6 +4,7 @@ import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.read.DefaultActorReader;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -33,7 +34,7 @@ class ActorImpressionResolverTest {
         observer.getData().put("impressions", Map.of("impressions", impressions));
         when(repo.findById("c_obs")).thenReturn(Optional.of(observer));
 
-        ActorImpressionResolver resolver = new ActorImpressionResolver(repo);
+        ActorImpressionResolver resolver = new ActorImpressionResolver(new DefaultActorReader(repo));
         assertEquals("公开称呼", resolver.impressionFor("c_obs", "c_sub").get("knownAs"));
         assertEquals("公开称呼", resolver.impressionsOf("c_obs").get("c_sub") instanceof Map<?, ?> m ? m.get("knownAs") : null);
 

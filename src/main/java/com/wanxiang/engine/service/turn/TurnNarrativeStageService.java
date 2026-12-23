@@ -3,11 +3,9 @@ package com.wanxiang.engine.service.turn;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.ai.LlmRuntimeConfig;
-import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.ArcNode;
 import com.wanxiang.engine.entity.SaveState;
 import com.wanxiang.engine.entity.WorldFact;
-import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.repo.ArcNodeRepo;
 import com.wanxiang.engine.repo.WorldFactRepo;
 import com.wanxiang.engine.service.state.SaveStateData;
@@ -17,6 +15,8 @@ import com.wanxiang.engine.service.character.CharacterGoalService;
 import com.wanxiang.engine.service.context.ContextBudgetService;
 import com.wanxiang.engine.service.context.ContextBuilder;
 import com.wanxiang.engine.service.prompt.PromptLabels;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.scenario.ScenarioPromptService;
 import com.wanxiang.engine.service.knowledge.ObserverTextSanitizer;
 import com.wanxiang.engine.service.secret.SecretClaimService;
@@ -48,7 +48,7 @@ public class TurnNarrativeStageService {
     private final LlmGateway llm;
     private final Validator validator;
     private final ObserverTextSanitizer observerTextSanitizer;
-    private final ActorRepo actorRepo;
+    private final ActorReader actorReader;
     private final ArcNodeRepo arcNodeRepo;
     private final WorldFactRepo worldFactRepo;
     private final ObjectMapper om;
@@ -164,16 +164,16 @@ public class TurnNarrativeStageService {
 
     /** 最终玩家可见叙事/选项按观察者视角再脱敏一次，作为确定性兜底。 */
     private Sanitized sanitizeForPlayer(SaveState st, String narration, JsonNode optionsNode) {
-        Actor player = st == null || st.getPlayerId() == null ? null : actorRepo.findById(st.getPlayerId()).orElse(null);
+        ActorView player = st == null || st.getPlayerId() == null ? null : actorReader.find(st.getPlayerId()).orElse(null);
         if (player == null) return new Sanitized(narration, optionsNode);
-        String cleanNarration = observerTextSanitizer.sanitizeForObserver(st, player, narration);
+        String cleanNarration = observerTextSanitizer.sanitizeForObserverView(st, player, narration);
         if (optionsNode == null || !optionsNode.isArray()) return new Sanitized(cleanNarration, optionsNode);
         com.fasterxml.jackson.databind.node.ArrayNode cleanOptions = om.createArrayNode();
         for (JsonNode option : optionsNode) {
             if (option != null && option.isObject()) {
                 com.fasterxml.jackson.databind.node.ObjectNode copy = (com.fasterxml.jackson.databind.node.ObjectNode) option.deepCopy();
                 if (copy.path("text").isTextual()) {
-                    copy.put("text", observerTextSanitizer.sanitizeForObserver(st, player, copy.path("text").asText()));
+                    copy.put("text", observerTextSanitizer.sanitizeForObserverView(st, player, copy.path("text").asText()));
                 }
                 cleanOptions.add(copy);
             } else {
@@ -234,6 +234,6 @@ public class TurnNarrativeStageService {
 
     private String protagonistName(SaveState st) {
         if (st == null || st.getPlayerId() == null) return "";
-        return actorRepo.findById(st.getPlayerId()).map(Actor::getName).orElse("");
+        return actorReader.find(st.getPlayerId()).map(ActorView::name).orElse("");
     }
 }
