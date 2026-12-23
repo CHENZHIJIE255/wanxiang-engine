@@ -8,6 +8,7 @@ import com.wanxiang.engine.service.StateData;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
+import com.wanxiang.engine.service.state.SaveStateData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -88,14 +89,15 @@ public class CharacterGoalService {
     public List<Map<String, Object>> sanitizeProposals(SaveState st, Actor actor, List<Map<String, Object>> raw) {
         List<Map<String, Object>> out = new ArrayList<>();
         if (st == null || actor == null || raw == null || raw.isEmpty()) return out;
-        Map<String, Object> pending = StateData.map(st, PROPOSALS_KEY);
+        SaveStateData stateData = SaveStateData.of(st);
+        Map<String, Object> pending = stateData.pendingProposals();
         Set<String> seen = new LinkedHashSet<>();
         for (Object o : pending.values()) {
             if (!(o instanceof Map<?, ?> m)) continue;
             if (!"pending".equals(str(m.get("status"))) || !actor.getId().equals(str(m.get("fromId")))) continue;
             seen.add(str(m.get("toId")) + "|" + norm(str(m.get("topic"))));
         }
-        Map<?, ?> status = st.getData().get("npcStatus") instanceof Map<?, ?> m ? m : Map.of();
+        Map<String, Object> status = stateData.npcStatus();
         for (Map<String, Object> p : raw) {
             if (p == null || out.size() >= MAX_PROPOSALS_PER_TURN) continue;
             String targetRaw = limit(str(p.get("target")), 80);
@@ -145,7 +147,7 @@ public class CharacterGoalService {
     public List<Map<String, Object>> sanitizeGoalUpdates(SaveState st, Actor actor, List<Map<String, Object>> raw) {
         List<Map<String, Object>> out = new ArrayList<>();
         if (st == null || actor == null || raw == null || raw.isEmpty()) return out;
-        Map<String, Object> pending = StateData.map(st, PROPOSALS_KEY);
+        Map<String, Object> pending = SaveStateData.of(st).pendingProposals();
         for (Map<String, Object> u : raw) {
             if (u == null || out.size() >= 3) continue;
             String proposalId = limit(str(u.get("proposalId")), 40);
@@ -215,8 +217,9 @@ public class CharacterGoalService {
 
     public void applyAgentOutputs(SaveState st, List<CharacterAgentService.AgentContribution> contributions, int turn) {
         if (st == null) return;
+        SaveStateData stateData = SaveStateData.of(st);
         List<String> notices = new ArrayList<>();
-        Map<String, Object> pending = StateData.map(st, PROPOSALS_KEY);
+        Map<String, Object> pending = new LinkedHashMap<>(stateData.pendingProposals());
 
         // 1) 先处理对既有提案的回应（目标角色自己决定是否修改自己的目标）
         if (contributions != null) {
@@ -285,7 +288,8 @@ public class CharacterGoalService {
             }
         }
         trimProposals(pending, turn);
-        st.getData().put(NOTICES_KEY, notices);
+        stateData.pendingProposals(pending);
+        stateData.goalNotices(notices);
     }
 
     @SuppressWarnings("unchecked")
@@ -337,7 +341,14 @@ public class CharacterGoalService {
             steps = withCond;
         }
 
-        List<Map<String, Object>> goals = goalListForWrite(st, ownerId);
+        SaveStateData stateData = SaveStateData.of(st);
+        Map<String, Object> allGoals = new LinkedHashMap<>(stateData.actorGoals());
+        List<Map<String, Object>> goals = new ArrayList<>();
+        Object rawGoals = allGoals.get(ownerId);
+        if (rawGoals instanceof List<?> list) {
+            for (Object o : list) if (o instanceof Map<?, ?> m) goals.add(new LinkedHashMap<>((Map<String, Object>) m));
+        }
+        allGoals.put(ownerId, goals);
         List<Map<String, Object>> active = new ArrayList<>();
         for (Map<String, Object> g : goals) if ("active".equals(str(g.get("status")))) active.add(g);
         Map<String, Object> existing = null;
@@ -409,6 +420,7 @@ public class CharacterGoalService {
         pending.put(proposalId, p);
         notices.add(ownerName + ("conditional".equals(decision) ? PromptLabels.get("character_goal.033") : PromptLabels.get("character_goal.034")) + fromName + PromptLabels.get("character_goal.023") + topic
                 + PromptLabels.get("character_goal.035") + newGoal + PromptLabels.get("character_goal.019") + (condition.isBlank() ? "" : PromptLabels.get("character_goal.036") + condition + PromptLabels.get("character_goal.025")));
+        stateData.actorGoals(allGoals);
         log.info(PromptLabels.get("character_goal.037"), ownerName, ownerId,
                 "conditional".equals(decision) ? PromptLabels.get("character_goal.038") : PromptLabels.get("character_goal.039"), newGoal, goal.get("id"));
         return goal;
@@ -417,6 +429,7 @@ public class CharacterGoalService {
     /** 玩家向 AI 角色发出劝说提议：只保存 pending 提案，下一回合由目标 AI 自己决定是否修改它的目标 */
     public Map<String, Object> submitPlayerProposal(SaveState st, Map<String, Object> body) {
         if (st == null) throw new IllegalStateException("No save found");
+        SaveStateData stateData = SaveStateData.of(st);
         String playerId = st.getPlayerId() == null ? "" : st.getPlayerId();
         ActorView player = actorReader.find(playerId).orElse(null);
         if (player == null) throw new IllegalStateException("Protagonist character not found");
@@ -431,7 +444,7 @@ public class CharacterGoalService {
         if (target.control() != com.wanxiang.engine.entity.Control.AI) {
             throw new IllegalArgumentException("Proposal target must be an AI character: " + target.name());
         }
-        String statusVal = str(StateData.map(st, "npcStatus").get(target.name()));
+        String statusVal = str(stateData.npcStatus().get(target.name()));
         if ("dead".equals(statusVal) || "captured".equals(statusVal) || "left".equals(statusVal)) {
             throw new IllegalArgumentException("Target character is not available: " + target.name());
         }
@@ -447,7 +460,7 @@ public class CharacterGoalService {
         String offer = limit(str(req.get("offer")), 200);
         String evidence = limit(str(req.get("evidence")), 200);
         List<String> suggestedSteps = sanitizeSteps(req.get("suggestedSteps"), 6, 160);
-        Map<String, Object> pending = StateData.map(st, PROPOSALS_KEY);
+        Map<String, Object> pending = new LinkedHashMap<>(stateData.pendingProposals());
         if (hasPendingSame(pending, playerId, target.id(), topic)) {
             throw new IllegalArgumentException("A pending proposal with the same topic already exists");
         }
@@ -455,7 +468,7 @@ public class CharacterGoalService {
                 || pendingCount(pending) >= MAX_PENDING_TOTAL) {
             throw new IllegalArgumentException("Too many pending proposals; wait for a response first");
         }
-        int turn = StateData.turnNo(st) + 1;
+        int turn = stateData.turnNo() + 1;
         String id = nextId("prop_", pending.keySet());
         Map<String, Object> proposal = new LinkedHashMap<>();
         proposal.put("id", id);
@@ -474,11 +487,11 @@ public class CharacterGoalService {
         proposal.put("createdTurn", turn);
         proposal.put("updatedTurn", turn);
         pending.put(id, proposal);
-        st.getData().put(PROPOSALS_KEY, pending);
+        stateData.pendingProposals(pending);
         List<String> notices = new ArrayList<>();
         notices.add(player.name() + PromptLabels.get("character_goal.012") + target.name()
                 + PromptLabels.get("character_goal.013") + topic + PromptLabels.get("character_goal.014"));
-        st.getData().put(NOTICES_KEY, notices);
+        stateData.goalNotices(notices);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("sent", true);
         out.put("proposal", viewAssembler.proposalViewForPlayer(st, playerId, proposal));
@@ -490,10 +503,11 @@ public class CharacterGoalService {
     @SuppressWarnings("unchecked")
     public Map<String, Object> decidePlayerProposal(SaveState st, String proposalId, Map<String, Object> body) {
         if (st == null) throw new IllegalStateException("No save found");
+        SaveStateData stateData = SaveStateData.of(st);
         String playerId = st.getPlayerId();
         ActorView player = playerId == null ? null : actorReader.find(playerId).orElse(null);
         if (player == null) throw new IllegalStateException("Protagonist character not found");
-        Map<String, Object> pending = StateData.map(st, PROPOSALS_KEY);
+        Map<String, Object> pending = new LinkedHashMap<>(stateData.pendingProposals());
         Object raw = pending.get(proposalId);
         if (!(raw instanceof Map<?, ?> pm) || !"pending".equals(str(pm.get("status")))
                 || !playerId.equals(str(pm.get("toId")))) {
@@ -515,9 +529,10 @@ public class CharacterGoalService {
         update.put("newGoal", proposalGoal.isBlank() ? proposalTopic : proposalGoal);
         update.put("goalId", "");
         List<String> notices = new ArrayList<>();
-        int turn = StateData.turnNo(st) + 1;
+        int turn = stateData.turnNo() + 1;
         Map<String, Object> goal = resolveProposal(st, pending, proposalId, playerId, player.name(), update, turn, notices, true);
-        st.getData().put(NOTICES_KEY, notices);
+        stateData.pendingProposals(pending);
+        stateData.goalNotices(notices);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("decided", true);
         out.put("proposalId", proposalId);
@@ -534,18 +549,6 @@ public class CharacterGoalService {
     }
 
     // ================= 工具 =================
-
-    @SuppressWarnings("unchecked")
-    private List<Map<String, Object>> goalListForWrite(SaveState st, String actorId) {
-        Map<String, Object> all = StateData.map(st, GOALS_KEY);
-        Object raw = all.get(actorId);
-        if (raw instanceof List<?> l) {
-            return (List<Map<String, Object>>) l;
-        }
-        List<Map<String, Object>> list = new ArrayList<>();
-        all.put(actorId, list);
-        return list;
-    }
 
     private static String normalizeDecision(String raw) {
         return switch (raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT)) {

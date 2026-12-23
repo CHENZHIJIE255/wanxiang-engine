@@ -2,6 +2,7 @@ package com.wanxiang.engine.service.character;
 
 import com.wanxiang.engine.entity.SaveState;
 import com.wanxiang.engine.service.StateData;
+import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
@@ -18,9 +19,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import static com.wanxiang.engine.service.character.CharacterGoalService.GOALS_KEY;
-import static com.wanxiang.engine.service.character.CharacterGoalService.NOTICES_KEY;
-import static com.wanxiang.engine.service.character.CharacterGoalService.PROPOSALS_KEY;
 
 /** 角色目标/劝说提案的只读查询、玩家视角清洗与上下文渲染。 */
 @Service
@@ -34,7 +32,7 @@ class CharacterGoalViewAssembler {
     @SuppressWarnings("unchecked")
     List<Map<String, Object>> allGoals(SaveState st, String actorId) {
         if (st == null || actorId == null || actorId.isBlank()) return List.of();
-        Map<String, Object> all = StateData.map(st, GOALS_KEY);
+        Map<String, Object> all = SaveStateData.of(st).actorGoals();
         Object raw = all.get(actorId);
         if (!(raw instanceof List<?> list)) return List.of();
         List<Map<String, Object>> out = new ArrayList<>();
@@ -56,7 +54,7 @@ class CharacterGoalViewAssembler {
     List<Map<String, Object>> pendingProposalsFor(SaveState st, String actorId) {
         List<Map<String, Object>> out = new ArrayList<>();
         if (st == null || actorId == null || actorId.isBlank()) return out;
-        Map<String, Object> all = StateData.map(st, PROPOSALS_KEY);
+        Map<String, Object> all = SaveStateData.of(st).pendingProposals();
         for (Object o : all.values()) {
             if (!(o instanceof Map<?, ?> m)) continue;
             if (!"pending".equals(str(m.get("status")))) continue;
@@ -71,7 +69,7 @@ class CharacterGoalViewAssembler {
     List<Map<String, Object>> sentProposalsFor(SaveState st, String actorId) {
         List<Map<String, Object>> out = new ArrayList<>();
         if (st == null || actorId == null || actorId.isBlank()) return out;
-        Map<String, Object> all = StateData.map(st, PROPOSALS_KEY);
+        Map<String, Object> all = SaveStateData.of(st).pendingProposals();
         for (Object o : all.values()) {
             if (!(o instanceof Map<?, ?> m)) continue;
             if (!actorId.equals(str(m.get("fromId")))) continue;
@@ -93,8 +91,8 @@ class CharacterGoalViewAssembler {
     Set<String> recentProposalSenderIds(SaveState st, String targetId) {
         Set<String> ids = new LinkedHashSet<>();
         if (st == null || targetId == null || targetId.isBlank()) return ids;
-        int turn = StateData.turnNo(st);
-        Map<String, Object> all = StateData.map(st, PROPOSALS_KEY);
+        int turn = SaveStateData.of(st).turnNo();
+        Map<String, Object> all = SaveStateData.of(st).pendingProposals();
         for (Object o : all.values()) {
             if (!(o instanceof Map<?, ?> m)) continue;
             if (!targetId.equals(str(m.get("toId")))) continue;
@@ -112,7 +110,7 @@ class CharacterGoalViewAssembler {
     Set<String> pendingProposalTargetIds(SaveState st) {
         Set<String> ids = new LinkedHashSet<>();
         if (st == null) return ids;
-        Map<String, Object> all = StateData.map(st, PROPOSALS_KEY);
+        Map<String, Object> all = SaveStateData.of(st).pendingProposals();
         for (Object o : all.values()) {
             if (!(o instanceof Map<?, ?> m)) continue;
             if (!"pending".equals(str(m.get("status")))) continue;
@@ -207,10 +205,10 @@ class CharacterGoalViewAssembler {
                 sb.append("\n");
             }
         }
-        Object noticesObj = st.getData().get(NOTICES_KEY);
-        if (noticesObj instanceof List<?> notices && !notices.isEmpty()) {
+        List<String> notices = SaveStateData.of(st).goalNotices();
+        if (!notices.isEmpty()) {
             sb.append(PromptLabels.get("character_goal.049"));
-            for (Object n : notices) if (n != null && !String.valueOf(n).isBlank()) sb.append("- ").append(n).append("\n");
+            for (String n : notices) if (!n.isBlank()) sb.append("- ").append(n).append("\n");
         }
         return sb.toString();
     }

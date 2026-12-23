@@ -203,6 +203,10 @@ public final class SaveStateData {
         return map(raw().get("pendingProposals"));
     }
 
+    public List<String> goalNotices() {
+        return stringList(raw().get("goalNotices"));
+    }
+
     public List<Map<String, Object>> scheduledEvents() {
         return mapList(raw().get("scheduledEvents"));
     }
@@ -323,6 +327,18 @@ public final class SaveStateData {
 
     public void stallGuard(Map<String, Object> guard) {
         mutableRaw().put("stallGuard", map(guard));
+    }
+
+    public void pendingProposals(Map<String, Object> proposals) {
+        mutableRaw().put("pendingProposals", map(proposals));
+    }
+
+    public void actorGoals(Map<String, Object> goals) {
+        mutableRaw().put("actorGoals", map(goals));
+    }
+
+    public void goalNotices(List<String> notices) {
+        mutableRaw().put("goalNotices", copyStringList(notices));
     }
 
     public void anchorNotices(List<String> notices) {

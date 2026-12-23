@@ -204,6 +204,9 @@ class SaveStateDataTest {
         data.intentNotices(List.of("in_1_done"));
         data.agendaProgress(Map.of("c_1", Map.of("step", 2)));
         data.offscreenNotices(List.of("on_1"));
+        data.actorGoals(Map.of("c_1", List.of(Map.of("id", "goal_1"))));
+        data.pendingProposals(Map.of("p_1", Map.of("status", "pending")));
+        data.goalNotices(List.of("gn_1"));
 
         assertEquals("se_1", data.scheduledEvents().get(0).get("id"));
         assertEquals(List.of("sn_1"), data.scheduledNotices());
@@ -215,6 +218,9 @@ class SaveStateDataTest {
         assertEquals(List.of("in_1_done"), data.intentNotices());
         assertEquals(2, ((Map<?, ?>) data.agendaProgress().get("c_1")).get("step"));
         assertEquals(List.of("on_1"), data.offscreenNotices());
+        assertEquals("goal_1", ((Map<?, ?>) ((java.util.List<?>) data.actorGoals().get("c_1")).get(0)).get("id"));
+        assertEquals("pending", ((Map<?, ?>) data.pendingProposals().get("p_1")).get("status"));
+        assertEquals(List.of("gn_1"), data.goalNotices());
     }
 
     @Test

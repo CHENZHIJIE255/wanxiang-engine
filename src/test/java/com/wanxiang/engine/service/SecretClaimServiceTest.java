@@ -33,7 +33,6 @@ class SecretClaimServiceTest {
     private Actor dealer;
     private Actor friend;
     private ActorRepo actorRepo;
-    private ActorDirectory dir;
     private KnowledgeService knowledge;
     private SecretClaimService service;
     private SaveState st;
