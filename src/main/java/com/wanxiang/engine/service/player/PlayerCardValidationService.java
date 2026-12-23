@@ -191,7 +191,7 @@ public class PlayerCardValidationService {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("source", "seed");
             row.put("observer", customId);
-            row.put("subject", subject);
+            row.put("subject", target.id());
             row.put("topic", "about_other");
             row.put("knownAs", knownAs);
             row.put("knowsIdentity", knowsIdentity);

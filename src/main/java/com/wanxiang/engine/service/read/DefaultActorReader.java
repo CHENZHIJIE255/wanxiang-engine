@@ -3,11 +3,13 @@ package com.wanxiang.engine.service.read;
 import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.ActorMentionResolver;
 import com.wanxiang.engine.service.state.ActorData;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 /** ActorReader 默认实现：包装 ActorRepo 并在边界处转换为独立 ActorView 快照。 */
@@ -23,15 +25,26 @@ public class DefaultActorReader implements ActorReader {
         String key = idOrName.trim();
         Optional<Actor> found = actorRepo.findById(key);
         if (found.isEmpty()) found = actorRepo.findByName(key);
-        if (found.isEmpty()) {
-            for (Actor actor : actorRepo.findAll()) {
-                if (matchesAlias(actor, key)) {
-                    found = Optional.of(actor);
-                    break;
+        if (found.isPresent()) return found.map(this::toView);
+        List<Actor> all = actorRepo.findAll();
+        for (Actor actor : all) {
+            if (matchesAlias(actor, key)) return Optional.of(toView(actor));
+        }
+        // 规范名简称/前缀唯一匹配（如 "迈尔" -> "赫伯特·迈尔"）；多候选不猜，避免误合并
+        if (key.length() >= 2) {
+            Actor matched = null;
+            for (Actor actor : all) {
+                if (actor.getKind() != null && actor.getKind() != ActorKind.INDIVIDUAL) continue;
+                String name = actor.getName();
+                if (name == null || name.length() <= key.length()) continue;
+                if (name.endsWith(key) || name.startsWith(key)) {
+                    if (matched != null) return Optional.empty();
+                    matched = actor;
                 }
             }
+            if (matched != null) return Optional.of(toView(matched));
         }
-        return found.map(this::toView);
+        return Optional.empty();
     }
 
     @Override
@@ -65,12 +78,7 @@ public class DefaultActorReader implements ActorReader {
     }
 
     private boolean matchesAlias(Actor actor, String key) {
-        ActorData data = ActorData.of(actor);
-        if (!data.publicName().isBlank() && key.equalsIgnoreCase(data.publicName())) return true;
-        for (String alias : data.aliases()) {
-            if (alias != null && key.equalsIgnoreCase(alias.trim())) return true;
-        }
-        return false;
+        return ActorMentionResolver.knownNames(actor).contains(key.toLowerCase(Locale.ROOT));
     }
 
     private ActorView toView(Actor actor) {

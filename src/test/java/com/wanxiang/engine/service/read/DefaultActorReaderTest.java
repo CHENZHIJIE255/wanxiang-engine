@@ -71,4 +71,25 @@ class DefaultActorReaderTest {
         assertTrue(reader.find("missing").isEmpty());
         assertTrue(reader.find(" ").isEmpty());
     }
+
+    @Test
+    void resolvesPublicInfoNamesAndUniqueShortNamesButRejectsAmbiguousShortNames() {
+        ActorRepo repo = mock(ActorRepo.class);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("publicInfo", new LinkedHashMap<>(Map.of(
+                "publicName", "披风客",
+                "aliases", List.of("夜行者"))));
+        Actor maier = Actor.builder().id("c_maier").kind(ActorKind.INDIVIDUAL).control(Control.AI)
+                .name("赫伯特·迈尔").templates(new ArrayList<>()).data(data).build();
+        Actor otherMaier = Actor.builder().id("c_other").kind(ActorKind.INDIVIDUAL).control(Control.AI)
+                .name("汉斯·迈尔").templates(new ArrayList<>())
+                .data(new LinkedHashMap<>()).build();
+        when(repo.findAll()).thenReturn(List.of(maier, otherMaier));
+
+        DefaultActorReader reader = new DefaultActorReader(repo);
+        assertEquals("c_maier", reader.find("披风客").orElseThrow().id(), "应识别 publicInfo.publicName");
+        assertEquals("c_maier", reader.find("夜行者").orElseThrow().id(), "应识别 publicInfo.aliases");
+        assertEquals("c_maier", reader.find("赫伯特").orElseThrow().id(), "唯一前缀应解析到角色");
+        assertTrue(reader.find("迈尔").isEmpty(), "多个简称候选时不应猜测");
+    }
 }
