@@ -19,22 +19,36 @@ test('health endpoint responds and portal renders', async ({ page, request }) =>
   expect(errors).toEqual([])
 })
 
-test('editor and play views mount without runtime errors', async ({ page }) => {
+test('editor and play views mount without runtime errors', async ({ page, request }) => {
   const errors = collectPageErrors(page)
+  let draftId = null
+  try {
+    // 全新 checkout 没有历史草稿，编辑器会正常显示空状态；这里显式创建一个草稿以验证编辑工作区挂载。
+    const created = await request.post('/api/editor/drafts', {
+      data: { mode: 'blank', name: 'E2E smoke draft', language: 'zh-CN' }
+    })
+    expect(created.ok()).toBeTruthy()
+    draftId = (await created.json()).draftId
+    expect(draftId).toBeTruthy()
 
-  await page.goto('/#editor')
-  await expect(page.locator('.editor-screen')).toBeVisible()
-  await expect(page.locator('.editor-side')).toBeVisible()
-  await expect(page.locator('.editor-chat')).toBeVisible()
-  await expect(page.locator('.editor-main')).toBeVisible()
+    await page.goto('/#editor')
+    await expect(page.locator('.editor-screen')).toBeVisible()
+    await expect(page.locator('.editor-side')).toBeVisible()
+    await expect(page.locator('.editor-chat')).toBeVisible()
+    await expect(page.locator('.editor-main')).toBeVisible()
 
-  await page.goto('/#play')
-  await expect(page.locator('.play-screen')).toBeVisible()
-  await expect(page.locator('.story-panel .story-log')).toBeVisible()
-  await expect(page.locator('.side-panel')).toBeVisible()
-  await expect(page.locator('.side-tabs')).toBeVisible()
+    await page.goto('/#play')
+    await expect(page.locator('.play-screen')).toBeVisible()
+    await expect(page.locator('.story-panel .story-log')).toBeVisible()
+    await expect(page.locator('.side-panel')).toBeVisible()
+    await expect(page.locator('.side-tabs')).toBeVisible()
 
-  expect(errors).toEqual([])
+    expect(errors).toEqual([])
+  } finally {
+    if (draftId) {
+      await request.delete(`/api/editor/drafts/${draftId}`).catch(() => {})
+    }
+  }
 })
 
 test('play flow shows only final narration and ignores legacy token events', async ({ page }) => {
