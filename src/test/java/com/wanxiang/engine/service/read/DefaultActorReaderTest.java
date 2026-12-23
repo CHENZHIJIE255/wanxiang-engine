@@ -4,6 +4,7 @@ import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.ActorDirectory;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -13,6 +14,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -91,5 +93,53 @@ class DefaultActorReaderTest {
         assertEquals("c_maier", reader.find("夜行者").orElseThrow().id(), "应识别 publicInfo.aliases");
         assertEquals("c_maier", reader.find("赫伯特").orElseThrow().id(), "唯一前缀应解析到角色");
         assertTrue(reader.find("迈尔").isEmpty(), "多个简称候选时不应猜测");
+    }
+
+    @Test
+    void findBehaviorMatchesActorDirectoryAcrossLookupKinds() {
+        Actor maier = Actor.builder().id("c_maier").kind(ActorKind.INDIVIDUAL).control(Control.AI)
+                .name("赫伯特·迈尔").templates(new ArrayList<>())
+                .data(new LinkedHashMap<>(Map.of("publicInfo", new LinkedHashMap<>(Map.of(
+                        "publicName", "披风客",
+                        "aliases", List.of("Nightwalker"))))))
+                .build();
+        Actor otherMaier = Actor.builder().id("c_other").kind(ActorKind.INDIVIDUAL).control(Control.AI)
+                .name("汉斯·迈尔").templates(new ArrayList<>()).data(new LinkedHashMap<>()).build();
+        Actor hero = Actor.builder().id("c_hero").kind(ActorKind.INDIVIDUAL).control(Control.PLAYER)
+                .name("Hero").templates(new ArrayList<>())
+                .data(new LinkedHashMap<>(Map.of("publicName", "Public Hero"))).build();
+        Actor region = Actor.builder().id("r_home").kind(ActorKind.REGION).name("Home")
+                .templates(new ArrayList<>()).data(new LinkedHashMap<>()).build();
+        Actor faction = Actor.builder().id("f_guild").kind(ActorKind.FACTION).name("Guild")
+                .templates(new ArrayList<>()).data(new LinkedHashMap<>()).build();
+        List<Actor> actors = List.of(maier, otherMaier, hero, region, faction);
+
+        ActorRepo repo = mock(ActorRepo.class);
+        when(repo.findById(anyString())).thenAnswer(inv -> actors.stream()
+                .filter(a -> a.getId().equals(inv.getArgument(0))).findFirst());
+        when(repo.existsById(anyString())).thenAnswer(inv -> actors.stream()
+                .anyMatch(a -> a.getId().equals(inv.getArgument(0))));
+        when(repo.findByName(anyString())).thenAnswer(inv -> actors.stream()
+                .filter(a -> a.getName().equals(inv.getArgument(0))).findFirst());
+        when(repo.findAll()).thenReturn(actors);
+
+        DefaultActorReader reader = new DefaultActorReader(repo);
+        ActorDirectory directory = new ActorDirectory(repo);
+        for (String key : List.of("c_maier", "赫伯特·迈尔", "披风客", "Nightwalker", "nightwalker", "NIGHTWALKER",
+                "赫伯特", "迈尔", "hero", "Public Hero", "Home", "Hom", "Guild", "Gui", "missing", " ")) {
+            Actor expected = directory.find(key);
+            String expectedId = expected == null ? null : expected.getId();
+            String actualId = reader.find(key).map(ActorView::id).orElse(null);
+            assertEquals(expectedId, actualId, "lookup mismatch for: " + key);
+        }
+        assertNull(directory.find(null));
+        assertTrue(reader.find(null).isEmpty());
+
+        assertEquals("c_maier", reader.find("披风客").map(ActorView::id).orElse(null));
+        assertEquals("c_maier", reader.find("nightwalker").map(ActorView::id).orElse(null));
+        assertTrue(reader.find("迈尔").isEmpty(), "多候选简称不应猜测");
+        assertEquals("r_home", reader.find("Home").map(ActorView::id).orElse(null));
+        assertTrue(reader.find("Hom").isEmpty(), "地区不参与简称前缀匹配");
+        assertTrue(reader.find("Gui").isEmpty(), "派系不参与简称前缀匹配");
     }
 }
