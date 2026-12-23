@@ -207,6 +207,10 @@ public final class SaveStateData {
         return stringList(raw().get("goalNotices"));
     }
 
+    public List<String> sideQuestNotices() {
+        return stringList(raw().get("sideQuestNotices"));
+    }
+
     public List<Map<String, Object>> scheduledEvents() {
         return mapList(raw().get("scheduledEvents"));
     }
@@ -339,6 +343,26 @@ public final class SaveStateData {
 
     public void goalNotices(List<String> notices) {
         mutableRaw().put("goalNotices", copyStringList(notices));
+    }
+
+    public void sideQuests(Map<String, Object> quests) {
+        mutableRaw().put("sideQuests", map(quests));
+    }
+
+    public void gates(Map<String, Object> gates) {
+        mutableRaw().put("gates", map(gates));
+    }
+
+    public void sideQuestNotices(List<String> notices) {
+        mutableRaw().put("sideQuestNotices", copyStringList(notices));
+    }
+
+    public void clearSideQuestNotices() {
+        mutableRaw().remove("sideQuestNotices");
+    }
+
+    public void actorLocations(Map<String, Object> locations) {
+        mutableRaw().put("actorLocations", map(locations));
     }
 
     public void anchorNotices(List<String> notices) {

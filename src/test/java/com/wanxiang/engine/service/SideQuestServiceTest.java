@@ -8,6 +8,7 @@ import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.SaveState;
 import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.read.DefaultActorReader;
 import org.junit.jupiter.api.Test;
 
@@ -82,14 +83,16 @@ class SideQuestServiceTest {
         assertTrue(ctx.contains("flag：ledger_read"), ctx);
 
         // engine marks completion only when condition actually holds
-        Map<String, Object> flags = StateData.map(st, "flags");
+        SaveStateData stateData = SaveStateData.of(st);
+        Map<String, Object> flags = new LinkedHashMap<>(stateData.flags());
         flags.put("ledger_read", true);
+        stateData.flags(flags);
         svc.processTurn(st, om.readTree("{}"), om.readTree("[]"), "");
         q = (Map<?, ?>) ((Map<?, ?>) st.getData().get("sideQuests")).values().iterator().next();
         assertEquals("completed", q.get("status"));
         assertEquals("拿到车厢号", q.get("result"));
-        assertEquals(true, flags.get("got_car_number"));
-        List<Map<String, Object>> inv = StateData.inventory(st);
+        assertEquals(true, SaveStateData.of(st).flags().get("got_car_number"));
+        List<Map<String, Object>> inv = SaveStateData.of(st).inventory();
         assertTrue(inv.stream().anyMatch(i -> "车厢号纸条".equals(i.get("name")) && StateData.num(i.get("count"), 0) == 1));
 
         List<Map<String, Object>> pub = svc.publicQuests(st);

@@ -49,16 +49,19 @@ public class SideQuestService {
 
     public void processTurn(SaveState st, JsonNode deltas, JsonNode facts, String narration) {
         if (st == null) return;
-        int turn = StateData.turnNo(st) + 1;
+        SaveStateData stateData = SaveStateData.of(st);
+        int turn = stateData.turnNo() + 1;
         List<String> notices = new ArrayList<>();
-        Map<String, Object> gates = StateData.map(st, GATES_KEY);
-        Map<String, Object> quests = StateData.map(st, QUESTS_KEY);
+        Map<String, Object> gates = new LinkedHashMap<>(stateData.gates());
+        Map<String, Object> quests = new LinkedHashMap<>(stateData.sideQuests());
         ingestGates(st, gates, deltas, turn, notices);
         ingestQuests(st, quests, deltas, turn, notices);
         evaluateGates(st, gates, turn, notices);
         evaluateQuests(st, quests, turn, notices);
-        if (!notices.isEmpty()) st.getData().put(NOTICES_KEY, notices);
-        else st.getData().remove(NOTICES_KEY);
+        stateData.gates(gates);
+        stateData.sideQuests(quests);
+        if (!notices.isEmpty()) stateData.sideQuestNotices(notices);
+        else stateData.clearSideQuestNotices();
     }
 
     // ================= 门禁 =================
@@ -273,14 +276,16 @@ public class SideQuestService {
 
     @SuppressWarnings("unchecked")
     private void applySuccessEffects(SaveState st, Map<String, Object> q) {
+        SaveStateData stateData = SaveStateData.of(st);
         if (q.get("successFlags") instanceof Map<?, ?> fm) {
-            Map<String, Object> flags = StateData.map(st, "flags");
+            Map<String, Object> flags = new LinkedHashMap<>(stateData.flags());
             for (Map.Entry<?, ?> e : fm.entrySet()) {
                 if (e.getKey() != null && e.getValue() != null) flags.put(String.valueOf(e.getKey()), e.getValue());
             }
+            stateData.flags(flags);
         }
         if (q.get("successItems") instanceof List<?> items) {
-            List<Map<String, Object>> inv = StateData.inventory(st);
+            List<Map<String, Object>> inv = new ArrayList<>(stateData.inventory());
             for (Object io : items) {
                 if (!(io instanceof Map<?, ?> im)) continue;
                 String name = im.get("name") == null ? "" : String.valueOf(im.get("name")).trim();
@@ -299,6 +304,7 @@ public class SideQuestService {
                     target.put("count", StateData.num(target.get("count"), 0) + count);
                 }
             }
+            stateData.inventory(inv);
         }
     }
 
@@ -365,10 +371,10 @@ public class SideQuestService {
                 }
             }
         }
-        Object notices = st.getData().get(NOTICES_KEY);
-        if (notices instanceof List<?> nl && !nl.isEmpty()) {
+        List<String> notices = SaveStateData.of(st).sideQuestNotices();
+        if (!notices.isEmpty()) {
             sb.append(PromptLabels.get("side_quest.048"));
-            for (Object n : nl) if (n != null) sb.append("- ").append(n).append("\n");
+            for (String n : notices) if (!n.isBlank()) sb.append("- ").append(n).append("\n");
         }
         return sb.toString();
     }

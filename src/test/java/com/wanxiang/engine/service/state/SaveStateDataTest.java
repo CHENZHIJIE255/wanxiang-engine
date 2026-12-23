@@ -207,6 +207,10 @@ class SaveStateDataTest {
         data.actorGoals(Map.of("c_1", List.of(Map.of("id", "goal_1"))));
         data.pendingProposals(Map.of("p_1", Map.of("status", "pending")));
         data.goalNotices(List.of("gn_1"));
+        data.gates(Map.of("g_1", Map.of("status", "locked")));
+        data.sideQuests(Map.of("sq_1", Map.of("status", "active")));
+        data.sideQuestNotices(List.of("sqn_1"));
+        data.actorLocations(Map.of("c_1", Map.of("regionId", "r_home")));
 
         assertEquals("se_1", data.scheduledEvents().get(0).get("id"));
         assertEquals(List.of("sn_1"), data.scheduledNotices());
@@ -221,6 +225,12 @@ class SaveStateDataTest {
         assertEquals("goal_1", ((Map<?, ?>) ((java.util.List<?>) data.actorGoals().get("c_1")).get(0)).get("id"));
         assertEquals("pending", ((Map<?, ?>) data.pendingProposals().get("p_1")).get("status"));
         assertEquals(List.of("gn_1"), data.goalNotices());
+        assertEquals("locked", ((Map<?, ?>) data.gates().get("g_1")).get("status"));
+        assertEquals("active", ((Map<?, ?>) data.sideQuests().get("sq_1")).get("status"));
+        assertEquals(List.of("sqn_1"), data.sideQuestNotices());
+        assertEquals("r_home", ((Map<?, ?>) data.actorLocations().get("c_1")).get("regionId"));
+        data.clearSideQuestNotices();
+        assertTrue(data.sideQuestNotices().isEmpty());
     }
 
     @Test

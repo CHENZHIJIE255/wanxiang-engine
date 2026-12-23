@@ -34,10 +34,9 @@ public class ActorLocationService {
 
     private final ActorReader actorReader;
 
-    @SuppressWarnings("unchecked")
     public Map<String, Object> runtimeMap(SaveState st) {
         if (st == null) return new LinkedHashMap<>();
-        return StateData.map(st, KEY);
+        return SaveStateData.of(st).actorLocations();
     }
 
     /** 静态角色卡的地区 id（secret 优先，可选 public） */
@@ -65,7 +64,7 @@ public class ActorLocationService {
     public String effectiveRegionId(SaveState st, Actor a) {
         if (a == null) return "";
         if (st != null) {
-            Map<String, Object> map = StateData.map(st, KEY);
+            Map<String, Object> map = SaveStateData.of(st).actorLocations();
             if (map.get(a.getId()) instanceof Map<?, ?> m) {
                 Object rid = m.get("regionId");
                 if (rid != null && !String.valueOf(rid).isBlank()) return String.valueOf(rid).trim();
@@ -106,12 +105,12 @@ public class ActorLocationService {
             // 玩家图鉴只展示公开地区（publicInfo.regionId）或已公开的运行时位置；不泄露 secret 隐藏地区
             rid = infoField(a, "publicInfo", "regionId");
             if (rid.isBlank()) {
+                SaveStateData stateData = SaveStateData.of(st);
                 boolean known = Boolean.TRUE.equals(a.getData() == null ? null : a.getData().get("known"));
-                boolean party = st.getData().get("party") instanceof List<?> pl
-                        && pl.stream().anyMatch(x -> a.getId().equals(String.valueOf(x)));
+                boolean party = stateData.party().contains(a.getId());
                 if (known || party) {
-                    Object locs = st.getData().get(KEY);
-                    if (locs instanceof Map<?, ?> lm && lm.get(a.getId()) instanceof Map<?, ?> em) {
+                    Map<String, Object> locs = stateData.actorLocations();
+                    if (locs.get(a.getId()) instanceof Map<?, ?> em) {
                         Object v = em.get("regionId");
                         if (v != null) rid = String.valueOf(v).trim();
                     }
@@ -180,9 +179,10 @@ public class ActorLocationService {
     /** 应用事实层/审校层的 deltas.actor_locations：{角色: {"regionId":"r_x","location":"具体地点"}} */
     public void applyUpdates(SaveState st, JsonNode updates) {
         if (st == null || updates == null || !updates.isObject() || updates.isEmpty()) return;
-        Map<String, Object> map = StateData.map(st, KEY);
+        SaveStateData stateData = SaveStateData.of(st);
+        Map<String, Object> map = new LinkedHashMap<>(stateData.actorLocations());
         List<ActorView> regions = actorReader.regions();
-        int turn = StateData.turnNo(st) + 1;
+        int turn = stateData.turnNo() + 1;
         updates.fields().forEachRemaining(e -> {
             ActorView a = actorReader.find(e.getKey()).orElse(null);
             if (a == null || a.kind() != ActorKind.INDIVIDUAL) {
@@ -213,10 +213,11 @@ public class ActorLocationService {
             } else if (!resolved.isBlank()) {
                 entry.put("regionId", resolved);
             }
-            if (!loc.isBlank()) entry.put("location", StateData.trim(loc, 120));
+            if (!loc.isBlank()) entry.put("location", loc.length() > 120 ? loc.substring(0, 120) : loc);
             entry.put("updatedTurn", turn);
             map.put(a.id(), entry);
         });
+        stateData.actorLocations(map);
     }
 
     private String resolveRegionIdView(List<ActorView> regions, String raw) {
