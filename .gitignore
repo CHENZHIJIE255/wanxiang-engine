@@ -1,0 +1,15 @@
+target/
+data/
+config/application.yml
+config/llm-settings.json
+*.log
+backups/
+# 草稿和用户发布/导入的新剧本不提交（示例剧本 timecop_1924 已被跟踪不受影响）
+scenarios/.drafts/
+scenarios/*/
+web/node_modules/
+web/dist/
+
+# Playwright artifacts
+web/test-results/
+web/playwright-report/

@@ -1,0 +1,17 @@
+{
+  "id": "c_9x4r2tb7",
+  "name": "赤鸦",
+  "publicName": "红围巾女人",
+  "kind": "INDIVIDUAL",
+  "control": "AI",
+  "templates": [],
+  "data": {
+    "role": "北方口音的外乡女人",
+    "aliases": [
+      "红围巾",
+      "红围巾女人",
+      "那个女人"
+    ],
+    "known": false
+  }
+}

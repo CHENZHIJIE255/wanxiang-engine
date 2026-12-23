@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<fragments>
+  <fragment id="deltas-json">
+    <locale code="zh-CN"><![CDATA[{"time":"+10m","location":"","advance":false,"npc_status":{},"items":[],"flags":{},"affinity":{},"memory_notes":{},"belief_updates":[],"new_actors":[],"new_facts":[],"intents":[],"intent_updates":[],"party_status":{},"actor_locations":{},"side_quests":[],"gates":[],"scheduled_events":[],"newEvents":[{"summary":"","witnessed_by":[]}]}]]></locale>
+    <locale code="en"><![CDATA[{"time":"+10m","location":"","advance":false,"npc_status":{},"items":[],"flags":{},"affinity":{},"memory_notes":{},"belief_updates":[],"new_actors":[],"new_facts":[],"intents":[],"intent_updates":[],"party_status":{},"actor_locations":{},"side_quests":[],"gates":[],"scheduled_events":[],"newEvents":[{"summary":"","witnessed_by":[]}]}]]></locale>
+  </fragment>
+  <fragment id="facts-claims">
+    <locale code="zh-CN"><![CDATA[- 未经证实指控规则：【未经证实的指控】只是有人声称，未经证实；不得写成事实、不得授予秘密知识，可写在场者怀疑/要求证据/反驳。{{protagonist}}说出未获授权的秘密关键词只记 unverified claim；有授权/证据/正式暴露才按已知处理。]]></locale>
+    <locale code="en"><![CDATA[- Unverified accusations: [Unverified accusations] are only unverified claims; never write them as facts or grant secret knowledge. You may show suspicion/demands for evidence/rebuttals. Unauthorized secret keywords spoken by {{protagonist}} are recorded only as unverified claims; only authorized evidence/exposure counts as known.]]></locale>
+  </fragment>
+  <fragment id="facts-goals">
+    <locale code="zh-CN"><![CDATA[- 目标/提议规则：【待{{protagonist}}回应的提议】未决定，不得替{{protagonist}}答应/拒绝；【{{protagonist}}的近期目标】/【上回合目标/提议变化】是引擎状态，不要改写或清除；角色间目标提案由 influence_proposals / goal_updates 与引擎处理。]]></locale>
+    <locale code="en"><![CDATA[- Goals/proposals: [Pending proposals] are undecided; never accept/reject them for {{protagonist}} in facts. [{{protagonist}} short-term goals]/[Last-turn goal/proposal changes] are engine state; do not rewrite or clear them. Proposals and goal updates are handled by influence_proposals / goal_updates and the engine state machine.]]></locale>
+  </fragment>
+  <fragment id="facts-scheduled-events">
+    <locale code="zh-CN"><![CDATA[- scheduled_events：未来游戏时间点必然发生的事件（每回合≤3 条、待触发≤12 条）：{"event":"一句话事件","inMinutes":30} 或 {"event":"...","day":1,"hour":16,"minute":30}，可选 witnessed_by、visible、notice、effects（flags/facts/affinity/intents/items）；由引擎到点触发、写入事件并注入下一回合事实；不重复登记，不用于已发生事件；inMinutes/inHours 从当前游戏时间顺延，day/hour/minute 必须晚于当前时间且 ≤14 天；{{protagonist}}没参与的暗处事件设 visible=false 或只写真实目击者。]]></locale>
+    <locale code="en"><![CDATA[- scheduled_events: events that must happen at a future in-game time (at most 3/turn, 12 pending): {"event":"one-line event","inMinutes":30} or {"event":"...","day":1,"hour":16,"minute":30}, optional witnessed_by, visible, notice, effects (flags/facts/affinity/intents/items). The engine fires them when the clock reaches the time, writes an event, and feeds next turn facts; no duplicates or past events; inMinutes/inHours are relative to the current game clock, day/hour/minute must be later and within 14 days; set visible=false or list only true witnesses for hidden events {{protagonist}} does not take part in.]]></locale>
+  </fragment>
+  <fragment id="facts-side-quests-gates">
+    <locale code="zh-CN"><![CDATA[- side_quests：可选支线提案（每回合最多 1 条，不得作为主线唯一路径）：title、giver、goal、steps（1–6）、completion（{"type":"flag|item|location|region","value":"..."}）、successResult、failureResult（可选 deadlineHours、successFlags、successItems）；completion 必须能用现有物品/信息/可达地区满足；完成/失败由引擎判定。
+- gates：结构化长期门禁（每回合最多 1 条，仅确需长期阻碍时）：{"npc":"角色名","target":"目标","requirement":{"type":"flag|item|location|region","value":"..."}}；同一 NPC/目标仅一条，requirement 必须能用现有物品/事实/线索满足；禁止用 new_facts 写门禁或连续追加条件；满足后引擎永久 open 并放行。]]></locale>
+    <locale code="en"><![CDATA[- side_quests: optional side-quest proposals (at most 1/turn; never the sole main-line path): title, giver, goal, steps (1-6), completion ({"type":"flag|item|location|region","value":"..."}), successResult, failureResult (optional deadlineHours, successFlags, successItems); completion must be satisfiable with existing items/info/reachable regions; the engine decides completion/failure.
+- gates: structured persistent gates (at most 1/turn, only for real long-term obstacles): {"npc":"name","target":"goal","requirement":{"type":"flag|item|location|region","value":"..."}}; one gate per NPC/target; requirement must be satisfiable with existing items/facts/clues; never use new_facts for gates or add conditions repeatedly; once satisfied the engine permanently opens it and it must be honored.]]></locale>
+  </fragment>
+</fragments>

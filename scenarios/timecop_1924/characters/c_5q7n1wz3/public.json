@@ -1,0 +1,18 @@
+{
+  "id": "c_5q7n1wz3",
+  "name": "灰狼",
+  "publicName": "拎旧皮箱的洋人",
+  "kind": "INDIVIDUAL",
+  "control": "AI",
+  "templates": [],
+  "data": {
+    "role": "拎旧皮箱的外来商人，来意不明",
+    "aliases": [
+      "皮箱洋人",
+      "拎皮箱的洋人",
+      "洋人",
+      "拎皮箱的男人"
+    ],
+    "known": false
+  }
+}

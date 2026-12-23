@@ -1,0 +1,165 @@
+{
+  "regions": [
+    {
+      "id": "r_munich",
+      "name": "慕尼黑",
+      "commonKnowledge": [
+        "啤酒馆暴动已过去一年",
+        "通胀刚稳住，失业的人很多",
+        "街头到处是退伍兵和便衣警察"
+      ]
+    },
+    {
+      "id": "r_landsberg",
+      "name": "兰茨贝格",
+      "commonKnowledge": [
+        "监狱在城西",
+        "通往监狱的土路两边是白桦林"
+      ]
+    }
+  ],
+  "factions": [
+    {
+      "id": "f_time",
+      "name": "时间执法局",
+      "commonKnowledge": [
+        "1924年11月8日—12月20日的时间线必须原样保留"
+      ]
+    },
+    {
+      "id": "f_red",
+      "name": "赤色复仇者",
+      "commonKnowledge": [
+        "首领「赤鸦」来自2089年",
+        "目标：在1924年刺杀希特勒"
+      ]
+    },
+    {
+      "id": "f_aryan",
+      "name": "雅利安黎明",
+      "commonKnowledge": [
+        "信使「灰狼」来自2077年",
+        "携带着一份未来简报和一件小型能量武器"
+      ]
+    }
+  ],
+  "memberships": [
+    {
+      "actorId": "c_k2m8p3qd",
+      "orgId": "f_time",
+      "role": "外勤巡时员",
+      "clearance": 3,
+      "sinceDay": 1
+    },
+    {
+      "actorId": "c_9x4r2tb7",
+      "orgId": "f_red",
+      "role": "首领",
+      "clearance": 4,
+      "sinceDay": 1
+    },
+    {
+      "actorId": "c_5q7n1wz3",
+      "orgId": "f_aryan",
+      "role": "信使",
+      "clearance": 4,
+      "sinceDay": 1
+    },
+    {
+      "actorId": "c_6m3x9q2t",
+      "orgId": "f_time",
+      "role": "外勤组长/技术支援",
+      "clearance": 3,
+      "sinceDay": 1
+    },
+    {
+      "actorId": "c_2k8n5v7p",
+      "orgId": "f_time",
+      "role": "外勤组长/技术支援",
+      "clearance": 3,
+      "sinceDay": 1
+    }
+  ],
+  "facts": [
+    {
+      "id": "f_8k2m1x",
+      "text": "1924年11月，希特勒因啤酒馆暴动在兰茨贝格监狱服刑，原定12月20日获释。",
+      "lockedUntil": null
+    },
+    {
+      "id": "f_3p9q4r",
+      "text": "赤鸦是2089年激进反法西斯组织「赤色复仇者」头目，计划11月8日刺杀希特勒。",
+      "lockedUntil": "n2",
+      "keywords": [
+        "赤色复仇者"
+      ]
+    },
+    {
+      "id": "f_7t2w8c",
+      "text": "灰狼来自2077年的新纳粹组织「雅利安黎明」，携带未来简报和一件小型能量武器。",
+      "lockedUntil": "n2",
+      "keywords": [
+        "雅利安黎明",
+        "未来简报"
+      ]
+    },
+    {
+      "id": "f_4n8p2c",
+      "text": "时间执法局将1924年11月8日列为一级敏感节点：希特勒若在此刻死亡，纳粹会提前成为殉道者并引发连锁历史偏移；若他拿到未来援助，则纳粹提前掌权。两种都是重大时间线事故，本次行动由总部直接督办。",
+      "lockedUntil": null
+    },
+    {
+      "id": "f_5c7m2v",
+      "text": "时间执法局外勤守则：出勤前完成外貌/语言/身份伪装，证件齐全；本次巡时员沈砚在1924年的公开身份是慕尼黑《日报》外勤记者「卡尔·魏斯」，德语流利，带轻微巴伐利亚口音。周铎在明面接应时用当地化名「路德维希·鲍尔」；阿栎只通过腕表远程支援，不露面。",
+      "lockedUntil": null
+    },
+    {
+      "id": "f_6t4x9n",
+      "text": "1924年慕尼黑的交通实况：街上有轨电车（Straßenbahn）最普遍，马车（Droschke/运货马车）仍常见，汽车少（出租车、富商或机构包车，如黑漆轿车），自行车多；去兰茨贝格可坐火车或马车。",
+      "lockedUntil": null
+    }
+  ],
+  "anchors": [
+    {
+      "id": "an_1",
+      "day": 1,
+      "hour": 16,
+      "event": "押送希特勒的马车经过兰茨贝格监狱外土路",
+      "missEffect": "时间线被改写"
+    }
+  ],
+  "docs": {
+    "world": "world/overview.md",
+    "regions": {
+      "r_munich": "world/regions/munich.md",
+      "r_landsberg": "world/regions/landsberg.md"
+    },
+    "factions": {
+      "f_time": "world/factions/f_time.md",
+      "f_red": "world/factions/f_red.md",
+      "f_aryan": "world/factions/f_aryan.md"
+    },
+    "items": {
+      "future_brief": "world/items/future_brief.md"
+    }
+  },
+  "reactions": [
+    {
+      "id": "rx_oscar_contact",
+      "when": {
+        "eventContainsAny": [
+          "奥斯卡"
+        ]
+      },
+      "effects": {
+        "flags": {
+          "contacted_oscar": true
+        },
+        "affinity": {
+          "奥斯卡": 1
+        },
+        "notice": "奥斯卡已与沈砚接触，收钱提供过消息"
+      }
+    }
+  ]
+}

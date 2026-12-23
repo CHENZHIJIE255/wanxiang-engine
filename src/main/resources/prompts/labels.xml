@@ -1,0 +1,938 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<labels>
+  <group name="context_builder">
+    <text id="context_builder.001"><![CDATA[【时间】第 ]]></text>
+    <text id="context_builder.002"><![CDATA[天 ]]></text>
+    <text id="context_builder.003"><![CDATA[【地点】]]></text>
+    <text id="context_builder.004"><![CDATA[（地区层级：]]></text>
+    <text id="context_builder.005"><![CDATA[）]]></text>
+    <text id="context_builder.006"><![CDATA[…]]></text>
+    <text id="context_builder.007"><![CDATA[【当前地区设定】]]></text>
+    <text id="context_builder.008"><![CDATA[【]]></text>
+    <text id="context_builder.009"><![CDATA[的认知】
+]]></text>
+    <text id="context_builder.010"><![CDATA[【角色状态】（captured=已擒/关押，dead=死亡，left=离场）
+]]></text>
+    <text id="context_builder.011"><![CDATA[：]]></text>
+    <text id="context_builder.012"><![CDATA[【时间锚点（必须在本回合事实里体现）】
+]]></text>
+    <text id="context_builder.013"><![CDATA[【定时事件（时间已到，必须在本回合事实里体现）】
+]]></text>
+    <text id="context_builder.014"><![CDATA[【敌方动向提醒（本回合事实需体现）】
+]]></text>
+    <text id="context_builder.015"><![CDATA[【事件反应（本回合事实需体现）】
+]]></text>
+    <text id="context_builder.016"><![CDATA[【意图/差事进展（本回合事实需体现）】
+]]></text>
+    <text id="context_builder.017"><![CDATA[【幕后动向（不在场角色正在推进自己的事；]]></text>
+    <text id="context_builder.018"><![CDATA[ 通常不知情。事实层只在合适时体现其可观察后果，并严格按 perceived_by/visible 遮罩，不要把幕后内容直接写给]]></text>
+    <text id="context_builder.019"><![CDATA[）】
+]]></text>
+    <text id="context_builder.020"><![CDATA[×]]></text>
+    <text id="context_builder.021"><![CDATA[【你的物品】]]></text>
+    <text id="context_builder.022"><![CDATA[、]]></text>
+    <text id="context_builder.023"><![CDATA[【已标记（最近 20 条）】]]></text>
+    <text id="context_builder.024"><![CDATA[，]]></text>
+    <text id="context_builder.025"><![CDATA[【已确立的设定（本局，最近 15 条有效）】
+]]></text>
+    <text id="context_builder.026"><![CDATA[【前情提要】]]></text>
+    <text id="context_builder.027"><![CDATA[【你的近期记忆】
+]]></text>
+    <text id="context_builder.028"><![CDATA[【剧情状态】主线已结束，结局：]]></text>
+    <text id="context_builder.029"><![CDATA[。本局不再推进。
+]]></text>
+    <text id="context_builder.030"><![CDATA[【当前场面】主线已结束。
+]]></text>
+    <text id="context_builder.031"><![CDATA[【当前场面】]]></text>
+    <text id="context_builder.032"><![CDATA[【本节点目标】]]></text>
+    <text id="context_builder.033"><![CDATA[【场景】]]></text>
+    <text id="context_builder.034"><![CDATA[【选项参考】
+]]></text>
+    <text id="context_builder.035"><![CDATA[【节点】]]></text>
+    <text id="context_builder.036"><![CDATA[（进度 ]]></text>
+    <text id="context_builder.037"><![CDATA[）
+]]></text>
+    <text id="context_builder.038"><![CDATA[【可揭示线索】
+]]></text>
+    <text id="context_builder.039"><![CDATA[【场景】本段剧情已结束。
+]]></text>
+    <text id="context_builder.040"><![CDATA[【关键 flag（明确发生才写 true）】
+]]></text>
+    <text id="context_builder.041"><![CDATA[的行动】]]></text>
+    <text id="context_builder.042"><![CDATA[当地通用货币：]]></text>
+    <text id="context_builder.043"><![CDATA[。]]></text>
+    <text id="context_builder.044"><![CDATA[【上级地区：]]></text>
+    <text id="context_builder.045"><![CDATA[】]]></text>
+    <text id="context_builder.046"><![CDATA[常识：]]></text>
+    <text id="context_builder.047"><![CDATA[；]]></text>
+    <text id="context_builder.048"><![CDATA[【时间】第]]></text>
+    <text id="context_builder.049"><![CDATA[【当前节点】]]></text>
+    <text id="context_builder.050"><![CDATA[，已是最后一个节点]]></text>
+    <text id="context_builder.051"><![CDATA[，不是最后节点]]></text>
+    <text id="context_builder.052"><![CDATA[【当前节点】无（剧情已收尾）
+]]></text>
+    <text id="context_builder.053"><![CDATA[【已确立的设定（本局，最近 20 条有效，不要重复登记）】
+]]></text>
+    <text id="context_builder.054"><![CDATA[【角色（名字｜别名｜当前状态）】
+]]></text>
+    <text id="context_builder.055"><![CDATA[｜-｜在场
+]]></text>
+    <text id="context_builder.056"><![CDATA[｜]]></text>
+    <text id="context_builder.057"><![CDATA[的物品】]]></text>
+    <text id="context_builder.058"><![CDATA[【已有事件（最近 6 条，不要重复）】
+]]></text>
+    <text id="context_builder.059"><![CDATA[【关键 flag（叙事明确发生才写 true）】
+]]></text>
+    <text id="context_builder.060"><![CDATA[【本回合叙事】]]></text>
+    <text id="context_builder.061"><![CDATA[【路人模板（new_actors 可选 template，取下列 id；不填则按 role/name 标签匹配，再退回默认模板）】
+]]></text>
+    <text id="context_builder.062"><![CDATA[｜tags：]]></text>
+    <text id="context_builder.063"><![CDATA[｜默认]]></text>
+    <text id="context_builder.064"><![CDATA[明确发生才写 true]]></text>
+    <text id="context_builder.065"><![CDATA[未知角色]]></text>
+    <text id="context_builder.066"><![CDATA[尚未启动]]></text>
+    <text id="context_builder.067"><![CDATA[【敌方动向（他们自己会推进，放任不管会触发失败结局）】
+]]></text>
+    <text id="context_builder.068"><![CDATA[（已离场，仍在幕后推进）]]></text>
+    <text id="context_builder.069"><![CDATA[：当前「]]></text>
+    <text id="context_builder.070"><![CDATA[」]]></text>
+    <text id="context_builder.071"><![CDATA[｜当前位置：]]></text>
+    <text id="context_builder.072"><![CDATA[；下一步「]]></text>
+    <text id="context_builder.073"><![CDATA[【GM 本回合输出】
+叙事：]]></text>
+    <text id="context_builder.074"><![CDATA[
+选项：
+]]></text>
+    <text id="context_builder.075"><![CDATA[【事实层清单（真实发生的）】
+]]></text>
+    <text id="context_builder.076"><![CDATA[【合并后的 deltas】]]></text>
+    <text id="context_builder.077"><![CDATA[（无）]]></text>
+    <text id="context_builder.078"><![CDATA[【审查前状态】
+]]></text>
+    <text id="context_builder.079"><![CDATA[- 时间：第]]></text>
+    <text id="context_builder.080"><![CDATA[｜地点：]]></text>
+    <text id="context_builder.081"><![CDATA[- 当前节点：]]></text>
+    <text id="context_builder.082"><![CDATA[（]]></text>
+    <text id="context_builder.083"><![CDATA[｜目标：]]></text>
+    <text id="context_builder.084"><![CDATA[【上一段叙事】]]></text>
+    <text id="context_builder.085"><![CDATA[【角色名单（名字｜别名｜状态）】
+]]></text>
+    <text id="context_builder.086"><![CDATA[在场]]></text>
+    <text id="context_builder.087"><![CDATA[【已确立的设定（本局，最近 20 条有效）】
+]]></text>
+    <text id="context_builder.088"><![CDATA[【未解锁事实（不得泄露）】
+]]></text>
+    <text id="context_builder.089"><![CDATA[【主角身份（引擎运行时设定）】
+]]></text>
+    <text id="context_builder.090"><![CDATA[- 当前由玩家扮演的主角是 ]]></text>
+    <text id="context_builder.091"><![CDATA[）。
+]]></text>
+    <text id="context_builder.092"><![CDATA[- 原剧本主角 ]]></text>
+    <text id="context_builder.093"><![CDATA[）并未消失，保留为本局的]]></text>
+    <text id="context_builder.094"><![CDATA[同行队友]]></text>
+    <text id="context_builder.095"><![CDATA[普通 NPC]]></text>
+    <text id="context_builder.096"><![CDATA[；他是独立的角色，不是玩家本人。
+]]></text>
+    <text id="context_builder.097"><![CDATA[- 原剧本中写给 ]]></text>
+    <text id="context_builder.098"><![CDATA[ 的“你是/你扮演”主角戏份与称呼，请转交给 ]]></text>
+    <text id="context_builder.099"><![CDATA[；不要把两人当成同一人，也不要让 ]]></text>
+    <text id="context_builder.100"><![CDATA[ 代替 ]]></text>
+    <text id="context_builder.101"><![CDATA[ 成为玩家视角的主角。
+]]></text>
+    <text id="context_builder.102"><![CDATA[的档案】
+]]></text>
+    <text id="context_builder.103"><![CDATA[- 姓名：]]></text>
+    <text id="context_builder.104"><![CDATA[｜真名：]]></text>
+    <text id="context_builder.105"><![CDATA[- 身份：]]></text>
+    <text id="context_builder.106"><![CDATA[- 真实身份：]]></text>
+    <text id="context_builder.107"><![CDATA[- 性别/年龄：]]></text>
+    <text id="context_builder.108"><![CDATA[- 外貌：]]></text>
+    <text id="context_builder.109"><![CDATA[- 特长能力：]]></text>
+    <text id="context_builder.110"><![CDATA[- 随身物品：]]></text>
+    <text id="context_builder.111"><![CDATA[- 掩护身份：]]></text>
+    <text id="context_builder.112"><![CDATA[- 当前目标：]]></text>
+    <text id="context_builder.113"><![CDATA[- 约束/禁忌：]]></text>
+    <text id="context_builder.114"><![CDATA[- 性格/背景摘要：]]></text>
+    <text id="context_builder.115"><![CDATA[【角色知识（审校专用：每个角色只能引用自己知道的内容；组织知识已按密级过滤；运行时秘密授权已计入）】
+]]></text>
+    <text id="context_builder.116"><![CDATA[【进行中的意图/差事（本回合事实需体现进展，不得跳过步骤）】
+]]></text>
+    <text id="context_builder.117"><![CDATA[尚未开始]]></text>
+    <text id="context_builder.118"><![CDATA[：「]]></text>
+    <text id="context_builder.119"><![CDATA[」当前「]]></text>
+    <text id="context_builder.120"><![CDATA[【队伍随行状态】
+]]></text>
+    <text id="context_builder.121"><![CDATA[【你的队伍】（状态以这里为准：不在身边的队友不能出现在现场，只能通讯联络）
+]]></text>
+    <text id="context_builder.122"><![CDATA[腕表在线（远程）]]></text>
+    <text id="context_builder.123"><![CDATA[随行（在场）]]></text>
+    <text id="context_builder.124"><![CDATA[随行]]></text>
+    <text id="context_builder.125"><![CDATA[远程]]></text>
+    <text id="context_builder.126"><![CDATA[不在身边]]></text>
+    <text id="context_builder.127"><![CDATA[）：]]></text>
+    <text id="context_builder.128"><![CDATA[远程通讯]]></text>
+    <text id="context_builder.129"><![CDATA[不在身边（不在场）]]></text>
+    <text id="context_builder.130"><![CDATA[（临时同行者）：]]></text>
+    <text id="context_builder.131"><![CDATA[【随行】在你身边、同处当前场景]]></text>
+    <text id="context_builder.132"><![CDATA[不与你同处（不在场）]]></text>
+    <text id="context_builder.133"><![CDATA[）：临时同行者｜]]></text>
+    <text id="context_builder.134"><![CDATA[（无）
+]]></text>
+    <text id="context_builder.135"><![CDATA[（身份未知）]]></text>
+    <text id="context_builder.136"><![CDATA[（未知）]]></text>
+    <text id="context_builder.137"><![CDATA[【事实清单（本回合真实发生的事）】
+]]></text>
+  </group>
+  <group name="character_view_builder">
+    <text id="character_view_builder.001"><![CDATA[远程]]></text>
+    <text id="character_view_builder.002"><![CDATA[亲历：]]></text>
+    <text id="character_view_builder.003"><![CDATA[第 ]]></text>
+    <text id="character_view_builder.004"><![CDATA[ 天 ]]></text>
+    <text id="character_view_builder.005"><![CDATA[主线已结束。]]></text>
+    <text id="character_view_builder.006"><![CDATA[【你是谁】
+]]></text>
+    <text id="character_view_builder.007"><![CDATA[- 真名：]]></text>
+    <text id="character_view_builder.008"><![CDATA[（]]></text>
+    <text id="character_view_builder.009"><![CDATA[）
+]]></text>
+    <text id="character_view_builder.010"><![CDATA[- 对外公开称呼：]]></text>
+    <text id="character_view_builder.011"><![CDATA[｜公开身份：]]></text>
+    <text id="character_view_builder.012"><![CDATA[- 真实身份（仅你自己/授权者知道）：]]></text>
+    <text id="character_view_builder.013"><![CDATA[
+【你自己的主线（长期目标；不在场时也在推进，在场时结合当前情境主动推动，但不要机械重复已经做过的事）】
+]]></text>
+    <text id="character_view_builder.014"><![CDATA[- 主线目标：]]></text>
+    <text id="character_view_builder.015"><![CDATA[（进度 ]]></text>
+    <text id="character_view_builder.016"><![CDATA[- 最近已完成：]]></text>
+    <text id="character_view_builder.017"><![CDATA[- 下一步打算（长期计划）：]]></text>
+    <text id="character_view_builder.018"><![CDATA[（若当前情境已做过或不适用，就按现场情况行动，不要机械重复；本回合情境允许时也可以主动推动，不要等「]]></text>
+    <text id="character_view_builder.019"><![CDATA[」来触发）
+]]></text>
+    <text id="character_view_builder.020"><![CDATA[- 主线步骤已走完；按你的目标与身份继续行动。
+]]></text>
+    <text id="character_view_builder.021"><![CDATA[
+【你当前的近期目标（引擎状态；只可通过 goal_updates 修改你自己的目标）】
+]]></text>
+    <text id="character_view_builder.022"><![CDATA[（无）
+]]></text>
+    <text id="character_view_builder.023"><![CDATA[（条件：]]></text>
+    <text id="character_view_builder.024"><![CDATA[）]]></text>
+    <text id="character_view_builder.025"><![CDATA[；步骤：]]></text>
+    <text id="character_view_builder.026"><![CDATA[ → ]]></text>
+    <text id="character_view_builder.027"><![CDATA[
+【待你回应的提议（你可以接受/有条件接受/拒绝；必须用输出中的 goal_updates 回应，只能修改你自己的目标）】
+]]></text>
+    <text id="character_view_builder.028"><![CDATA[] 来自 ]]></text>
+    <text id="character_view_builder.029"><![CDATA[：]]></text>
+    <text id="character_view_builder.030"><![CDATA[｜理由：]]></text>
+    <text id="character_view_builder.031"><![CDATA[｜承诺：]]></text>
+    <text id="character_view_builder.032"><![CDATA[｜建议目标：]]></text>
+    <text id="character_view_builder.033"><![CDATA[｜建议步骤：]]></text>
+    <text id="character_view_builder.034"><![CDATA[
+【你的秘密（只有你自己和 knownBy 中的人知道；不要对不知道的人说出关键词）】
+]]></text>
+    <text id="character_view_builder.035"><![CDATA[（关键词：]]></text>
+    <text id="character_view_builder.036"><![CDATA[、]]></text>
+    <text id="character_view_builder.037"><![CDATA[｜知情者：]]></text>
+    <text id="character_view_builder.038"><![CDATA[
+【你已知的他人秘密（只有这些可以引用）】
+]]></text>
+    <text id="character_view_builder.039"><![CDATA[- 关于「]]></text>
+    <text id="character_view_builder.040"><![CDATA[」[]]></text>
+    <text id="character_view_builder.041"><![CDATA[]：]]></text>
+    <text id="character_view_builder.042"><![CDATA[（来源：]]></text>
+    <text id="character_view_builder.043"><![CDATA[；第]]></text>
+    <text id="character_view_builder.044"><![CDATA[回合得知]]></text>
+    <text id="character_view_builder.045"><![CDATA[；初始知情]]></text>
+    <text id="character_view_builder.046"><![CDATA[
+【私聊消息（仅你可见，不是公开事实；不要写进公开台词/事实）】
+]]></text>
+    <text id="character_view_builder.047"><![CDATA[（第]]></text>
+    <text id="character_view_builder.048"><![CDATA[回合，]]></text>
+    <text id="character_view_builder.049"><![CDATA[）：]]></text>
+    <text id="character_view_builder.050"><![CDATA[（此为告知/确认，无需回复）]]></text>
+    <text id="character_view_builder.051"><![CDATA[  私聊规则：需要回应时用 private_messages 回复对方（每回合最多 2 条），不需要回应可只做动作；不要公开转述私聊内容；同一线程不要没完没了（AI 之间最多约 2 轮）；不得在私聊里说出你未获授权的秘密关键词或真名。
+]]></text>
+    <text id="character_view_builder.052"><![CDATA[
+【未经证实的指控（只是你听到的说法，不是已经证实的事实/证据）】
+]]></text>
+    <text id="character_view_builder.053"><![CDATA[）指控 ]]></text>
+    <text id="character_view_builder.054"><![CDATA[；证据：testimony / 未验证 / verifiable=false；你的信任权重：]]></text>
+    <text id="character_view_builder.055"><![CDATA[，你对指控者态度：]]></text>
+    <text id="character_view_builder.056"><![CDATA[｜你就是被指控者]]></text>
+    <text id="character_view_builder.057"><![CDATA[  处理原则：你可以根据对指控者的信任、与对方的关系和自身判断决定倾向相信/怀疑/要求证据/反驳；高信任指控者会让你更愿意相信（relations 可写 confidence: suspected 或态度变化），但在没有已验证证据/正式暴露/本人承认前，不能把它当成已确认事实，也不能在台词/动作中直接说出你尚未获授权的秘密关键词或真名。信任权重只是提示，不会把未经证实指控变成 known。
+]]></text>
+    <text id="character_view_builder.058"><![CDATA[
+【你的信念与组织知识】
+]]></text>
+    <text id="character_view_builder.059"><![CDATA[信念]]></text>
+    <text id="character_view_builder.060"><![CDATA[组织知识]]></text>
+    <text id="character_view_builder.061"><![CDATA[
+【对其他角色的当前印象（你自己的主观认知）】
+]]></text>
+    <text id="character_view_builder.062"><![CDATA[）｜态度：]]></text>
+    <text id="character_view_builder.063"><![CDATA[｜]]></text>
+    <text id="character_view_builder.064"><![CDATA[已识破真实身份]]></text>
+    <text id="character_view_builder.065"><![CDATA[未识破真实身份]]></text>
+    <text id="character_view_builder.066"><![CDATA[｜印象：]]></text>
+    <text id="character_view_builder.067"><![CDATA[｜关键事件：]]></text>
+    <text id="character_view_builder.068"><![CDATA[；]]></text>
+    <text id="character_view_builder.069"><![CDATA[【最近认知变化】
+]]></text>
+    <text id="character_view_builder.070"><![CDATA[- 对「]]></text>
+    <text id="character_view_builder.071"><![CDATA[」]]></text>
+    <text id="character_view_builder.072"><![CDATA[
+【场景/时间】]]></text>
+    <text id="character_view_builder.073"><![CDATA[｜你当前不在]]></text>
+    <text id="character_view_builder.074"><![CDATA[所在现场]]></text>
+    <text id="character_view_builder.075"><![CDATA[【你此刻在场能看到的角色（只有公开信息 + 你的印象）】
+]]></text>
+    <text id="character_view_builder.076"><![CDATA[（没有其他人在场）
+]]></text>
+    <text id="character_view_builder.077"><![CDATA[｜外貌：]]></text>
+    <text id="character_view_builder.078"><![CDATA[｜你的态度：]]></text>
+    <text id="character_view_builder.079"><![CDATA[【你此刻不在现场，看不到]]></text>
+    <text id="character_view_builder.080"><![CDATA[身边的角色与动静】
+]]></text>
+    <text id="character_view_builder.081"><![CDATA[【不在现场、只能通讯联络的角色】
+]]></text>
+    <text id="character_view_builder.082"><![CDATA[，]]></text>
+    <text id="character_view_builder.083"><![CDATA[远程通讯]]></text>
+    <text id="character_view_builder.084"><![CDATA[不在身边]]></text>
+    <text id="character_view_builder.085"><![CDATA[
+【你亲历的最近事件】
+]]></text>
+    <text id="character_view_builder.086"><![CDATA[事件]]></text>
+    <text id="character_view_builder.087"><![CDATA[【你的近期记忆】
+]]></text>
+    <text id="character_view_builder.088"><![CDATA[记忆]]></text>
+    <text id="character_view_builder.089"><![CDATA[
+【本回合你不在现场，无法得知]]></text>
+    <text id="character_view_builder.090"><![CDATA[的行动与现场事实；不要假装看到或听到现场】
+]]></text>
+    <text id="character_view_builder.091"><![CDATA[
+【本回合]]></text>
+    <text id="character_view_builder.092"><![CDATA[的行动】]]></text>
+    <text id="character_view_builder.093"><![CDATA[（你未能完整听到/看到]]></text>
+    <text id="character_view_builder.094"><![CDATA[的全部行动，只能依据下方你实际感知到的事实与自己的判断）]]></text>
+    <text id="character_view_builder.095"><![CDATA[【本回合已确认、你也能看到/听到的事实】
+]]></text>
+    <text id="character_view_builder.096"><![CDATA[（暂无额外事实）
+]]></text>
+    <text id="character_view_builder.097"><![CDATA[
+【你的文化/出身模板（说话方式、常识与价值倾向；作为你判断和回应的背景，不要机械背诵）】
+]]></text>
+    <text id="character_view_builder.098"><![CDATA[- 模板：]]></text>
+    <text id="character_view_builder.099"><![CDATA[- 时代常识：]]></text>
+    <text id="character_view_builder.100"><![CDATA[- 世界观：]]></text>
+    <text id="character_view_builder.101"><![CDATA[- 价值倾向：]]></text>
+    <text id="character_view_builder.102"><![CDATA[- 行为约束：]]></text>
+    <text id="character_view_builder.103"><![CDATA[- 说话风格：]]></text>
+    <text id="character_view_builder.104"><![CDATA[- 性别/年龄：]]></text>
+    <text id="character_view_builder.105"><![CDATA[- 外貌：]]></text>
+    <text id="character_view_builder.106"><![CDATA[- 对外身份/掩护：]]></text>
+    <text id="character_view_builder.107"><![CDATA[能力]]></text>
+    <text id="character_view_builder.108"><![CDATA[- 随身物品：]]></text>
+    <text id="character_view_builder.109"><![CDATA[- 终极目标：]]></text>
+    <text id="character_view_builder.110"><![CDATA[- 当前动机：]]></text>
+    <text id="character_view_builder.111"><![CDATA[约束]]></text>
+    <text id="character_view_builder.112"><![CDATA[- 性格/背景：]]></text>
+    <text id="character_view_builder.113"><![CDATA[…]]></text>
+    <text id="character_view_builder.114"><![CDATA[- 行为参考：]]></text>
+    <text id="character_view_builder.115"><![CDATA[：（无）
+]]></text>
+      <text id="character_view_builder.116"><![CDATA[
+【你已提出的提议与承诺（引擎记录；你必须记得并兑现，不要假装没说过）】
+]]></text>
+    <text id="character_view_builder.117"><![CDATA[] 你向 ]]></text>
+    <text id="character_view_builder.118"><![CDATA[ 提出 ]]></text>
+    <text id="character_view_builder.119"><![CDATA[｜状态：]]></text>
+    <text id="character_view_builder.120"><![CDATA[｜对方附加条件：]]></text>
+    <text id="character_view_builder.121"><![CDATA[｜对方理由：]]></text>
+    <text id="character_view_builder.122"><![CDATA[｜处理提醒：]]></text>
+    <text id="character_view_builder.123"><![CDATA[待回应]]></text>
+    <text id="character_view_builder.124"><![CDATA[已接受]]></text>
+    <text id="character_view_builder.125"><![CDATA[有条件接受]]></text>
+    <text id="character_view_builder.126"><![CDATA[已拒绝]]></text>
+    <text id="character_view_builder.127"><![CDATA[已过期]]></text>
+    <text id="character_view_builder.128"><![CDATA[对方已接受：条件满足时按承诺配合，不要否认或遗忘自己说过的话。]]></text>
+    <text id="character_view_builder.129"><![CDATA[对方有条件接受：条件已满足时按承诺配合；条件未满足前不要当成对方已经答应。]]></text>
+    <text id="character_view_builder.130"><![CDATA[对方已拒绝：不要假装对方答应了，也不要无新理由重复同一提议。]]></text>
+    <text id="character_view_builder.131"><![CDATA[等待对方回应：回应前不要当成对方已答应，也不要忘记自己的承诺。]]></text>
+    <text id="character_view_builder.132"><![CDATA[对方未在期限内回应：提案已过期，不要当成对方已答应。]]></text>
+      <text id="character_view_builder.133"><![CDATA[
+【你最近发出的私聊（仅你和收件人可见；引擎记录，请记得自己说过什么）】
+]]></text>
+    <text id="character_view_builder.134"><![CDATA[] 你私下发给 ]]></text>
+    <text id="character_view_builder.135"><![CDATA[｜状态：]]></text>
+    <text id="character_view_builder.136"><![CDATA[待回复]]></text>
+    <text id="character_view_builder.137"><![CDATA[已回复]]></text>
+    <text id="character_view_builder.138"><![CDATA[已过期]]></text>
+    <text id="character_view_builder.139"><![CDATA[
+【你关于「]]></text>
+    <text id="character_view_builder.140"><![CDATA[」的相关记忆（本回合专项预取）】
+]]></text>
+  </group>
+  <group name="fact_validator">
+    <text id="fact_validator.001"><![CDATA[- facts 必须是数组
+]]></text>
+    <text id="fact_validator.002"><![CDATA[行动者]]></text>
+    <text id="fact_validator.003"><![CDATA[- facts 不能为空：至少写出]]></text>
+    <text id="fact_validator.004"><![CDATA[与在场角色的行动与结果
+]]></text>
+    <text id="fact_validator.005"><![CDATA[- 有 fact 缺少 actor，请填角色 id（]]></text>
+    <text id="fact_validator.006"><![CDATA[）
+]]></text>
+    <text id="fact_validator.007"><![CDATA[路人]]></text>
+    <text id="fact_validator.008"><![CDATA[匿名]]></text>
+    <text id="fact_validator.009"><![CDATA[陌生人]]></text>
+    <text id="fact_validator.010"><![CDATA[- 不允许用模糊角色「]]></text>
+    <text id="fact_validator.011"><![CDATA[」：每条 fact 必须写明哪一个角色；无名背景人写进别的角色 did 里，要出场的先在 deltas.new_actors 登记（name+role）
+]]></text>
+    <text id="fact_validator.012"><![CDATA[- actor「]]></text>
+    <text id="fact_validator.013"><![CDATA[」不在角色表里；请用资料目录中的角色 id 或名字，或在 deltas.new_actors 里登记
+]]></text>
+    <text id="fact_validator.014"><![CDATA[- facts 里缺少「]]></text>
+    <text id="fact_validator.015"><![CDATA[」（]]></text>
+    <text id="fact_validator.016"><![CDATA[）的条目：行动描述里的“你/我”做的动作，actor 必须记在「]]></text>
+    <text id="fact_validator.017"><![CDATA[」名下，不能记到其他角色头上
+]]></text>
+  </group>
+  <group name="stall_guard">
+    <text id="stall_guard.001"><![CDATA[拒绝]]></text>
+    <text id="stall_guard.002"><![CDATA[不肯]]></text>
+    <text id="stall_guard.003"><![CDATA[不放行]]></text>
+    <text id="stall_guard.004"><![CDATA[不翻]]></text>
+    <text id="stall_guard.005"><![CDATA[未翻开]]></text>
+    <text id="stall_guard.006"><![CDATA[没翻开]]></text>
+    <text id="stall_guard.007"><![CDATA[不许]]></text>
+    <text id="stall_guard.008"><![CDATA[不准]]></text>
+    <text id="stall_guard.009"><![CDATA[不行]]></text>
+    <text id="stall_guard.010"><![CDATA[拦住]]></text>
+    <text id="stall_guard.011"><![CDATA[挡住]]></text>
+    <text id="stall_guard.012"><![CDATA[拦下]]></text>
+    <text id="stall_guard.013"><![CDATA[到此为止]]></text>
+    <text id="stall_guard.014"><![CDATA[认不出]]></text>
+    <text id="stall_guard.015"><![CDATA[不给]]></text>
+    <text id="stall_guard.016"><![CDATA[不能给]]></text>
+    <text id="stall_guard.017"><![CDATA[无权]]></text>
+    <text id="stall_guard.018"><![CDATA[回绝]]></text>
+    <text id="stall_guard.019"><![CDATA[推脱]]></text>
+    <text id="stall_guard.020"><![CDATA[挡道]]></text>
+    <text id="stall_guard.021"><![CDATA[按住]]></text>
+    <text id="stall_guard.022"><![CDATA[压着]]></text>
+    <text id="stall_guard.023"><![CDATA[按着]]></text>
+    <text id="stall_guard.024"><![CDATA[压在]]></text>
+    <text id="stall_guard.025"><![CDATA[不让]]></text>
+    <text id="stall_guard.026"><![CDATA[【ANTI-STALL 防卡死指令】
+系统检测到]]></text>
+    <text id="stall_guard.027"><![CDATA[ NPC「]]></text>
+    <text id="stall_guard.028"><![CDATA[某角色]]></text>
+    <text id="stall_guard.029"><![CDATA[」已连续 ]]></text>
+    <text id="stall_guard.030"><![CDATA[ 回合拒绝/阻挡同一请求]]></text>
+    <text id="stall_guard.031"><![CDATA[，且]]></text>
+    <text id="stall_guard.032"><![CDATA[行动连续 ]]></text>
+    <text id="stall_guard.033"><![CDATA[ 回合重复相同/近似]]></text>
+    <text id="stall_guard.034"><![CDATA[，仍无实质进展。本回合硬性要求：
+]]></text>
+    <text id="stall_guard.035"><![CDATA[1. 不得再用同一理由拒绝、拖延或提出新条件；必须给出新进展、部分成功、替代可行路径，或明确的失败/放弃结果。
+]]></text>
+    <text id="stall_guard.036"><![CDATA[2. 不得通过 new_facts 新增任何额外前置条件/办事流程；临时阻碍只能写进本回合 facts，并必须提供一条使用现有物品/已知信息即可执行的解决办法（或直接放行）。
+]]></text>
+    <text id="stall_guard.037"><![CDATA[3. 叙事选项不得重复上一回合的死路选项，至少给出一条不同路径。
+]]></text>
+    <text id="stall_guard.038"><![CDATA[
+审校要求：若本回合仍重复拒绝且无实质进展，或新增了无解前置条件/new_facts 门禁，必须判 pass=false 并在 fix_hint 中要求改写。
+]]></text>
+    <text id="stall_guard.039"><![CDATA[[\s\p{Punct}，。！？；：“”‘’、（）()《》【】…—·]+]]></text>
+  </group>
+  <group name="scheduled_event">
+    <text id="scheduled_event.001"><![CDATA[忽略时间无效/已过期的定时事件：{}]]></text>
+    <text id="scheduled_event.002"><![CDATA[忽略超过待触发上限的定时事件：{}]]></text>
+    <text id="scheduled_event.003"><![CDATA[登记定时事件 {} 条（当前待触发 {} 条）]]></text>
+    <text id="scheduled_event.004"><![CDATA[时间锚点]]></text>
+    <text id="scheduled_event.005"><![CDATA[时间锚点触发：]]></text>
+    <text id="scheduled_event.006"><![CDATA[（]]></text>
+    <text id="scheduled_event.007"><![CDATA[）]]></text>
+    <text id="scheduled_event.008"><![CDATA[；]]></text>
+    <text id="scheduled_event.009"><![CDATA[定时事件]]></text>
+    <text id="scheduled_event.010"><![CDATA[定时事件触发：]]></text>
+    <text id="scheduled_event.011"><![CDATA[定时事件触发：{}（due={}, now={}）]]></text>
+    <text id="scheduled_event.012"><![CDATA[【时间锚点】]]></text>
+    <text id="scheduled_event.013"><![CDATA[【定时事件】]]></text>
+    <text id="scheduled_event.014"><![CDATA[定时事件：]]></text>
+    <text id="scheduled_event.015"><![CDATA[定时事件效果应用失败（{}）：{}]]></text>
+  </group>
+  <group name="character_goal">
+    <text id="character_goal.001"><![CDATA[忽略无法解析目标的劝说提案（{} -> {}）]]></text>
+    <text id="character_goal.002"><![CDATA[忽略向自己提出的劝说提案：{}]]></text>
+    <text id="character_goal.003"><![CDATA[忽略向已死亡/被擒角色提出的劝说提案：{} -> {}]]></text>
+    <text id="character_goal.004"><![CDATA[忽略缺少 topic/argument 的劝说提案：{} -> {}]]></text>
+    <text id="character_goal.005"><![CDATA[忽略重复 pending 劝说提案：{} -> {}（{}）]]></text>
+    <text id="character_goal.006"><![CDATA[忽略回应不存在提案的 goal_update（{}）：{}]]></text>
+    <text id="character_goal.007"><![CDATA[忽略越权/已处理的 goal_update（{}）：{}]]></text>
+    <text id="character_goal.008"><![CDATA[忽略非法 decision 的 goal_update（{}）：{}]]></text>
+    <text id="character_goal.009"><![CDATA[忽略缺少条件的有条件接受（{}）：{}]]></text>
+    <text id="character_goal.010"><![CDATA[忽略重复 pending 提案：{} -> {}（{}）]]></text>
+    <text id="character_goal.011"><![CDATA[忽略超上限的劝说提案：{} -> {}（{}）]]></text>
+    <text id="character_goal.012"><![CDATA[ 向 ]]></text>
+    <text id="character_goal.013"><![CDATA[ 提出「]]></text>
+    <text id="character_goal.014"><![CDATA[」（待回应）]]></text>
+    <text id="character_goal.015"><![CDATA[未在期限内回应，提案过期]]></text>
+    <text id="character_goal.016"><![CDATA[提议过期：]]></text>
+    <text id="character_goal.017"><![CDATA[ → ]]></text>
+    <text id="character_goal.018"><![CDATA[「]]></text>
+    <text id="character_goal.019"><![CDATA[」]]></text>
+    <text id="character_goal.020"><![CDATA[拒绝]]></text>
+    <text id="character_goal.021"><![CDATA[拒绝：]]></text>
+    <text id="character_goal.022"><![CDATA[ 拒绝了 ]]></text>
+    <text id="character_goal.023"><![CDATA[ 的提议「]]></text>
+    <text id="character_goal.024"><![CDATA[（]]></text>
+    <text id="character_goal.025"><![CDATA[）]]></text>
+    <text id="character_goal.026"><![CDATA[目标数量已达上限 ]]></text>
+    <text id="character_goal.027"><![CDATA[，未能添加新目标]]></text>
+    <text id="character_goal.028"><![CDATA[ 无法接受 ]]></text>
+    <text id="character_goal.029"><![CDATA[」：进行中的近期目标已达上限]]></text>
+    <text id="character_goal.030"><![CDATA[有条件接受]]></text>
+    <text id="character_goal.031"><![CDATA[接受]]></text>
+    <text id="character_goal.032"><![CDATA[：]]></text>
+    <text id="character_goal.033"><![CDATA[ 有条件接受 ]]></text>
+    <text id="character_goal.034"><![CDATA[ 接受 ]]></text>
+    <text id="character_goal.035"><![CDATA[」：目标「]]></text>
+    <text id="character_goal.036"><![CDATA[（条件：]]></text>
+    <text id="character_goal.037"><![CDATA[角色目标更新：{}（{}）{} -> {}（{}）]]></text>
+    <text id="character_goal.038"><![CDATA[[有条件]]]></text>
+    <text id="character_goal.039"><![CDATA[[接受]]]></text>
+    <text id="character_goal.040"><![CDATA[【]]></text>
+    <text id="character_goal.041"><![CDATA[的近期目标（引擎结构化）】
+]]></text>
+    <text id="character_goal.042"><![CDATA[【待]]></text>
+    <text id="character_goal.043"><![CDATA[回应的提议（尚未答应；由]]></text>
+    <text id="character_goal.044"><![CDATA[自行决定接受/有条件接受/拒绝）】
+]]></text>
+    <text id="character_goal.045"><![CDATA[ 提议「]]></text>
+    <text id="character_goal.046"><![CDATA[」：]]></text>
+    <text id="character_goal.047"><![CDATA[；承诺：]]></text>
+    <text id="character_goal.048"><![CDATA[；建议目标：]]></text>
+    <text id="character_goal.049"><![CDATA[【上回合目标/提议变化】
+]]></text>
+    <text id="character_goal.050"><![CDATA[；步骤：]]></text>
+    <text id="character_goal.051"><![CDATA[[\r\n;；]+]]></text>
+  </group>
+  <group name="side_quest">
+    <text id="side_quest.001"><![CDATA[忽略 gates 提案：npc 不存在或未登记：{}]]></text>
+    <text id="side_quest.002"><![CDATA[忽略 gates 提案：target 为空或过长]]></text>
+    <text id="side_quest.003"><![CDATA[忽略 gates 提案：requirement 无效或地区不存在：{} / {}]]></text>
+    <text id="side_quest.004"><![CDATA[忽略 gates 提案：前置条件无法从现有物品/事实/线索满足：{} / {}]]></text>
+    <text id="side_quest.005"><![CDATA[忽略重复 gate 提案（同一 NPC/同一目标已存在，禁止追加条件）：{} -> {}]]></text>
+    <text id="side_quest.006"><![CDATA[忽略 gate 提案：门禁数量已达上限 {}]]></text>
+    <text id="side_quest.007"><![CDATA[新门禁：]]></text>
+    <text id="side_quest.008"><![CDATA[ → ]]></text>
+    <text id="side_quest.009"><![CDATA[（条件：]]></text>
+    <text id="side_quest.010"><![CDATA[）]]></text>
+    <text id="side_quest.011"><![CDATA[门禁开启：]]></text>
+    <text id="side_quest.012"><![CDATA[ 不得再以该条件阻挡「]]></text>
+    <text id="side_quest.013"><![CDATA[」]]></text>
+    <text id="side_quest.014"><![CDATA[忽略 side_quest 提案：title 为空或过长]]></text>
+    <text id="side_quest.015"><![CDATA[忽略 side_quest 提案：goal 为空或过长：{}]]></text>
+    <text id="side_quest.016"><![CDATA[忽略 side_quest 提案：giver 不存在：{}]]></text>
+    <text id="side_quest.017"><![CDATA[忽略 side_quest 提案：steps 为空：{}]]></text>
+    <text id="side_quest.018"><![CDATA[忽略 side_quest 提案：completion 无效：{}]]></text>
+    <text id="side_quest.019"><![CDATA[忽略 side_quest 提案：完成条件无法从现有物品/事实/线索满足：{} -> {}]]></text>
+    <text id="side_quest.020"><![CDATA[忽略 side_quest 提案：successResult 为空或过长：{}]]></text>
+    <text id="side_quest.021"><![CDATA[支线失败：条件未满足或期限已过]]></text>
+    <text id="side_quest.022"><![CDATA[忽略 side_quest 提案：进行中支线已达上限 {}：{}]]></text>
+    <text id="side_quest.023"><![CDATA[忽略重复 side_quest 提案：{}]]></text>
+    <text id="side_quest.024"><![CDATA[新支线：]]></text>
+    <text id="side_quest.025"><![CDATA[（目标：]]></text>
+    <text id="side_quest.026"><![CDATA[支线完成]]></text>
+    <text id="side_quest.027"><![CDATA[支线完成：]]></text>
+    <text id="side_quest.028"><![CDATA[ — ]]></text>
+    <text id="side_quest.029"><![CDATA[支线失败：期限已过]]></text>
+    <text id="side_quest.030"><![CDATA[支线失败：]]></text>
+    <text id="side_quest.031"><![CDATA[持有物品]]></text>
+    <text id="side_quest.032"><![CDATA[到达地点]]></text>
+    <text id="side_quest.033"><![CDATA[所在地区]]></text>
+    <text id="side_quest.034"><![CDATA[：]]></text>
+    <text id="side_quest.035"><![CDATA[【门禁状态（引擎结构化；open 表示条件已满足，必须放行，禁止再追加条件）】
+]]></text>
+    <text id="side_quest.036"><![CDATA[）
+]]></text>
+    <text id="side_quest.037"><![CDATA[【进行中支线（引擎结构化；完成/失败由引擎按条件判定，叙事不得自行宣布完成或追加条件）】
+]]></text>
+    <text id="side_quest.038"><![CDATA[「]]></text>
+    <text id="side_quest.039"><![CDATA[」giver=]]></text>
+    <text id="side_quest.040"><![CDATA[；目标：]]></text>
+    <text id="side_quest.041"><![CDATA[；步骤：]]></text>
+    <text id="side_quest.042"><![CDATA[；完成条件：]]></text>
+    <text id="side_quest.043"><![CDATA[；期限：]]></text>
+    <text id="side_quest.044"><![CDATA[小时内]]></text>
+    <text id="side_quest.045"><![CDATA[【已结束支线】
+]]></text>
+    <text id="side_quest.046"><![CDATA[]「]]></text>
+    <text id="side_quest.047"><![CDATA[」：]]></text>
+    <text id="side_quest.048"><![CDATA[【上回合支线/门禁变化】
+]]></text>
+    <text id="side_quest.049"><![CDATA[【支线提示（引擎结构化，结果由引擎判定）】
+]]></text>
+    <text id="side_quest.050"><![CDATA[- 进行中：]]></text>
+  </group>
+  <group name="secret_claim">
+    <text id="secret_claim.001"><![CDATA[未授权指控记为 unverified claim：{} 指控 {} 涉及秘密 {}（未授予任何角色秘密知识）]]></text>
+    <text id="secret_claim.002"><![CDATA[【未经证实的指控（engine claim，仅代表有人这样说，不等于事实/证据；角色可质疑、要求证据或按信任倾向判断）】
+]]></text>
+    <text id="secret_claim.003"><![CDATA[ 指控 ]]></text>
+    <text id="secret_claim.004"><![CDATA[：]]></text>
+    <text id="secret_claim.005"><![CDATA[（关键词：]]></text>
+    <text id="secret_claim.006"><![CDATA[；证据类型：testimony，authenticity=unverified，verifiable=false；未授予任何角色秘密知识授权）
+]]></text>
+  </group>
+  <group name="offscreen_agenda">
+    <text id="offscreen_agenda.001"><![CDATA[【幕后】]]></text>
+    <text id="offscreen_agenda.002"><![CDATA[：]]></text>
+    <text id="offscreen_agenda.003"><![CDATA[幕后：]]></text>
+    <text id="offscreen_agenda.004"><![CDATA[专注]]></text>
+    <text id="offscreen_agenda.005"><![CDATA[幕后推进：]]></text>
+    <text id="offscreen_agenda.006"><![CDATA[（不在当前现场）推进自己的事——「]]></text>
+    <text id="offscreen_agenda.007"><![CDATA[」]]></text>
+  </group>
+  <group name="world_intent">
+    <text id="world_intent.001"><![CDATA[反派动向：]]></text>
+    <text id="world_intent.002"><![CDATA[ 推进到「]]></text>
+    <text id="world_intent.003"><![CDATA[」]]></text>
+    <text id="world_intent.004"><![CDATA[【敌方】]]></text>
+    <text id="world_intent.005"><![CDATA[：]]></text>
+    <text id="world_intent.006"><![CDATA[【任务失败】]]></text>
+    <text id="world_intent.007"><![CDATA[ 完成了计划：]]></text>
+    <text id="world_intent.008"><![CDATA[忽略未登记 owner 的意图：{}]]></text>
+    <text id="world_intent.009"><![CDATA[意图数量已达上限 {}，忽略：{} - {}]]></text>
+    <text id="world_intent.010"><![CDATA[意图进展：]]></text>
+    <text id="world_intent.011"><![CDATA[「]]></text>
+    <text id="world_intent.012"><![CDATA[」推进到「]]></text>
+    <text id="world_intent.013"><![CDATA[【意图】]]></text>
+    <text id="world_intent.014"><![CDATA[意图完成：]]></text>
+    <text id="world_intent.015"><![CDATA[ 完成了「]]></text>
+    <text id="world_intent.016"><![CDATA[【意图完成】]]></text>
+    <text id="world_intent.017"><![CDATA[完成]]></text>
+  </group>
+  <group name="party_state">
+    <text id="party_state.001"><![CDATA[(?i)^(with|away|remote|gone|left|separate)\s*(?:[（(](.*)[）)])?$]]></text>
+    <text id="party_state.002"><![CDATA[离开]]></text>
+    <text id="party_state.003"><![CDATA[遣回]]></text>
+    <text id="party_state.004"><![CDATA[回去]]></text>
+    <text id="party_state.005"><![CDATA[不再]]></text>
+    <text id="party_state.006"><![CDATA[走了]]></text>
+    <text id="party_state.007"><![CDATA[告辞]]></text>
+    <text id="party_state.008"><![CDATA[腕表]]></text>
+    <text id="party_state.009"><![CDATA[远程]]></text>
+    <text id="party_state.010"><![CDATA[电话]]></text>
+    <text id="party_state.011"><![CDATA[通讯]]></text>
+    <text id="party_state.012"><![CDATA[随行]]></text>
+    <text id="party_state.013"><![CDATA[同行]]></text>
+    <text id="party_state.014"><![CDATA[身边]]></text>
+    <text id="party_state.015"><![CDATA[不在身边]]></text>
+    <text id="party_state.016"><![CDATA[忽略未登记的 party_status：{}]]></text>
+    <text id="party_state.017"><![CDATA[忽略主角自身的 party_status：{}]]></text>
+    <text id="party_state.018"><![CDATA[忽略非队伍且非临时角色的 party_status：{}]]></text>
+  </group>
+  <group name="turn_pipeline">
+    <text id="turn_pipeline.001"><![CDATA[本局已结束（结局 ]]></text>
+    <text id="turn_pipeline.002"><![CDATA[）。点右上角「重开本局」重新开始。]]></text>
+    <text id="turn_pipeline.003"><![CDATA[返回不是合法 JSON]]></text>
+    <text id="turn_pipeline.004"><![CDATA[事实层返回不是合法 JSON（长度 {}）：{}]]></text>
+    <text id="turn_pipeline.005"><![CDATA[
+【上次输出不是合法 JSON，必须只输出一个 JSON 对象，必须包含 facts 数组与 deltas 对象；不要输出解释文字或代码围栏】]]></text>
+    <text id="turn_pipeline.006"><![CDATA[事实层校验未通过：{}]]></text>
+    <text id="turn_pipeline.007"><![CDATA[
+【校验未通过：facts 的 actor 必须绑定角色卡，请修正后重新输出完整 JSON】
+]]></text>
+    <text id="turn_pipeline.008"><![CDATA[
+【资料查询次数已用完，请不要再输出 want，直接输出最终 JSON（必须包含 facts 数组与 deltas 对象）】]]></text>
+    <text id="turn_pipeline.009"><![CDATA[(不存在)]]></text>
+    <text id="turn_pipeline.010"><![CDATA[事实层 lookup：{} → {}]]></text>
+    <text id="turn_pipeline.011"><![CDATA[命中 ]]></text>
+    <text id="turn_pipeline.012"><![CDATA[ 字]]></text>
+    <text id="turn_pipeline.013"><![CDATA[未找到]]></text>
+    <text id="turn_pipeline.014"><![CDATA[…]]></text>
+    <text id="turn_pipeline.015"><![CDATA[
+【资料：]]></text>
+    <text id="turn_pipeline.016"><![CDATA[】
+]]></text>
+    <text id="turn_pipeline.017"><![CDATA[】不存在
+]]></text>
+    <text id="turn_pipeline.018"><![CDATA[
+【请基于以上资料继续，输出最终 JSON（必须包含 facts 数组与 deltas 对象）】]]></text>
+    <text id="turn_pipeline.019"><![CDATA[缺少 facts 数组]]></text>
+    <text id="turn_pipeline.020"><![CDATA[事实层输出缺少 facts 数组（长度 {}）：{}]]></text>
+    <text id="turn_pipeline.021"><![CDATA[
+【上次输出缺少 facts 数组，必须只输出一个 JSON 对象：{"facts":[...],"deltas":{...}}】]]></text>
+    <text id="turn_pipeline.022"><![CDATA[；]]></text>
+    <text id="turn_pipeline.023"><![CDATA[；最后返回片段：]]></text>
+    <text id="turn_pipeline.024"><![CDATA[本回合秘密暴露：{} 条（过滤授权仅限 heardBy 中的在场角色）]]></text>
+    <text id="turn_pipeline.025"><![CDATA[本回合未证实指控：{} 条（未授予秘密知识）]]></text>
+    <text id="turn_pipeline.026"><![CDATA[角色 Agent 公开秘密：{} 条（过滤授权仅限 heardBy 中的在场角色）]]></text>
+    <text id="turn_pipeline.027"><![CDATA[
+【上次输出未通过校验】]]></text>
+    <text id="turn_pipeline.028"><![CDATA[
+请重新输出完整合法的 JSON。]]></text>
+    <text id="turn_pipeline.029"><![CDATA[叙事流式调用失败，回退非流式：{}]]></text>
+    <text id="turn_pipeline.030"><![CDATA[硬性检查未通过：{}]]></text>
+    <text id="turn_pipeline.031"><![CDATA[
+【硬性检查未通过，请重写叙事与选项并改正】
+]]></text>
+    <text id="turn_pipeline.032"><![CDATA[硬性检查重写成功]]></text>
+    <text id="turn_pipeline.033"><![CDATA[硬性检查重写结果无效或仍含未解锁信息，保留原叙事]]></text>
+    <text id="turn_pipeline.034"><![CDATA[硬性检查重写失败：{}]]></text>
+    <text id="turn_pipeline.035"><![CDATA[审校未通过：{}]]></text>
+    <text id="turn_pipeline.036"><![CDATA[
+【审校未通过，请重写叙事与选项并改正以下问题】
+]]></text>
+    <text id="turn_pipeline.037"><![CDATA[审校重写后仍未通过：{}]]></text>
+    <text id="turn_pipeline.038"><![CDATA[审校重写成功]]></text>
+    <text id="turn_pipeline.039"><![CDATA[审校重写成功（复审无返回）]]></text>
+    <text id="turn_pipeline.040"><![CDATA[审校重写结果无效或含未解锁信息，保留原叙事]]></text>
+    <text id="turn_pipeline.041"><![CDATA[审校重写失败，保留原叙事：{}]]></text>
+    <text id="turn_pipeline.042"><![CDATA[审校 facts_patch 已应用：{} 条]]></text>
+    <text id="turn_pipeline.043"><![CDATA[审校 deltas_patch 已应用：{}]]></text>
+    <text id="turn_pipeline.044"><![CDATA[忽略缺少本回合证据的结局 flag：{}]]></text>
+    <text id="turn_pipeline.045"><![CDATA[本回合登记定时事件 {} 条]]></text>
+    <text id="turn_pipeline.046"><![CDATA[本回合触发定时事件 {} 条]]></text>
+    <text id="turn_pipeline.047"><![CDATA[角色认知日志追加 {} 条]]></text>
+    <text id="turn_pipeline.048"><![CDATA[角色 Agent 临场授权补写知识日志：{} 个角色]]></text>
+    <text id="turn_pipeline.049"><![CDATA[角色主线推进 {} 步]]></text>
+    <text id="turn_pipeline.050"><![CDATA[第]]></text>
+    <text id="turn_pipeline.051"><![CDATA[回合：]]></text>
+    <text id="turn_pipeline.052"><![CDATA[意图/差事状态更新 {} 条]]></text>
+    <text id="turn_pipeline.053"><![CDATA[节点 {} 的推进条件已达成，自动推进]]></text>
+    <text id="turn_pipeline.054"><![CDATA[.*(没有|没|未|别|不要|莫|勿|并非|并未|尚未|先别|无).*]]></text>
+    <text id="turn_pipeline.055"><![CDATA[- 出现尚未解锁的信息「]]></text>
+    <text id="turn_pipeline.056"><![CDATA[」（该事实要到节点 ]]></text>
+    <text id="turn_pipeline.057"><![CDATA[ 才解锁），请改写为本回合不该透露这一信息。
+]]></text>
+    <text id="turn_pipeline.058"><![CDATA[【最近事件】
+]]></text>
+    <text id="turn_pipeline.059"><![CDATA[前情提要已生成（第{}回合）]]></text>
+    <text id="turn_pipeline.060"><![CDATA[摘要生成失败：{}]]></text>
+    <text id="turn_pipeline.061"><![CDATA[
+【上次输出不是合法 JSON，请只输出一个 JSON 对象】]]></text>
+    <text id="turn_pipeline.062"><![CDATA[状态记录员调用失败，退回叙事层 deltas：{}]]></text>
+    <text id="turn_pipeline.063"><![CDATA[审校员输出格式不对，放行：{}]]></text>
+    <text id="turn_pipeline.064"><![CDATA[审校员调用失败（放行）：{}]]></text>
+    <text id="turn_pipeline.065"><![CDATA[（原文：]]></text>
+    <text id="turn_pipeline.066"><![CDATA[）
+]]></text>
+    <text id="turn_pipeline.067"><![CDATA[修改建议：]]></text>
+      <text id="turn_pipeline.068"><![CDATA[
+…（上下文超预算，已截断）…
+]]></text>
+  </group>
+  <group name="turn_state_applier">
+    <text id="turn_state_applier.001"><![CDATA[（未命名事件）]]></text>
+    <text id="turn_state_applier.002"><![CDATA[亲历：]]></text>
+    <text id="turn_state_applier.003"><![CDATA[平静]]></text>
+    <text id="turn_state_applier.004"><![CDATA[亲历]]></text>
+    <text id="turn_state_applier.005"><![CDATA[正在]]></text>
+    <text id="turn_state_applier.006"><![CDATA[尚未]]></text>
+    <text id="turn_state_applier.007"><![CDATA[仍待]]></text>
+    <text id="turn_state_applier.008"><![CDATA[仍在进行]]></text>
+    <text id="turn_state_applier.009"><![CDATA[暂未]]></text>
+    <text id="turn_state_applier.010"><![CDATA[暂时]]></text>
+    <text id="turn_state_applier.011"><![CDATA[目前]]></text>
+    <text id="turn_state_applier.012"><![CDATA[待核]]></text>
+    <text id="turn_state_applier.013"><![CDATA[待查]]></text>
+    <text id="turn_state_applier.014"><![CDATA[待定]]></text>
+    <text id="turn_state_applier.015"><![CDATA[有待]]></text>
+    <text id="turn_state_applier.016"><![CDATA[下一步]]></text>
+    <text id="turn_state_applier.017"><![CDATA[还差]]></text>
+    <text id="turn_state_applier.018"><![CDATA[未到]]></text>
+    <text id="turn_state_applier.019"><![CDATA[还没]]></text>
+    <text id="turn_state_applier.020"><![CDATA[还未]]></text>
+    <text id="turn_state_applier.021"><![CDATA[仍在核对]]></text>
+    <text id="turn_state_applier.022"><![CDATA[尚待]]></text>
+    <text id="turn_state_applier.023"><![CDATA[须先]]></text>
+    <text id="turn_state_applier.024"><![CDATA[必须]]></text>
+    <text id="turn_state_applier.025"><![CDATA[需先]]></text>
+    <text id="turn_state_applier.026"><![CDATA[要先]]></text>
+    <text id="turn_state_applier.027"><![CDATA[先到]]></text>
+    <text id="turn_state_applier.028"><![CDATA[先递]]></text>
+    <text id="turn_state_applier.029"><![CDATA[须由]]></text>
+    <text id="turn_state_applier.030"><![CDATA[须本人]]></text>
+    <text id="turn_state_applier.031"><![CDATA[须指明]]></text>
+    <text id="turn_state_applier.032"><![CDATA[须问询者]]></text>
+    <text id="turn_state_applier.033"><![CDATA[才能]]></text>
+    <text id="turn_state_applier.034"><![CDATA[方可]]></text>
+    <text id="turn_state_applier.035"><![CDATA[才认]]></text>
+    <text id="turn_state_applier.036"><![CDATA[才翻]]></text>
+    <text id="turn_state_applier.037"><![CDATA[才给]]></text>
+    <text id="turn_state_applier.038"><![CDATA[才谈]]></text>
+    <text id="turn_state_applier.039"><![CDATA[才答]]></text>
+    <text id="turn_state_applier.040"><![CDATA[才放行]]></text>
+    <text id="turn_state_applier.041"><![CDATA[才可]]></text>
+    <text id="turn_state_applier.042"><![CDATA[才准]]></text>
+    <text id="turn_state_applier.043"><![CDATA[否则不]]></text>
+    <text id="turn_state_applier.044"><![CDATA[不许]]></text>
+    <text id="turn_state_applier.045"><![CDATA[不准]]></text>
+    <text id="turn_state_applier.046"><![CDATA[不得]]></text>
+    <text id="turn_state_applier.047"><![CDATA[不认]]></text>
+    <text id="turn_state_applier.048"><![CDATA[只认]]></text>
+    <text id="turn_state_applier.049"><![CDATA[需要到]]></text>
+    <text id="turn_state_applier.050"><![CDATA[才认人]]></text>
+    <text id="turn_state_applier.051"><![CDATA[才认这]]></text>
+    <text id="turn_state_applier.052"><![CDATA[才认簿]]></text>
+    <text id="turn_state_applier.053"><![CDATA[跳过临时状态的 new_facts：{}]]></text>
+    <text id="turn_state_applier.054"><![CDATA[忽略追加的规则型 new_facts（防止门禁无限加码）：{}]]></text>
+  </group>
+  <group name="private_message">
+    <text id="private_message.001"><![CDATA[忽略无法解析收件人的私聊（{} -> {}）]]></text>
+    <text id="private_message.002"><![CDATA[忽略超过轮数上限的 AI 私聊线程：{}（{} -> {}）]]></text>
+    <text id="private_message.003"><![CDATA[忽略超过收件箱上限的私聊：{} -> {}]]></text>
+    <text id="private_message.004"><![CDATA[拦截会向收件人泄露未授权知识的玩家私聊（{}）：{}]]></text>
+    <text id="private_message.005"><![CDATA[；]]></text>
+  </group>
+  <group name="secret_runtime_writer">
+    <text id="secret_runtime_writer.001"><![CDATA[第]]></text>
+    <text id="secret_runtime_writer.002"><![CDATA[天 ]]></text>
+    <text id="secret_runtime_writer.003"><![CDATA[===== 第 ]]></text>
+    <text id="secret_runtime_writer.004"><![CDATA[ 回合｜第 ]]></text>
+    <text id="secret_runtime_writer.005"><![CDATA[ 天 ]]></text>
+    <text id="secret_runtime_writer.006"><![CDATA[｜当前秘密暴露文本 =====
+]]></text>
+    <text id="secret_runtime_writer.007"><![CDATA[
+[秘密] ]]></text>
+    <text id="secret_runtime_writer.008"><![CDATA[  文本：]]></text>
+    <text id="secret_runtime_writer.009"><![CDATA[  关键词：]]></text>
+    <text id="secret_runtime_writer.010"><![CDATA[  说出者：]]></text>
+    <text id="secret_runtime_writer.011"><![CDATA[  证据来源：]]></text>
+    <text id="secret_runtime_writer.012"><![CDATA[（命中：]]></text>
+    <text id="secret_runtime_writer.013"><![CDATA[）
+]]></text>
+    <text id="secret_runtime_writer.014"><![CDATA[  在场：]]></text>
+    <text id="secret_runtime_writer.015"><![CDATA[  听到：]]></text>
+    <text id="secret_runtime_writer.016"><![CDATA[  在场但未听到：]]></text>
+    <text id="secret_runtime_writer.017"><![CDATA[  过滤授权：以上“听到”的角色可在本回合及之后引用该秘密；未听到者仍会被秘密关键词过滤拦截
+]]></text>
+    <text id="secret_runtime_writer.018"><![CDATA[当前秘密暴露文本已生成：{} 条 → {}]]></text>
+    <text id="secret_runtime_writer.019"><![CDATA[写当前秘密暴露文件失败：{}]]></text>
+    <text id="secret_runtime_writer.020"><![CDATA[写角色秘密知识日志失败（{}）：{}]]></text>
+    <text id="secret_runtime_writer.021"><![CDATA[写秘密访问日志失败：{}]]></text>
+    <text id="secret_runtime_writer.022"><![CDATA[清理秘密运行时文件失败：{}]]></text>
+    <text id="secret_runtime_writer.023"><![CDATA[（无）]]></text>
+    <text id="secret_runtime_writer.024"><![CDATA[、]]></text>
+  </group>
+  <group name="secret_exposure">
+    <text id="secret_exposure.001"><![CDATA[角色级秘密知识日志新增 {} 条]]></text>
+  </group>
+  <group name="secret_knowledge">
+    <text id="secret_knowledge.001"><![CDATA[听到]]></text>
+    <text id="secret_knowledge.002"><![CDATA[提及该秘密]]></text>
+    <text id="secret_knowledge.003"><![CDATA[（]]></text>
+    <text id="secret_knowledge.004"><![CDATA[）]]></text>
+    <text id="secret_knowledge.005"><![CDATA[通过认知变化得知秘密]]></text>
+    <text id="secret_knowledge.006"><![CDATA[自身秘密]]></text>
+    <text id="secret_knowledge.007"><![CDATA[初始设定知情]]></text>
+    <text id="secret_knowledge.008"><![CDATA[运行时获知]]></text>
+    <text id="secret_knowledge.009"><![CDATA[旧存档迁移]]></text>
+    <text id="secret_knowledge.010"><![CDATA[旧存档秘密知识迁移 {} 条到 secretKnowledgeLog]]></text>
+    <text id="secret_knowledge.011"><![CDATA[本回合现场获知秘密（引擎临场授权）]]></text>
+    <text id="secret_knowledge.012"><![CDATA[某人]]></text>
+  </group>
+  <group name="knowledge_base">
+    <text id="knowledge_base.001"><![CDATA[·]]></text>
+    <text id="knowledge_base.002"><![CDATA[世界]]></text>
+    <text id="knowledge_base.003"><![CDATA[真相]]></text>
+    <text id="knowledge_base.004"><![CDATA[世界真相]]></text>
+    <text id="knowledge_base.005"><![CDATA[# 世界真相（GM 专用，不得让 ]]></text>
+    <text id="knowledge_base.006"><![CDATA[ 知道）
+]]></text>
+    <text id="knowledge_base.007"><![CDATA[（]]></text>
+    <text id="knowledge_base.008"><![CDATA[ 后解锁）]]></text>
+    <text id="knowledge_base.009"><![CDATA[# 角色：]]></text>
+    <text id="knowledge_base.010"><![CDATA[）
+]]></text>
+    <text id="knowledge_base.011"><![CDATA[- 公开称呼：]]></text>
+    <text id="knowledge_base.012"><![CDATA[- 类型：]]></text>
+    <text id="knowledge_base.013"><![CDATA[本人]]></text>
+    <text id="knowledge_base.014"><![CDATA[AI 角色]]></text>
+    <text id="knowledge_base.015"><![CDATA[｜公开身份：]]></text>
+    <text id="knowledge_base.016"><![CDATA[- 真实身份（GM 专用，仅授权者知道）：]]></text>
+    <text id="knowledge_base.017"><![CDATA[- 性别：]]></text>
+    <text id="knowledge_base.018"><![CDATA[- 年龄：]]></text>
+    <text id="knowledge_base.019"><![CDATA[- 外貌：]]></text>
+    <text id="knowledge_base.020"><![CDATA[- 别名：]]></text>
+    <text id="knowledge_base.021"><![CDATA[、]]></text>
+    <text id="knowledge_base.022"><![CDATA[- 特长能力：]]></text>
+    <text id="knowledge_base.023"><![CDATA[；]]></text>
+    <text id="knowledge_base.024"><![CDATA[- 随身物品：]]></text>
+    <text id="knowledge_base.025"><![CDATA[- 终极目标：]]></text>
+    <text id="knowledge_base.026"><![CDATA[- 当前动机：]]></text>
+    <text id="knowledge_base.027"><![CDATA[- 约束：]]></text>
+    <text id="knowledge_base.028"><![CDATA[- 掩护身份：]]></text>
+    <text id="knowledge_base.029"><![CDATA[｜]]></text>
+    <text id="knowledge_base.030"><![CDATA[
+## 性格
+]]></text>
+    <text id="knowledge_base.031"><![CDATA[
+## 行为例子
+]]></text>
+    <text id="knowledge_base.032"><![CDATA[
+## 秘密（GM 专用，不得让 ]]></text>
+    <text id="knowledge_base.033"><![CDATA[
+## 认知
+]]></text>
+    <text id="knowledge_base.034"><![CDATA[…]]></text>
+    <text id="knowledge_base.035"><![CDATA[# 派系：]]></text>
+    <text id="knowledge_base.036"><![CDATA[【资料目录（需要时输出 {"want":["类型:标识"]} 查询，最多 2 份；任何条目都可查）】
+]]></text>
+    <text id="knowledge_base.037"><![CDATA[- 世界:world]]></text>
+    <text id="knowledge_base.038"><![CDATA[ — ]]></text>
+    <text id="knowledge_base.039"><![CDATA[- 世界:真相 — 世界真相与时间线（GM 专用，]]></text>
+    <text id="knowledge_base.040"><![CDATA[ 不知道）
+]]></text>
+    <text id="knowledge_base.041"><![CDATA[- 地区:]]></text>
+    <text id="knowledge_base.042"><![CDATA[- 派系:]]></text>
+    <text id="knowledge_base.043"><![CDATA[- 物品:]]></text>
+    <text id="knowledge_base.044"><![CDATA[- 角色:]]></text>
+    <text id="knowledge_base.045"><![CDATA[【]]></text>
+    <text id="knowledge_base.046"><![CDATA[已知】]]></text>
+    <text id="knowledge_base.047"><![CDATA[【未识破，只用公开称呼/特征描述】]]></text>
+    <text id="knowledge_base.048"><![CDATA[）]]></text>
+    <text id="knowledge_base.049"><![CDATA[未知角色]]></text>
+  </group>
+  <group name="game_tool">
+    <text id="game_tool.001"><![CDATA[
+【GM 工具结果】
+]]></text>
+    <text id="game_tool.002"><![CDATA[- 工具：]]></text>
+    <text id="game_tool.003"><![CDATA[ 参数：]]></text>
+    <text id="game_tool.004"><![CDATA[ 结果：
+]]></text>
+    <text id="game_tool.005"><![CDATA[（无结果）]]></text>
+    <text id="game_tool.006"><![CDATA[（未知工具：]]></text>
+    <text id="game_tool.007"><![CDATA[）]]></text>
+    <text id="game_tool.008"><![CDATA[（工具参数错误：]]></text>
+    <text id="game_tool.009"><![CDATA[事件：]]></text>
+    <text id="game_tool.010"><![CDATA[角色记忆：]]></text>
+    <text id="game_tool.011"><![CDATA[提议：]]></text>
+    <text id="game_tool.012"><![CDATA[（没有匹配的事件）]]></text>
+    <text id="game_tool.013"><![CDATA[（角色不存在或没有匹配的记忆）]]></text>
+    <text id="game_tool.014"><![CDATA[（没有匹配的提议）]]></text>
+    <text id="game_tool.015"><![CDATA[时间：]]></text>
+    <text id="game_tool.016"><![CDATA[；事件：]]></text>
+    <text id="game_tool.017"><![CDATA[；情绪：]]></text>
+    <text id="game_tool.018"><![CDATA[；状态：]]></text>
+    <text id="game_tool.019"><![CDATA[；目标：]]></text>
+    <text id="game_tool.020"><![CDATA[；理由：]]></text>
+    <text id="game_tool.021"><![CDATA[
+【工具查询次数已达上限，请直接输出最终 JSON（必须包含 facts 数组与 deltas 对象）】]]></text>
+    <text id="game_tool.022"><![CDATA[（缺少 query 或 actor 等必要参数）]]></text>
+    <text id="game_tool.023"><![CDATA[第]]></text>
+    <text id="game_tool.024"><![CDATA[天 ]]></text>
+    <text id="game_tool.025"><![CDATA[；]]></text>
+  </group>
+  <group name="review_context">
+    <text id="review_context.001"><![CDATA[【角色 Agent 台词与动作（知识边界审校专用）】
+]]></text>
+    <text id="review_context.002"><![CDATA[（本回合没有角色 Agent 独立发言/动作）
+]]></text>
+  </group>
+</labels>

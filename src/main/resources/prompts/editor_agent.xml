@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<prompt id="editor_agent">
+  <locale code="zh-CN"><![CDATA[{{include:editor/zh-CN/00-base}}
+
+{{include:editor/zh-CN/10-workflow}}
+
+{{include:editor/zh-CN/20-contract-world}}
+
+{{include:editor/zh-CN/30-contract-characters}}
+
+{{include:editor/zh-CN/40-contract-arcs}}
+
+{{include:editor/zh-CN/50-validation}}
+]]></locale>
+  <locale code="en"><![CDATA[{{include:editor/00-base}}
+
+{{include:editor/10-workflow}}
+
+{{include:editor/20-contract-world}}
+
+{{include:editor/30-contract-characters}}
+
+{{include:editor/40-contract-arcs}}
+
+{{include:editor/50-validation}}
+]]></locale>
+</prompt>

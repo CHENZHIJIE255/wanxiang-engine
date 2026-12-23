@@ -1,0 +1,17 @@
+{
+  "id": "c_2k8n5v7p",
+  "name": "阿栎",
+  "publicName": "阿栎",
+  "kind": "INDIVIDUAL",
+  "control": "AI",
+  "templates": [],
+  "data": {
+    "role": "远程技术支援（只通过腕表联络）",
+    "aliases": [
+      "阿栎",
+      "技术员",
+      "调度员"
+    ],
+    "known": true
+  }
+}

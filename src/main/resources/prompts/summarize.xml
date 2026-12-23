@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<prompt id="summarize">
+  <locale code="zh-CN"><![CDATA[把给出的最近若干回合事件压缩成 100–200 字的摘要，保留：谁做了什么、结果、影响了谁。
+只输出 JSON：{"summary":"……"}
+]]></locale>
+  <locale code="en"><![CDATA[Summarize the recent turn events in 100-200 English words, preserving who did what, the outcome, and who was affected.
+Output JSON only: {"summary":"..."}
+]]></locale>
+</prompt>

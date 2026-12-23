@@ -1,0 +1,2 @@
+Summarize the recent turn events in 100-200 English words, preserving who did what, the outcome, and who was affected.
+Output JSON only: {"summary":"..."}

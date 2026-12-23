@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "language": "zh-CN",
+  "scenarioId": "s_tc1924",
+  "name": "1924·兰茨贝格",
+  "version": "0.1.0",
+  "description": "时间警察小剧本：激进组织要回到1924年刺杀希特勒，未来新纳粹回来帮纳粹提前掌权。你是时间警察，不能让任何人得逞。",
+  "entry": {
+    "location": "r_munich",
+    "day": 1,
+    "hour": 8,
+    "minute": 0
+  },
+  "playerId": "c_k2m8p3qd",
+  "startArc": "a_7r3k9qm2",
+  "party": [
+    "c_6m3x9q2t",
+    "c_2k8n5v7p"
+  ],
+  "promptExtras": {
+    "narrative": "prompts/narrative_extra.txt",
+    "review": "prompts/review_extra.txt"
+  }
+}

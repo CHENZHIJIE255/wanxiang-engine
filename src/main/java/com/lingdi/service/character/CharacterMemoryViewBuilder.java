@@ -1,0 +1,167 @@
+package com.lingdi.service.character;
+
+import com.lingdi.entity.Actor;
+import com.lingdi.entity.Event;
+import com.lingdi.entity.Memory;
+import com.lingdi.entity.SaveState;
+import com.lingdi.repo.MemoryRepo;
+import com.lingdi.service.ActorDisplayNameResolver;
+import com.lingdi.service.ActorImpressionResolver;
+import com.lingdi.service.MemoryMetadataService;
+import com.lingdi.service.TurnReadContext;
+import com.lingdi.service.knowledge.KnowledgeService;
+import com.lingdi.service.knowledge.ObserverTextSanitizer;
+import com.lingdi.service.prompt.PromptLabels;
+import com.lingdi.service.read.ActorReader;
+import com.lingdi.service.read.ActorView;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+/**
+ * 角色记忆视图构建器：从 CharacterViewBuilder 抽离记忆/近期事件/专项记忆筛选与脱敏标题逻辑。
+ * 仅做只读数据库查询和记忆排序，不拼装完整 prompt。
+ */
+@Service
+@RequiredArgsConstructor
+public class CharacterMemoryViewBuilder {
+
+    private static final int MEMORY_SLICE_LIMIT = 3;
+    private static final int RECENT_EVENT_LIMIT = 3;
+    private static final int SUBJECT_MEMORY_LIMIT = 6;
+    private static final int QUERY_FACT_CHARS = 600;
+
+    private final MemoryRepo memoryRepo;
+    private final ActorReader actorReader;
+    private final KnowledgeService knowledgeService;
+    private final ObserverTextSanitizer observerTextSanitizer;
+    private final ActorImpressionResolver impressionResolver;
+    private final ActorDisplayNameResolver displayNameResolver;
+
+    public CharacterMemorySlice buildMemorySlice(SaveState st, Actor observer, String query) {
+        return buildMemorySlice(st, observer, query, null);
+    }
+
+    /** 生成通用记忆切片，并在提供 subjectActorId 时额外取回该观察者关于目标角色的结构化记忆（最多 6 条）。 */
+    public CharacterMemorySlice buildMemorySlice(SaveState st, Actor observer, String query, String subjectActorId) {
+        if (st == null || observer == null) return CharacterMemorySlice.EMPTY;
+        String observerId = observer.getId();
+        TurnReadContext readContext = new TurnReadContext(actorReader, impressionResolver, displayNameResolver);
+        List<String> recentEvents = new ArrayList<>();
+        for (Event e : knowledgeService.visibleEvents(observerId, 12)) {
+            String rel = observerTextSanitizer.sanitizeForObserver(st, observer,
+                    knowledgeService.relevantSummaryFor(observerId, e.getSummary()));
+            if (!rel.isBlank() && !recentEvents.contains(rel)) recentEvents.add(rel);
+        }
+        if (recentEvents.size() > RECENT_EVENT_LIMIT) {
+            recentEvents = new ArrayList<>(recentEvents.subList(recentEvents.size() - RECENT_EVENT_LIMIT, recentEvents.size()));
+        }
+
+        List<String> subjectMemories = new ArrayList<>();
+        if (subjectActorId != null && !subjectActorId.isBlank() && !subjectActorId.equals(observerId)) {
+            String token = MemoryMetadataService.subjectToken(subjectActorId);
+            for (Memory m : memoryRepo.findByActorIdAndSubjectIdsContainingOrderBySalienceDesc(observerId, token)) {
+                String note = sanitizeMemoryNote(st, observer, m);
+                if (note == null || subjectMemories.contains(note)) continue;
+                subjectMemories.add(note);
+                if (subjectMemories.size() >= SUBJECT_MEMORY_LIMIT) break;
+            }
+        }
+
+        Set<String> terms = queryTerms(query);
+        List<MemoryCandidate> candidates = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        int order = 0;
+        for (Memory m : memoryRepo.findByActorIdOrderBySalienceDesc(observerId)) {
+            String note = sanitizeMemoryNote(st, observer, m);
+            if (note == null || subjectMemories.contains(note) || !seen.add(note)) continue;
+            double score = m.getSalience() * 1.5 + (m.isImportant() ? 0.6 : 0.0);
+            String lower = note.toLowerCase(Locale.ROOT);
+            int hits = 0;
+            for (String term : terms) if (lower.contains(term)) hits++;
+            if (hits > 0) score += Math.min(4, hits) * 0.6;
+            // 很轻的近期加权，避免完全忽略新近但 salience 略低的记忆
+            score += Math.min(0.2, (m.getDay() * 1440 + m.getHour() * 60 + m.getMinute()) / 100000.0);
+            candidates.add(new MemoryCandidate(note, score, order++));
+        }
+        candidates.sort((a, b) -> {
+            int cmp = Double.compare(b.score(), a.score());
+            return cmp != 0 ? cmp : Integer.compare(a.order(), b.order());
+        });
+        List<String> memories = new ArrayList<>();
+        for (MemoryCandidate c : candidates) {
+            if (memories.size() >= MEMORY_SLICE_LIMIT) break;
+            memories.add(c.note());
+        }
+        String subjectLabel = "";
+        if (!subjectMemories.isEmpty() && subjectActorId != null && !subjectActorId.isBlank()) {
+            ActorView subject = readContext.actor(subjectActorId);
+            if (subject != null) {
+                // 标题必须使用观察者视角的称呼并再次脱敏，避免未识破角色真名泄露
+                subjectLabel = observerTextSanitizer.sanitizeForObserver(st, observer,
+                        readContext.displayNameFor(observerId, subject));
+            }
+        }
+        return new CharacterMemorySlice(List.copyOf(memories), List.copyOf(recentEvents),
+                List.copyOf(subjectMemories), subjectLabel);
+    }
+
+    /** 当前输入 + 上一回合事实摘要作为记忆相关性查询文本（限制长度，避免把整份上下文带进来）。 */
+    public String buildQuery(SaveState st, String playerInput) {
+        StringBuilder sb = new StringBuilder(playerInput == null ? "" : playerInput);
+        Object raw = st == null || st.getData() == null ? null : st.getData().get("lastFacts");
+        if (raw instanceof List<?> facts && !facts.isEmpty()) {
+            List<?> tail = facts.size() > 4 ? facts.subList(facts.size() - 4, facts.size()) : facts;
+            for (Object o : tail) {
+                if (!(o instanceof java.util.Map<?, ?> f)) continue;
+                for (String key : List.of("name", "did", "result", "player_sees")) {
+                    Object v = f.get(key);
+                    if (v != null && !String.valueOf(v).isBlank()) sb.append(' ').append(v);
+                }
+            }
+        }
+        return sb.length() > QUERY_FACT_CHARS ? sb.substring(0, QUERY_FACT_CHARS) : sb.toString();
+    }
+
+    private String sanitizeMemoryNote(SaveState st, Actor observer, Memory m) {
+        if (m == null) return null;
+        String note = m.getNote();
+        if (note == null || note.isBlank()) return null;
+        if (note.startsWith(PromptLabels.get("character_view_builder.002"))) {
+            String rel = observerTextSanitizer.sanitizeForObserver(st, observer,
+                    knowledgeService.relevantSummaryFor(observer.getId(), note.substring(3)));
+            if (rel.isBlank()) return null;
+            return PromptLabels.get("character_view_builder.002") + rel;
+        }
+        note = observerTextSanitizer.sanitizeForObserver(st, observer, note);
+        return note.isBlank() ? null : note;
+    }
+
+    private record MemoryCandidate(String note, double score, int order) {}
+
+    private static Set<String> queryTerms(String text) {
+        Set<String> terms = new LinkedHashSet<>();
+        if (text == null || text.isBlank()) return terms;
+        String lower = text.toLowerCase(Locale.ROOT);
+        for (String part : lower.split("[^\\p{L}\\p{N}]+")) {
+            if (part.length() < 2) continue;
+            boolean hasHan = part.codePoints().anyMatch(cp -> Character.UnicodeScript.of(cp) == Character.UnicodeScript.HAN);
+            if (hasHan) {
+                if (part.length() <= 4) terms.add(part);
+                for (int i = 0; i + 1 < part.length(); i++) {
+                    String bigram = part.substring(i, i + 2);
+                    if (!bigram.isBlank()) terms.add(bigram);
+                }
+            } else {
+                terms.add(part);
+            }
+        }
+        return terms;
+    }
+}

@@ -1,0 +1,13 @@
+{
+  "id": "c_3t9m4xp2",
+  "name": "希特勒",
+  "publicName": "希特勒",
+  "kind": "INDIVIDUAL",
+  "control": "AI",
+  "templates": [],
+  "data": {
+    "role": "在兰茨贝格监狱服刑的政客",
+    "aliases": [],
+    "known": true
+  }
+}

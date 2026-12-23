@@ -1,0 +1,31 @@
+{
+  "id": "c_k2m8p3qd",
+  "name": "沈砚",
+  "publicName": "卡尔·魏斯",
+  "kind": "INDIVIDUAL",
+  "control": "PLAYER",
+  "templates": [],
+  "data": {
+    "role": "慕尼黑《日报》外勤记者",
+    "aliases": [
+      "沈砚",
+      "卡尔·魏斯（Karl Weiß）",
+      "卡尔·魏斯"
+    ],
+    "known": true,
+    "gender": "男",
+    "age": "27",
+    "appearance": "黑色短发，深灰呢大衣，左手常戴一块旧式腕表",
+    "cover": {
+      "name": "卡尔·魏斯（Karl Weiß）",
+      "job": "慕尼黑《日报》外勤记者",
+      "language": "德语流利，带轻微巴伐利亚口音",
+      "appearance": "黑色短发，深灰呢大衣，左手常戴一块旧式腕表",
+      "documents": [
+        "《日报》记者证",
+        "报社介绍信",
+        "租房凭据"
+      ]
+    }
+  }
+}

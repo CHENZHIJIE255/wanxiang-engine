@@ -1,0 +1,219 @@
+package com.lingdi.service.state;
+
+import com.lingdi.entity.SaveState;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class SaveStateDataTest {
+
+    @Test
+    void readsScalarDefaultsAndStringNumbers() {
+        SaveState empty = SaveState.builder().slot("slot1").data(new LinkedHashMap<>()).build();
+        SaveStateData none = SaveStateData.of(empty);
+        assertEquals(0, none.turnNo());
+        assertEquals(0, none.nodeOrd());
+        assertEquals("", none.activeArc());
+        assertNull(none.ending());
+        assertEquals("", none.scenarioName());
+        assertEquals("", none.lastNarration());
+        assertEquals("", none.lastScene());
+        assertEquals("r_default", none.locationOrDefault("r_default"));
+        assertTrue(none.facts().isEmpty());
+        assertTrue(none.inventory().isEmpty());
+        assertTrue(none.anchorNotices().isEmpty());
+        assertTrue(none.scheduledNotices().isEmpty());
+        assertTrue(none.threatNotices().isEmpty());
+        assertTrue(none.reactionNotices().isEmpty());
+        assertTrue(none.intentNotices().isEmpty());
+        assertTrue(none.offscreenNotices().isEmpty());
+        assertTrue(none.customPlayer().isEmpty());
+        assertTrue(none.intents().isEmpty());
+        assertTrue(none.pendingProposals().isEmpty());
+        assertTrue(none.agendaProgress().isEmpty());
+        assertTrue(none.playerVisibleData().isEmpty());
+
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("turnNo", "4");
+        data.put("nodeOrd", 2);
+        data.put("activeArc", "a_main");
+        data.put("ending", "e1");
+        data.put("scenarioName", "Scenario");
+        data.put("location", "r_home");
+        data.put("lastNarration", "Last line");
+        data.put("lastScene", "fallback");
+        SaveStateData view = SaveStateData.of(SaveState.builder().slot("slot1").data(data).build());
+        assertEquals(4, view.turnNo());
+        assertEquals(2, view.nodeOrd());
+        assertEquals("a_main", view.activeArc());
+        assertEquals("e1", view.ending());
+        assertEquals("Scenario", view.scenarioName());
+        assertEquals("r_home", view.location());
+        assertEquals("r_home", view.locationOrDefault("r_default"));
+        assertEquals("Last line", view.lastNarration());
+        assertEquals("fallback", view.lastScene());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void returnsCopiesSoCallersCannotMutateSaveData() {
+        Map<String, Object> flags = new LinkedHashMap<>();
+        flags.put("a", true);
+        Map<String, Object> inventoryRow = new LinkedHashMap<>();
+        inventoryRow.put("name", "note");
+        inventoryRow.put("count", 1);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("flags", flags);
+        data.put("inventory", new ArrayList<>(List.of(inventoryRow)));
+        data.put("facts", new ArrayList<>(List.of("fact-1")));
+        data.put("recentTurns", new ArrayList<>(List.of(new LinkedHashMap<>(Map.of("input", "act")))));
+        data.put("anchorNotices", new ArrayList<>(List.of("notice-1")));
+        data.put("customPlayer", new LinkedHashMap<>(Map.of("mode", "new")));
+        data.put("intents", new LinkedHashMap<>(Map.of("c_1", new LinkedHashMap<>(Map.of("goal", "g")))));
+        data.put("pendingProposals", new LinkedHashMap<>(Map.of("p_1", new LinkedHashMap<>(Map.of("text", "t")))));
+        data.put("agendaProgress", new LinkedHashMap<>(Map.of("c_1", new LinkedHashMap<>(Map.of("step", 1)))));
+        SaveState st = SaveState.builder().slot("slot1").data(data).build();
+        SaveStateData view = SaveStateData.of(st);
+
+        view.flags().put("b", true);
+        view.inventory().get(0).put("count", 9);
+        view.facts().add("fact-2");
+        view.recentTurns().get(0).put("input", "changed");
+        view.anchorNotices().add("notice-2");
+        view.customPlayer().put("mode", "old");
+        view.intents().put("c_2", Map.of("goal", "h"));
+        view.pendingProposals().put("p_2", Map.of("text", "u"));
+        view.agendaProgress().put("c_2", Map.of("step", 2));
+        view.playerVisibleData().put("injected", true);
+
+        assertFalse(view.flags().containsKey("b"));
+        assertEquals(1, ((Number) view.inventory().get(0).get("count")).intValue());
+        assertEquals(List.of("fact-1"), view.facts());
+        assertEquals("act", view.recentTurns().get(0).get("input"));
+        assertEquals(List.of("notice-1"), view.anchorNotices());
+        assertEquals("new", view.customPlayer().get("mode"));
+        assertFalse(view.intents().containsKey("c_2"));
+        assertFalse(view.pendingProposals().containsKey("p_2"));
+        assertFalse(view.agendaProgress().containsKey("c_2"));
+        assertFalse(st.getData().containsKey("injected"));
+        assertEquals(Boolean.TRUE, ((Map<String, Object>) st.getData().get("flags")).get("a"));
+    }
+
+    @Test
+    void writesTypedCollectionsAndClearsTurnNotices() {
+        Map<String, Object> raw = new LinkedHashMap<>();
+        raw.put("anchorNotices", List.of("a"));
+        raw.put("scheduledNotices", List.of("b"));
+        raw.put("threatNotices", List.of("c"));
+        raw.put("intentNotices", List.of("d"));
+        raw.put("reactionNotices", List.of("e"));
+        raw.put("offscreenNotices", List.of("f"));
+        raw.put("goalNotices", List.of("g"));
+        SaveState st = SaveState.builder().slot("slot1").data(raw).build();
+        SaveStateData data = SaveStateData.of(st);
+
+        data.turnNo(3);
+        data.nodeOrd(2);
+        data.ending("e1");
+        data.location("r_home");
+        data.lastScene("scene");
+        data.lastNarration("narration");
+        data.lastOptions(List.of(new LinkedHashMap<>(Map.of("text", "option"))));
+        data.recentTurns(List.of(new LinkedHashMap<>(Map.of("input", "act"))));
+        data.lastFacts(List.of("fact"));
+        data.facts(List.of("fact-1"));
+        data.inventory(List.of(new LinkedHashMap<>(Map.of("name", "key", "count", 2))));
+        data.flags(Map.of("solved", true));
+        data.npcStatus(Map.of("c_1", "alive"));
+        data.partyStatus(Map.of("c_1", Map.of("mode", "with")));
+        data.anchorsFired(List.of("an_1"));
+        data.visitedRegions(List.of("r_home", "r_parent"));
+        data.clearTurnNotices();
+        data.clearGoalNotices();
+
+        assertEquals(3, data.turnNo());
+        assertEquals(2, data.nodeOrd());
+        assertEquals("e1", data.ending());
+        assertEquals("r_home", data.location());
+        assertEquals("scene", data.lastScene());
+        assertEquals("narration", data.lastNarration());
+        assertEquals(1, data.lastOptions().size());
+        assertEquals(1, data.recentTurns().size());
+        assertEquals(List.of("fact"), st.getData().get("lastFacts"));
+        assertEquals(List.of("fact-1"), data.facts());
+        assertEquals(2, data.inventory().get(0).get("count"));
+        assertEquals(true, data.flags().get("solved"));
+        assertEquals("alive", data.npcStatus().get("c_1"));
+        assertEquals("with", ((Map<?, ?>) data.partyStatus().get("c_1")).get("mode"));
+        assertEquals(List.of("an_1"), st.getData().get("anchorsFired"));
+        assertEquals(List.of("r_home", "r_parent"), data.visitedRegions());
+        for (String key : List.of("anchorNotices", "scheduledNotices", "threatNotices", "intentNotices",
+                "reactionNotices", "offscreenNotices", "goalNotices")) {
+            assertFalse(st.getData().containsKey(key), "应清理回合提示 key: " + key);
+        }
+        data.ending(null);
+        assertNull(data.ending());
+    }
+
+    @Test
+    void resetHelpersClearOnlyDynamicStateAndKeepInitialBaseline() {
+        Map<String, Object> dataMap = new LinkedHashMap<>();
+        dataMap.put("entry", Map.of("day", 2, "hour", 9, "minute", 15, "location", "r_entry"));
+        dataMap.put("initialInventory", List.of(Map.of("name", "watch", "count", 1)));
+        dataMap.put("initialBeliefs", List.of(Map.of("holderId", "c_hero", "text", "a belief")));
+        dataMap.put("activeArc", "a_main");
+        dataMap.put("anchors", List.of(Map.of("id", "an_1")));
+        dataMap.put("ending", "e1");
+        dataMap.put("facts", List.of("fact-1"));
+        dataMap.put("location", "r_home");
+        dataMap.put("summary", "old summary");
+        dataMap.put("sideQuests", Map.of("sq_1", Map.of("status", "active")));
+        dataMap.put("secretClaims", List.of(Map.of("id", "claim_1")));
+        SaveState st = SaveState.builder().slot("slot1").data(dataMap).build();
+        SaveStateData data = SaveStateData.of(st);
+
+        assertEquals(2, data.entryDay(1));
+        assertEquals(9, data.entryHour(8));
+        assertEquals(15, data.entryMinute(0));
+        assertEquals("r_entry", data.entryLocation());
+        assertTrue(data.hasInitialBeliefs());
+        assertEquals("a belief", data.initialBeliefs().get(0).get("text"));
+        assertEquals("old summary", data.summary());
+        data.summary("new summary");
+        assertEquals("new summary", data.summary());
+
+        data.clearRuntimeStateForReset();
+        for (String key : List.of("ending", "facts", "location", "summary", "sideQuests")) {
+            assertFalse(st.getData().containsKey(key), "reset 应清理动态 key: " + key);
+        }
+        assertTrue(st.getData().containsKey("entry"));
+        assertTrue(st.getData().containsKey("initialInventory"));
+        assertTrue(st.getData().containsKey("initialBeliefs"));
+        assertTrue(st.getData().containsKey("activeArc"));
+        assertTrue(st.getData().containsKey("anchors"));
+        assertTrue(st.getData().containsKey("secretClaims"), "secretClaims 属于 secret 域，由 SecretStateStore.clearAll 清理");
+        assertFalse(SaveStateData.of(SaveState.builder().slot("slot2").data(new LinkedHashMap<>()).build()).hasInitialBeliefs());
+    }
+
+    @Test
+    void playerVisibleDataContainsOnlyWhitelistedPresentKeysInOrder() {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("turnNo", 2);
+        data.put("lastFacts", List.of("gm-only"));
+        data.put("ending", "e2");
+        data.put("inventory", List.of(Map.of("name", "key")));
+        data.put("location", "r_home");
+        data.put("threatProgress", Map.of("threat", Map.of("step", 1)));
+        SaveStateData view = SaveStateData.of(SaveState.builder().slot("slot1").data(data).build());
+
+        Map<String, Object> visible = view.playerVisibleData();
+        assertEquals(List.of("turnNo", "ending", "inventory", "location"), new ArrayList<>(visible.keySet()));
+        assertFalse(visible.containsKey("lastFacts"));
+        assertFalse(visible.containsKey("threatProgress"));
+    }
+}
