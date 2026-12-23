@@ -10,6 +10,7 @@ import com.wanxiang.engine.repo.EventRepo;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
+import com.wanxiang.engine.service.state.SaveStateData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -39,15 +40,17 @@ public class WorldIntentService {
     /** 反派自主推进：每个威胁按“每小时一步”往前走，被擒/死亡则冻结；走到头直接触发失败结局 */
     @SuppressWarnings("unchecked")
     public void advanceThreats(SaveState st, int minutes) {
-        if (st.getData().get("ending") != null) return;
-        String arcId = String.valueOf(st.getData().get("activeArc"));
+        if (st == null) return;
+        SaveStateData stateData = SaveStateData.of(st);
+        if (stateData.ending() != null) return;
+        String arcId = stateData.activeArc();
         Arc arc = arcRepo.findById(arcId).orElse(null);
         if (arc == null) return;
         Object th = arc.getData().get("threats");
         if (!(th instanceof List<?> list) || list.isEmpty()) return;
-        Map<String, Object> prog = StateData.map(st, "threatProgress");
-        List<String> notices = StateData.stringList(st, "threatNotices");
-        Map<String, Object> status = StateData.map(st, "npcStatus");
+        Map<String, Object> prog = new LinkedHashMap<>(stateData.threatProgress());
+        List<String> notices = new ArrayList<>(stateData.threatNotices());
+        Map<String, Object> status = stateData.npcStatus();
         for (Object o : list) {
             if (!(o instanceof Map<?, ?> m)) continue;
             String name = String.valueOf(m.get("name"));
@@ -68,7 +71,7 @@ public class WorldIntentService {
                     notices.add(txt);
                     eventRepo.save(Event.builder().id(idGen.next("e")).day(st.getDay()).hour(st.getHour()).minute(st.getMinute())
                             .regionId(st.getLocationId()).summary(PromptLabels.get("world_intent.004") + name + PromptLabels.get("world_intent.005") + steps.get(step)).importance(0.7)
-                            .scope(Scope.LOCAL).turnNo(StateData.turnNo(st)).build());
+                            .scope(Scope.LOCAL).turnNo(stateData.turnNo()).build());
                 }
             }
             ps.put("step", step);
@@ -76,23 +79,24 @@ public class WorldIntentService {
             prog.put(name, ps);
             if (step >= steps.size()) {
                 String fail = m.get("failOutcome") != null ? String.valueOf(m.get("failOutcome")) : "e1";
-                st.getData().put("ending", fail);
+                stateData.ending(fail);
                 arcRepo.findById(arcId).ifPresent(a -> { a.setStatus("DONE"); arcRepo.save(a); });
                 eventRepo.save(Event.builder().id(idGen.next("e")).day(st.getDay()).hour(st.getHour()).minute(st.getMinute())
                         .regionId(st.getLocationId()).summary(PromptLabels.get("world_intent.006") + name + PromptLabels.get("world_intent.007") + steps.get(steps.size() - 1))
-                        .importance(1.0).scope(Scope.GLOBAL).turnNo(StateData.turnNo(st)).build());
+                        .importance(1.0).scope(Scope.GLOBAL).turnNo(stateData.turnNo()).build());
                 // 一旦触发失败结局就停止推进，避免同一回合多个威胁完成时互相覆盖结局
                 break;
             }
         }
-        st.getData().put("threatProgress", prog);
-        st.getData().put("threatNotices", notices);
+        stateData.threatProgress(prog);
+        stateData.threatNotices(notices);
     }
 
     /** 登记新的意图/差事：owner 必须是已登记角色；steps 最多 6 步，按 minutesPerStep/hoursPerStep 推进 */
     public void startIntents(SaveState st, JsonNode arr) {
         if (arr == null || !arr.isArray() || arr.isEmpty()) return;
-        Map<String, Object> intents = StateData.map(st, "intents");
+        SaveStateData stateData = SaveStateData.of(st);
+        Map<String, Object> intents = new LinkedHashMap<>(stateData.intents());
         long active = intents.values().stream()
                 .filter(v -> v instanceof Map<?, ?> m && "active".equals(statusOf(m)))
                 .count();
@@ -137,21 +141,23 @@ public class WorldIntentService {
             im.put("minutes", 0);
             im.put("minutesPerStep", perStep);
             im.put("status", "active");
-            im.put("createdTurn", StateData.turnNo(st) + 1);
+            im.put("createdTurn", stateData.turnNo() + 1);
             intents.put(String.valueOf(im.get("id")), im);
             active++;
         }
-        st.getData().put("intents", intents);
+        stateData.intents(intents);
     }
 
     /** 推进通用意图/差事；owner 被擒/死亡时冻结；完成时产生事件与完成提醒 */
     @SuppressWarnings("unchecked")
     public void advanceIntents(SaveState st, int minutes) {
-        if (st.getData().get("ending") != null) return;
-        Map<String, Object> intents = StateData.map(st, "intents");
+        if (st == null) return;
+        SaveStateData stateData = SaveStateData.of(st);
+        if (stateData.ending() != null) return;
+        Map<String, Object> intents = new LinkedHashMap<>(stateData.intents());
         if (intents.isEmpty()) return;
-        List<String> notices = StateData.stringList(st, "intentNotices");
-        Map<String, Object> status = StateData.map(st, "npcStatus");
+        List<String> notices = new ArrayList<>(stateData.intentNotices());
+        Map<String, Object> status = stateData.npcStatus();
         for (Map.Entry<String, Object> en : intents.entrySet()) {
             if (!(en.getValue() instanceof Map<?, ?> raw)) continue;
             Map<String, Object> im = raw instanceof Map ? (Map<String, Object>) raw : new LinkedHashMap<>();
@@ -176,13 +182,13 @@ public class WorldIntentService {
                     notices.add(txt);
                     eventRepo.save(Event.builder().id(idGen.next("e")).day(st.getDay()).hour(st.getHour()).minute(st.getMinute())
                             .regionId(st.getLocationId()).summary(PromptLabels.get("world_intent.013") + ownerName + PromptLabels.get("world_intent.005") + steps.get(step - 1))
-                            .importance(0.5).scope(Scope.LOCAL).turnNo(StateData.turnNo(st)).build());
+                            .importance(0.5).scope(Scope.LOCAL).turnNo(stateData.turnNo()).build());
                 } else {
                     String txt = PromptLabels.get("world_intent.014") + ownerName + PromptLabels.get("world_intent.015") + im.get("goal") + PromptLabels.get("world_intent.003");
                     notices.add(txt);
                     eventRepo.save(Event.builder().id(idGen.next("e")).day(st.getDay()).hour(st.getHour()).minute(st.getMinute())
                             .regionId(st.getLocationId()).summary(PromptLabels.get("world_intent.016") + ownerName + PromptLabels.get("world_intent.005") + im.get("goal"))
-                            .importance(0.6).scope(Scope.LOCAL).turnNo(StateData.turnNo(st)).build());
+                            .importance(0.6).scope(Scope.LOCAL).turnNo(stateData.turnNo()).build());
                 }
             }
             im.put("step", step);
@@ -190,8 +196,8 @@ public class WorldIntentService {
             if (step >= steps.size()) im.put("status", "done");
             intents.put(en.getKey(), im);
         }
-        st.getData().put("intents", intents);
-        st.getData().put("intentNotices", notices);
+        stateData.intents(intents);
+        stateData.intentNotices(notices);
     }
     /**
      * 允许事实层/记录员在叙事明确完成差事时结束或调整进行中的意图：
@@ -199,7 +205,8 @@ public class WorldIntentService {
      */
     public int applyIntentUpdates(SaveState st, JsonNode updates) {
         if (updates == null || !updates.isArray() || updates.isEmpty()) return 0;
-        Map<String, Object> intents = StateData.map(st, "intents");
+        SaveStateData stateData = SaveStateData.of(st);
+        Map<String, Object> intents = new LinkedHashMap<>(stateData.intents());
         if (intents.isEmpty()) return 0;
         int changed = 0;
         for (JsonNode u : updates) {
@@ -240,7 +247,7 @@ public class WorldIntentService {
                 if (touched) { intents.put(en.getKey(), im); changed++; break; }
             }
         }
-        st.getData().put("intents", intents);
+        stateData.intents(intents);
         return changed;
     }
 

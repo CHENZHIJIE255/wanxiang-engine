@@ -159,6 +159,10 @@ public final class SaveStateData {
         return stringList(raw().get("anchorNotices"));
     }
 
+    public List<String> anchorsFired() {
+        return stringList(raw().get("anchorsFired"));
+    }
+
     public List<String> scheduledNotices() {
         return stringList(raw().get("scheduledNotices"));
     }
@@ -319,6 +323,42 @@ public final class SaveStateData {
 
     public void stallGuard(Map<String, Object> guard) {
         mutableRaw().put("stallGuard", map(guard));
+    }
+
+    public void anchorNotices(List<String> notices) {
+        mutableRaw().put("anchorNotices", copyStringList(notices));
+    }
+
+    public void scheduledNotices(List<String> notices) {
+        mutableRaw().put("scheduledNotices", copyStringList(notices));
+    }
+
+    public void threatNotices(List<String> notices) {
+        mutableRaw().put("threatNotices", copyStringList(notices));
+    }
+
+    public void intentNotices(List<String> notices) {
+        mutableRaw().put("intentNotices", copyStringList(notices));
+    }
+
+    public void offscreenNotices(List<String> notices) {
+        mutableRaw().put("offscreenNotices", copyStringList(notices));
+    }
+
+    public void scheduledEvents(List<Map<String, Object>> events) {
+        mutableRaw().put("scheduledEvents", copyMapList(events));
+    }
+
+    public void threatProgress(Map<String, Object> progress) {
+        mutableRaw().put("threatProgress", map(progress));
+    }
+
+    public void intents(Map<String, Object> intents) {
+        mutableRaw().put("intents", map(intents));
+    }
+
+    public void agendaProgress(Map<String, Object> progress) {
+        mutableRaw().put("agendaProgress", map(progress));
     }
 
     public void anchorsFired(List<String> anchors) {

@@ -192,6 +192,32 @@ class SaveStateDataTest {
     }
 
     @Test
+    void writesAdditionalTypedRuntimeCollections() {
+        SaveStateData data = SaveStateData.of(SaveState.builder().slot("slot1").data(new LinkedHashMap<>()).build());
+        data.scheduledEvents(List.of(new LinkedHashMap<>(Map.of("id", "se_1"))));
+        data.scheduledNotices(List.of("sn_1"));
+        data.anchorNotices(List.of("an_1"));
+        data.anchorsFired(List.of("af_1"));
+        data.threatProgress(Map.of("boss", Map.of("step", 1)));
+        data.threatNotices(List.of("tn_1"));
+        data.intents(Map.of("in_1", Map.of("status", "active")));
+        data.intentNotices(List.of("in_1_done"));
+        data.agendaProgress(Map.of("c_1", Map.of("step", 2)));
+        data.offscreenNotices(List.of("on_1"));
+
+        assertEquals("se_1", data.scheduledEvents().get(0).get("id"));
+        assertEquals(List.of("sn_1"), data.scheduledNotices());
+        assertEquals(List.of("an_1"), data.anchorNotices());
+        assertEquals(List.of("af_1"), data.anchorsFired());
+        assertEquals(1, ((Map<?, ?>) data.threatProgress().get("boss")).get("step"));
+        assertEquals(List.of("tn_1"), data.threatNotices());
+        assertEquals("active", ((Map<?, ?>) data.intents().get("in_1")).get("status"));
+        assertEquals(List.of("in_1_done"), data.intentNotices());
+        assertEquals(2, ((Map<?, ?>) data.agendaProgress().get("c_1")).get("step"));
+        assertEquals(List.of("on_1"), data.offscreenNotices());
+    }
+
+    @Test
     void resetHelpersClearOnlyDynamicStateAndKeepInitialBaseline() {
         Map<String, Object> dataMap = new LinkedHashMap<>();
         dataMap.put("entry", Map.of("day", 2, "hour", 9, "minute", 15, "location", "r_entry"));

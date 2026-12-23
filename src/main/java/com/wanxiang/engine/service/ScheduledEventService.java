@@ -12,6 +12,7 @@ import com.wanxiang.engine.repo.EventRepo;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
+import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.turn.TurnStateApplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -57,7 +58,7 @@ public class ScheduledEventService {
         if (st == null || deltas == null) return 0;
         JsonNode arr = deltas.path("scheduled_events");
         if (!arr.isArray() || arr.isEmpty()) return 0;
-        List<Map<String, Object>> list = eventList(st, true);
+        List<Map<String, Object>> list = SaveStateData.of(st).scheduledEvents();
         int now = currentTotalMinutes(st);
         String playerId = st.getPlayerId() == null ? "" : st.getPlayerId();
         int added = 0;
@@ -108,7 +109,7 @@ public class ScheduledEventService {
             added++;
         }
         if (added > 0) {
-            st.getData().put(KEY, list);
+            SaveStateData.of(st).scheduledEvents(list);
             log.info(PromptLabels.get("scheduled_event.003"), added, list.stream()
                     .filter(x -> "pending".equals(str(x.get("status")))).count());
         }
@@ -150,13 +151,14 @@ public class ScheduledEventService {
         if (st == null) return out;
         int now = currentTotalMinutes(st);
         String playerId = st.getPlayerId() == null ? "" : st.getPlayerId();
-        List<String> anchorNotices = StateData.stringList(st, "anchorNotices");
-        List<String> scheduledNotices = StateData.stringList(st, NOTICES_KEY);
+        SaveStateData stateData = SaveStateData.of(st);
+        List<String> anchorNotices = new ArrayList<>(stateData.anchorNotices());
+        List<String> scheduledNotices = new ArrayList<>(stateData.scheduledNotices());
 
         // 1) 剧本静态时间锚点
         Object rawAnchors = st.getData().get("anchors");
         if (rawAnchors instanceof List<?> anchors && !anchors.isEmpty()) {
-            List<String> fired = StateData.stringList(st, "anchorsFired");
+            List<String> fired = new ArrayList<>(stateData.anchorsFired());
             boolean changed = false;
             int idx = 0;
             for (Object o : anchors) {
@@ -190,12 +192,12 @@ public class ScheduledEventService {
                 if (view != null) out.add(view);
             }
             if (changed) {
-                st.getData().put("anchorsFired", fired);
+                stateData.anchorsFired(fired);
             }
         }
 
         // 2) 动态定时事件
-        List<Map<String, Object>> list = eventList(st, false);
+        List<Map<String, Object>> list = stateData.scheduledEvents();
         boolean changed = false;
         for (Map<String, Object> row : list) {
             if (!"pending".equals(str(row.get("status")))) continue;
@@ -222,8 +224,8 @@ public class ScheduledEventService {
         if (changed) {
             trimEvents(st, list);
         }
-        st.getData().put("anchorNotices", anchorNotices);
-        st.getData().put(NOTICES_KEY, scheduledNotices);
+        stateData.anchorNotices(anchorNotices);
+        stateData.scheduledNotices(scheduledNotices);
         return out;
     }
 
@@ -290,7 +292,7 @@ public class ScheduledEventService {
         List<Map<String, Object>> out = new ArrayList<>();
         if (st == null) return out;
         String playerId = st.getPlayerId() == null ? "" : st.getPlayerId();
-        for (Map<String, Object> row : eventList(st, false)) {
+        for (Map<String, Object> row : SaveStateData.of(st).scheduledEvents()) {
             if (!boolVal(row.get("visible"), true)) continue;
             List<String> witnesses = witnesses(row.get("witnessedBy"));
             if (!playerId.isBlank() && !witnesses.isEmpty() && !witnesses.contains(playerId)) continue;
@@ -314,18 +316,9 @@ public class ScheduledEventService {
 
     // ================= 内部工具 =================
 
-    @SuppressWarnings("unchecked")
-    private List<Map<String, Object>> eventList(SaveState st, boolean create) {
-        Object raw = st.getData().get(KEY);
-        if (raw instanceof List<?> l) return (List<Map<String, Object>>) l;
-        List<Map<String, Object>> list = new ArrayList<>();
-        if (create) st.getData().put(KEY, list);
-        return list;
-    }
-
     private void trimEvents(SaveState st, List<Map<String, Object>> list) {
         if (list.size() <= 40) {
-            st.getData().put(KEY, list);
+            SaveStateData.of(st).scheduledEvents(list);
             return;
         }
         List<Map<String, Object>> pending = new ArrayList<>();
@@ -339,7 +332,7 @@ public class ScheduledEventService {
         if (done.size() > keepDone) done = new ArrayList<>(done.subList(done.size() - keepDone, done.size()));
         kept.addAll(done);
         kept.addAll(pending);
-        st.getData().put(KEY, kept);
+        SaveStateData.of(st).scheduledEvents(kept);
     }
 
     private List<String> resolveWitnesses(SaveState st, Object raw, boolean visible, String playerId) {
