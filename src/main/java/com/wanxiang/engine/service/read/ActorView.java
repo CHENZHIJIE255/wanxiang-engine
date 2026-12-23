@@ -87,4 +87,8 @@ public final class ActorView {
     public Map<String, Object> secretInfo() {
         return data.secretInfo();
     }
+
+    public Map<String, Object> cover() {
+        return data.cover();
+    }
 }

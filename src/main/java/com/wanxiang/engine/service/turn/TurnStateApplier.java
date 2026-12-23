@@ -17,13 +17,14 @@ import com.wanxiang.engine.repo.BeliefRepo;
 import com.wanxiang.engine.repo.EventActorRepo;
 import com.wanxiang.engine.repo.EventRepo;
 import com.wanxiang.engine.repo.MemoryRepo;
-import com.wanxiang.engine.service.ActorDirectory;
 import com.wanxiang.engine.service.FactTextPolicy;
 import com.wanxiang.engine.service.IdGen;
 import com.wanxiang.engine.service.MemoryMetadataService;
 import com.wanxiang.engine.service.StateData;
 import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.prompt.PromptLabels;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -48,7 +49,7 @@ public class TurnStateApplier {
     private final AttitudeRepo attitudeRepo;
     private final BeliefRepo beliefRepo;
     private final IdGen idGen;
-    private final ActorDirectory actorDirectory;
+    private final ActorReader actorReader;
     private final MemoryMetadataService memoryMetadataService;
 
     private static final int MAX_MEMORIES_PER_ACTOR_PER_TURN = 3;
@@ -78,15 +79,15 @@ public class TurnStateApplier {
             for (JsonNode w : ne.path("witnessed_by")) {
                 String raw = w.asText("").trim();
                 if (raw.isEmpty()) continue;
-                Actor wa = actorDirectory.find(raw);
-                String id = wa != null ? wa.getId() : actorDirectory.resolveActor(raw);
+                ActorView wa = actorReader.find(raw).orElse(null);
+                String id = wa != null ? wa.id() : null;
                 if (id != null) witnesses.add(id);
             }
             if (witnesses.isEmpty() && st.getPlayerId() != null) witnesses.add(st.getPlayerId());
             for (String actorId : witnesses.stream().distinct().toList()) {
                 eventActorRepo.save(EventActor.builder().eventId(e.getId()).actorId(actorId)
                         .role(actorId.equals(st.getPlayerId()) ? EventRole.ACTOR : EventRole.WITNESS).build());
-                String actorName = actorDirectory.nameOf(actorId);
+                String actorName = actorReader.find(actorId).map(ActorView::name).orElse(actorId);
                 JsonNode noteNode = null;
                 if (memNotes.has(actorName)) {
                     noteNode = memNotes.get(actorName);
@@ -114,7 +115,7 @@ public class TurnStateApplier {
             Map.Entry<String, JsonNode> en = noteFields.next();
             if (consumedNoteKeys.contains(en.getKey())) continue;
             if (en.getValue() == null || !en.getValue().isObject()) continue;
-            Actor actor = actorDirectory.find(en.getKey());
+            ActorView actor = actorReader.find(en.getKey()).orElse(null);
             if (actor == null) continue;
             JsonNode noteNode = en.getValue();
             String note = noteNode.path("note").asText("");
@@ -122,7 +123,7 @@ public class TurnStateApplier {
             String emotion = noteNode.path("emotion").asText("");
             if (emotion.isBlank()) emotion = PromptLabels.get("turn_state_applier.003");
             double salience = noteNode.has("salience") ? noteNode.path("salience").asDouble(0.65) : 0.65;
-            appendMemory(st, actor.getId(), "", note, emotion, salience,
+            appendMemory(st, actor.id(), "", note, emotion, salience,
                     note, noteNode, "note", memoryTurn, memoryCache, addedByActor);
         }
         return firstSummary;
@@ -211,7 +212,7 @@ public class TurnStateApplier {
     public void applyAffinity(SaveState st, JsonNode aff, String deed) {
         if (aff == null || !aff.isObject()) return;
         aff.fields().forEachRemaining(en -> {
-            String id = actorDirectory.resolveActor(en.getKey());
+            String id = actorReader.find(en.getKey()).map(ActorView::id).orElse(null);
             double dv = en.getValue().asDouble(0);
             if (id != null && dv != 0) {
                 attitudeRepo.save(Attitude.builder().id(idGen.next("a"))
@@ -322,7 +323,7 @@ public class TurnStateApplier {
     public void applyBeliefUpdates(SaveState st, JsonNode updates) {
         if (updates == null || !updates.isArray()) return;
         for (JsonNode u : updates) {
-            String holder = actorDirectory.resolveActor(u.path("actor").asText(""));
+            String holder = actorReader.find(u.path("actor").asText("")).map(ActorView::id).orElse(null);
             if (holder == null) holder = st.getPlayerId();
             String text = u.path("text").asText("");
             if (text.isBlank()) continue;

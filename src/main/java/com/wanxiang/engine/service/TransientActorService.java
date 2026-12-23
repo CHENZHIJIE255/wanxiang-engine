@@ -8,6 +8,8 @@ import com.wanxiang.engine.entity.SaveState;
 import com.wanxiang.engine.entity.Template;
 import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.repo.TemplateRepo;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.state.ActorData;
 import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.state.TransientActorData;
@@ -33,7 +35,7 @@ public class TransientActorService {
     private final ActorRepo actorRepo;
     private final TemplateRepo templateRepo;
     private final IdGen idGen;
-    private final ActorDirectory actorDirectory;
+    private final ActorReader actorReader;
 
     public void registerNewActors(JsonNode arr, SaveState st) {
         if (arr == null || !arr.isArray()) return;
@@ -42,9 +44,10 @@ public class TransientActorService {
         for (JsonNode n : arr) {
             String name = n.path("name").asText("").trim();
             if (name.isBlank()) continue;
-            Actor existing = actorDirectory.find(name);
-            if (existing != null) {
-                mergeAliasIfNeeded(existing, name);
+            ActorView existingView = actorReader.find(name).orElse(null);
+            if (existingView != null) {
+                Actor existing = actorRepo.findById(existingView.id()).orElse(null);
+                if (existing != null) mergeAliasIfNeeded(existing, name);
                 continue;
             }
             if (isPlayerCover(st, name)) {
@@ -78,14 +81,13 @@ public class TransientActorService {
     /** 主角本人/别名/伪装身份不算新角色（避免模型把记者化名登记成临时 NPC） */
     private boolean isPlayerCover(SaveState st, String name) {
         if (st.getPlayerId() == null) return false;
-        Actor player = actorRepo.findById(st.getPlayerId()).orElse(null);
+        ActorView player = actorReader.find(st.getPlayerId()).orElse(null);
         if (player == null) return false;
-        if (name.equals(player.getName())) return true;
-        ActorData playerData = ActorData.of(player);
-        for (String alias : playerData.aliases()) {
+        if (name.equals(player.name())) return true;
+        for (String alias : player.aliases()) {
             if (name.equals(alias)) return true;
         }
-        Map<String, Object> cover = playerData.cover();
+        Map<String, Object> cover = player.cover();
         if (cover.get("name") != null) {
             String coverName = String.valueOf(cover.get("name"));
             String base = coverName.replaceAll("[（(].*$", "").trim();

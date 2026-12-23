@@ -537,8 +537,7 @@ class DomainServicesTest {
         IdGen idGen = mock(IdGen.class);
         AtomicInteger seq = new AtomicInteger();
         when(idGen.next(anyString())).thenAnswer(inv -> inv.getArgument(0) + "_" + seq.incrementAndGet());
-        ActorDirectory dir = mock(ActorDirectory.class);
-        return new TransientActorService(repo, templateRepo, idGen, dir);
+        return new TransientActorService(repo, templateRepo, idGen, new DefaultActorReader(repo));
     }
 
     @Test void transientActorUsesMarkedTemplateAndExpiresAfterThreeTurns() throws Exception {
@@ -572,8 +571,7 @@ class DomainServicesTest {
         IdGen idGen = mock(IdGen.class);
         AtomicInteger seq = new AtomicInteger();
         when(idGen.next(anyString())).thenAnswer(inv -> inv.getArgument(0) + "_" + seq.incrementAndGet());
-        ActorDirectory dir = mock(ActorDirectory.class);
-        return new TransientActorService(repo, templateRepo, idGen, dir);
+        return new TransientActorService(repo, templateRepo, idGen, new DefaultActorReader(repo));
     }
 
     @Test void transientActorSelectsAmongMultipleTemplatesByExplicitTagAndDefault() throws Exception {
@@ -652,8 +650,7 @@ class DomainServicesTest {
         when(templateRepo.findAll()).thenReturn(List.of());
         IdGen idGen = mock(IdGen.class);
         when(idGen.next(anyString())).thenReturn("c_temp1");
-        ActorDirectory dir = mock(ActorDirectory.class);
-        TransientActorService svc = new TransientActorService(repo, templateRepo, idGen, dir);
+        TransientActorService svc = new TransientActorService(repo, templateRepo, idGen, new DefaultActorReader(repo));
         SaveState st = save();
         svc.registerNewActors(om.readTree("[{\"name\":\"Viktor Maier\",\"role\":\"reporter\"},{\"name\":\"Temp\",\"role\":\"guide\"}]"), st);
         assertTrue(actorRepoHasName(store, "Viktor Maier") == false);
@@ -670,9 +667,7 @@ class DomainServicesTest {
         when(templateRepo.findAll()).thenReturn(List.of());
         IdGen idGen = mock(IdGen.class);
         when(idGen.next(anyString())).thenReturn("c_should_not_exist");
-        ActorDirectory dir = mock(ActorDirectory.class);
-        when(dir.find("迈尔")).thenReturn(existing);
-        TransientActorService svc = new TransientActorService(repo, templateRepo, idGen, dir);
+        TransientActorService svc = new TransientActorService(repo, templateRepo, idGen, new DefaultActorReader(repo));
         svc.registerNewActors(om.readTree("[{\"name\":\"迈尔\",\"role\":\"调度员\"}]"), save());
         assertEquals(1, store.size(), "简称不应重复建卡");
         assertTrue(((List<?>) store.get(0).getData().get("aliases")).contains("迈尔"));
