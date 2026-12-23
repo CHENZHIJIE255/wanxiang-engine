@@ -1,6 +1,5 @@
 package com.lingdi.service;
 
-import com.lingdi.entity.Actor;
 import com.lingdi.entity.ActorKind;
 import com.lingdi.entity.Control;
 import com.lingdi.entity.Event;
@@ -9,11 +8,12 @@ import com.lingdi.entity.EventRole;
 import com.lingdi.entity.Memory;
 import com.lingdi.entity.SaveState;
 import com.lingdi.entity.Scope;
-import com.lingdi.repo.ActorRepo;
 import com.lingdi.repo.EventActorRepo;
 import com.lingdi.repo.EventRepo;
 import com.lingdi.repo.MemoryRepo;
 import com.lingdi.service.prompt.PromptLabels;
+import com.lingdi.service.read.ActorReader;
+import com.lingdi.service.read.ActorView;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -38,7 +38,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class OffscreenAgendaService {
 
-    private final ActorRepo actorRepo;
+    private final ActorReader actorReader;
     private final EventRepo eventRepo;
     private final EventActorRepo eventActorRepo;
     private final MemoryRepo memoryRepo;
@@ -55,20 +55,19 @@ public class OffscreenAgendaService {
         Set<String> engaged = engagedActorIds == null ? Set.of() : engagedActorIds;
         int advanced = 0;
 
-        for (Actor actor : actorRepo.findAll()) {
-            if (actor.getKind() != ActorKind.INDIVIDUAL || actor.getControl() != Control.AI) continue;
-            if (engaged.contains(actor.getId())) continue;
-            Object stt = status.get(actor.getName());
+        for (ActorView actor : actorReader.allIndividuals()) {
+            if (actor.kind() != ActorKind.INDIVIDUAL || actor.control() != Control.AI) continue;
+            if (engaged.contains(actor.id())) continue;
+            Object stt = status.get(actor.name());
             if ("captured".equals(stt) || "dead".equals(stt)) continue;
-            Object agendaObj = actor.getData() == null ? null : actor.getData().get("agenda");
-            if (!(agendaObj instanceof Map<?, ?> agenda)) continue;
+            Map<String, Object> agenda = actor.data().agenda();
             List<?> steps = agenda.get("steps") instanceof List<?> l ? l : List.of();
             if (steps.isEmpty()) continue;
             int perStep = (int) Math.max(5, Math.round(
                     (agenda.get("hoursPerStep") instanceof Number n ? n.doubleValue() : 2.0) * 60));
 
             Map<String, Object> ap = new LinkedHashMap<>();
-            if (progress.get(actor.getId()) instanceof Map<?, ?> old) {
+            if (progress.get(actor.id()) instanceof Map<?, ?> old) {
                 for (Map.Entry<?, ?> e : old.entrySet()) ap.put(String.valueOf(e.getKey()), e.getValue());
             }
             int step = StateData.num(ap.get("step"), 0);
@@ -81,27 +80,27 @@ public class OffscreenAgendaService {
                 step++;
                 String summary = stepSummary(steps.get(step - 1));
                 if (summary.isBlank()) { changed = true; continue; }
-                String eventSummary = PromptLabels.get("offscreen_agenda.001") + actor.getName() + PromptLabels.get("offscreen_agenda.002") + summary;
+                String eventSummary = PromptLabels.get("offscreen_agenda.001") + actor.name() + PromptLabels.get("offscreen_agenda.002") + summary;
                 if (eventSummary.length() > 1000) eventSummary = eventSummary.substring(0, 1000);
                 Event event = Event.builder().id(idGen.next("e"))
                         .day(st.getDay()).hour(st.getHour()).minute(st.getMinute())
                         .summary(eventSummary).importance(0.55).scope(Scope.LOCAL)
                         .turnNo(StateData.turnNo(st) + 1).build();
                 eventRepo.save(event);
-                eventActorRepo.save(EventActor.builder().eventId(event.getId()).actorId(actor.getId())
+                eventActorRepo.save(EventActor.builder().eventId(event.getId()).actorId(actor.id())
                         .role(EventRole.ACTOR).build());
-                memoryRepo.save(Memory.builder().id(idGen.next("m")).actorId(actor.getId()).eventId(event.getId())
+                memoryRepo.save(Memory.builder().id(idGen.next("m")).actorId(actor.id()).eventId(event.getId())
                         .note(PromptLabels.get("offscreen_agenda.003") + summary).emotion(PromptLabels.get("offscreen_agenda.004")).salience(0.55)
                         .day(st.getDay()).hour(st.getHour()).minute(st.getMinute()).important(false)
                         .kind("offscreen").turnNo(StateData.turnNo(st) + 1).build());
-                notices.add(PromptLabels.get("offscreen_agenda.005") + actor.getName() + PromptLabels.get("offscreen_agenda.006") + summary + PromptLabels.get("offscreen_agenda.007"));
+                notices.add(PromptLabels.get("offscreen_agenda.005") + actor.name() + PromptLabels.get("offscreen_agenda.006") + summary + PromptLabels.get("offscreen_agenda.007"));
                 changed = true;
                 advanced++;
             }
             if (changed) ap.put("lastTurn", StateData.turnNo(st) + 1);
             ap.put("step", step);
             ap.put("minutes", mins);
-            progress.put(actor.getId(), ap);
+            progress.put(actor.id(), ap);
         }
 
         if (notices.size() > MAX_NOTICES) {
@@ -116,10 +115,9 @@ public class OffscreenAgendaService {
     @SuppressWarnings("unchecked")
     public int advanceForActor(SaveState st, String actorId) {
         if (st == null || actorId == null || st.getData().get("ending") != null) return 0;
-        Actor actor = actorRepo.findById(actorId).orElse(null);
-        if (actor == null || actor.getData() == null) return 0;
-        Object agendaObj = actor.getData().get("agenda");
-        if (!(agendaObj instanceof Map<?, ?> agenda)) return 0;
+        ActorView actor = actorReader.find(actorId).orElse(null);
+        if (actor == null) return 0;
+        Map<String, Object> agenda = actor.data().agenda();
         List<?> steps = agenda.get("steps") instanceof List<?> l ? l : List.of();
         if (steps.isEmpty()) return 0;
         Map<String, Object> progress = StateData.map(st, "agendaProgress");

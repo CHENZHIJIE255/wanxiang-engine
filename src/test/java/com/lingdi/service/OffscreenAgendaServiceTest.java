@@ -11,6 +11,7 @@ import com.lingdi.repo.ActorRepo;
 import com.lingdi.repo.EventActorRepo;
 import com.lingdi.repo.EventRepo;
 import com.lingdi.repo.MemoryRepo;
+import com.lingdi.service.read.DefaultActorReader;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -47,11 +48,11 @@ class OffscreenAgendaServiceTest {
 
     private OffscreenAgendaService service(List<Actor> actors) {
         ActorRepo actorRepo = mock(ActorRepo.class);
-        when(actorRepo.findAll()).thenReturn(actors);
+        when(actorRepo.findByKind(ActorKind.INDIVIDUAL)).thenReturn(actors);
         when(actorRepo.findById(anyString())).thenAnswer(inv -> actors.stream()
                 .filter(a -> a.getId().equals(inv.getArgument(0))).findFirst());
-        return new OffscreenAgendaService(actorRepo, mock(EventRepo.class), mock(EventActorRepo.class),
-                mock(MemoryRepo.class), new IdGen());
+        return new OffscreenAgendaService(new DefaultActorReader(actorRepo), mock(EventRepo.class),
+                mock(EventActorRepo.class), mock(MemoryRepo.class), new IdGen());
     }
 
     @Test
@@ -59,11 +60,12 @@ class OffscreenAgendaServiceTest {
     void offscreenAgendaAdvancesWithElapsedTimeAndCreatesHiddenEvents() {
         Actor a = actor("c_agenda", "AgendaActor", "first step", "second step");
         ActorRepo actorRepo = mock(ActorRepo.class);
-        when(actorRepo.findAll()).thenReturn(List.of(a));
+        when(actorRepo.findByKind(ActorKind.INDIVIDUAL)).thenReturn(List.of(a));
         EventRepo eventRepo = mock(EventRepo.class);
         EventActorRepo eventActorRepo = mock(EventActorRepo.class);
         MemoryRepo memoryRepo = mock(MemoryRepo.class);
-        OffscreenAgendaService svc = new OffscreenAgendaService(actorRepo, eventRepo, eventActorRepo, memoryRepo, new IdGen());
+        OffscreenAgendaService svc = new OffscreenAgendaService(new DefaultActorReader(actorRepo),
+                eventRepo, eventActorRepo, memoryRepo, new IdGen());
         SaveState st = save();
 
         // 30 分钟未到 1 小时：只累计时间
