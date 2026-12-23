@@ -132,7 +132,7 @@ public final class PromptXmlConfigs {
             byte[] bytes = in.readAllBytes();
             return XML.readValue(new ByteArrayInputStream(bytes), type);
         } catch (Exception e) {
-            throw new IllegalStateException("读取 XML 配置失败（" + resourcePath + "）：" + e.getMessage(), e);
+            throw new IllegalStateException("Failed to load XML config (" + resourcePath + "): " + e.getMessage(), e);
         }
     }
 

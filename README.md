@@ -1,5 +1,7 @@
 # 万象引擎（Wanxiang Engine）
 
+[English](README.en.md) | 中文
+
 一个本地运行的 AI 文字跑团引擎：用默认的确定性规则管理世界状态、角色知识与秘密边界，让大模型负责叙事和角色表演，同时支持多剧本、存档回滚、AI 剧本工坊和剧本包导入导出。
 
 - 本地优先：数据保存在本机，不需要账号和云端服务
@@ -139,6 +141,10 @@ npm install
 npm run dev
 npm run build
 
+# 前端 i18n 完整性检查
+cd web
+npm run check:i18n
+
 # 前端 E2E（需要先启动后端或使用 PLAYWRIGHT_BASE_URL）
 cd web
 npm run test:e2e
@@ -152,7 +158,12 @@ scripts/package-windows.sh
 
 ## 示例剧本
 
-仓库内置 `scenarios/timecop_1924` 作为演示剧本。你也可以：
+仓库内置两个演示剧本：
+
+- `scenarios/timecop_1924`：中文示例剧本
+- `scenarios/harbor_signal`：English demo scenario
+
+你也可以：
 
 - 在门户页导入其他剧本 zip
 - 在「AI 剧本工坊」从空白/现有剧本创建自己的剧本

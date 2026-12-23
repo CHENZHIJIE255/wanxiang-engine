@@ -19,6 +19,15 @@ test('health endpoint responds and portal renders', async ({ page, request }) =>
   expect(errors).toEqual([])
 })
 
+test('english locale renders portal without Chinese UI leakage', async ({ page }) => {
+  const errors = collectPageErrors(page)
+  await page.addInitScript(() => localStorage.setItem('lingdi.lang', 'en'))
+  await page.goto('/')
+  await expect(page.locator('.portal-screen')).toContainText('Scenario Library')
+  await expect(page.locator('.portal-screen')).not.toContainText('剧本库')
+  expect(errors).toEqual([])
+})
+
 test('editor and play views mount without runtime errors', async ({ page, request }) => {
   const errors = collectPageErrors(page)
   let draftId = null

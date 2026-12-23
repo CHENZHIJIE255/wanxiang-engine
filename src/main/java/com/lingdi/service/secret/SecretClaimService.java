@@ -2,14 +2,13 @@ package com.lingdi.service.secret;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.lingdi.entity.Actor;
 import com.lingdi.entity.ActorKind;
 import com.lingdi.entity.SaveState;
-import com.lingdi.repo.ActorRepo;
-import com.lingdi.service.ActorDirectory;
 import com.lingdi.service.StateData;
 import com.lingdi.service.knowledge.KnowledgeService;
 import com.lingdi.service.prompt.PromptLabels;
+import com.lingdi.service.read.ActorReader;
+import com.lingdi.service.read.ActorView;
 import com.lingdi.service.state.SaveStateData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -40,8 +39,7 @@ public class SecretClaimService {
     private static final int RECENT_TURNS = 3;
 
     private final ObjectMapper om;
-    private final ActorRepo actorRepo;
-    private final ActorDirectory actorDirectory;
+    private final ActorReader actorReader;
     private final KnowledgeService knowledgeService;
     private final SecretStateStore secretStateStore;
 
@@ -51,10 +49,10 @@ public class SecretClaimService {
         String input = playerInput == null ? "" : playerInput;
         if (input.isBlank()) return out;
         String playerId = st.getPlayerId();
-        Actor player = actorRepo.findById(playerId).orElse(null);
+        ActorView player = actorReader.find(playerId).orElse(null);
         if (player == null) return out;
         Set<String> authorized = knowledgeService.authorizedSecretIds(playerId, st);
-        List<Actor> valid = validIndividuals(st);
+        List<ActorView> valid = validIndividuals(st);
         int turn = SaveStateData.of(st).turnNo() + 1;
         for (Map<String, Object> secret : knowledgeService.allSecretDescriptors()) {
             String sid = str(secret.get("id"));
@@ -63,11 +61,11 @@ public class SecretClaimService {
             if (authorized.contains(sid)) continue; // 玩家确实知道该秘密：走正式暴露逻辑
             String hit = SecretMatcher.findHit(input, secret);
             if (hit == null) continue;
-            String ownerName = actorRepo.findById(ownerId).map(Actor::getName).orElse(ownerId);
+            String ownerName = actorReader.find(ownerId).map(ActorView::name).orElse(ownerId);
             List<String> heardBy = new ArrayList<>();
-            for (Actor observer : valid) {
-                if (observer.getId().equals(playerId)) continue;
-                if (KnowledgeService.perceivesPlayerActionFully(observer, playerId, facts)) heardBy.add(observer.getId());
+            for (ActorView observer : valid) {
+                if (observer.id().equals(playerId)) continue;
+                if (KnowledgeService.perceivesPlayerActionFullyView(observer, playerId, facts)) heardBy.add(observer.id());
             }
             Set<String> present = new LinkedHashSet<>(heardBy);
             present.add(playerId);
@@ -75,7 +73,7 @@ public class SecretClaimService {
             claim.put("id", "claim_" + randomSuffix());
             claim.put("turn", turn);
             claim.put("claimantId", playerId);
-            claim.put("claimantName", player.getName());
+            claim.put("claimantName", player.name());
             claim.put("targetSecretId", sid);
             claim.put("targetOwnerId", ownerId);
             claim.put("targetOwnerName", ownerName);
@@ -95,7 +93,7 @@ public class SecretClaimService {
             claim.put("authenticity", "unverified");
             out.add(claim);
             log.info(PromptLabels.get("secret_claim.001"),
-                    player.getName(), ownerName, sid);
+                    player.name(), ownerName, sid);
         }
         return out;
     }
@@ -255,12 +253,12 @@ public class SecretClaimService {
         return om.convertValue(m, om.getTypeFactory().constructMapType(LinkedHashMap.class, String.class, Object.class));
     }
 
-    private List<Actor> validIndividuals(SaveState st) {
+    private List<ActorView> validIndividuals(SaveState st) {
         Map<String, Object> status = SaveStateData.of(st).npcStatus();
-        List<Actor> out = new ArrayList<>();
-        for (Actor a : actorRepo.findAll()) {
-            if (a.getKind() != ActorKind.INDIVIDUAL) continue;
-            Object stv = status.get(a.getName());
+        List<ActorView> out = new ArrayList<>();
+        for (ActorView a : actorReader.allIndividuals()) {
+            if (a.kind() != ActorKind.INDIVIDUAL) continue;
+            Object stv = status.get(a.name());
             if ("captured".equals(stv) || "dead".equals(stv) || "left".equals(stv)) continue;
             out.add(a);
         }

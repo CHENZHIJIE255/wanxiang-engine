@@ -412,11 +412,22 @@ public class KnowledgeService {
 
     /** 该角色是否完整感知到了沈砚本回合的行动（只有 perceived_by 包含该角色、且对应玩家 fact 为 visible=full 才算） */
     public static boolean perceivesPlayerActionFully(Actor observer, String playerId, com.fasterxml.jackson.databind.JsonNode facts) {
-        if (observer == null || playerId == null || playerId.isBlank() || facts == null || !facts.isArray()) return false;
+        if (observer == null) return false;
+        return perceivesPlayerActionFully(observer.getId(), observer.getName(), playerId, facts);
+    }
+
+    public static boolean perceivesPlayerActionFullyView(ActorView observer, String playerId, com.fasterxml.jackson.databind.JsonNode facts) {
+        if (observer == null) return false;
+        return perceivesPlayerActionFully(observer.id(), observer.name(), playerId, facts);
+    }
+
+    private static boolean perceivesPlayerActionFully(String observerId, String observerName, String playerId,
+                                                       com.fasterxml.jackson.databind.JsonNode facts) {
+        if (playerId == null || playerId.isBlank() || facts == null || !facts.isArray()) return false;
         for (com.fasterxml.jackson.databind.JsonNode f : facts) {
             if (!playerId.equals(f.path("actor").asText(""))) continue;
             if (!"full".equals(f.path("visible").asText("full"))) continue;
-            if (perceivesFact(observer, f)) return true;
+            if (perceivesFact(observerId, observerName, f)) return true;
         }
         return false;
     }

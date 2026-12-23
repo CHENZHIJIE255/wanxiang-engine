@@ -573,7 +573,7 @@ export default {
     },
     "discardTitle": "Discard unsaved changes?",
     "discardConfirm": "Switching files or drafts will lose your unsaved edits.",
-    "langZh": "中文（zh-CN）",
+    "langZh": "Chinese (zh-CN)",
     "langEn": "English (en)",
     "deleteDraftTitle": "Delete Draft",
     "deleteDraftConfirm": "Delete draft \"{name}\"? This cannot be undone.",

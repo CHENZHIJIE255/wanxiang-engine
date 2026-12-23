@@ -62,6 +62,7 @@ mkdir -p "$STAGE/config" "$STAGE/scenarios" "$DIST"
 cp "$JAR" "$STAGE/lingdi-engine-${VERSION}.jar"
 cp -R "$JRE_SRC" "$STAGE/jre"
 cp -R scenarios/timecop_1924 "$STAGE/scenarios/timecop_1924"
+cp -R scenarios/harbor_signal "$STAGE/scenarios/harbor_signal"
 cp THIRD_PARTY_NOTICES.md "$STAGE/THIRD_PARTY_NOTICES.md"
 cp scripts/windows/application.example.yml "$STAGE/config/application.example.yml"
 sed -e "s/__JAR__/lingdi-engine-${VERSION}.jar/g" \
@@ -73,6 +74,9 @@ sed -e "s/__JAR__/lingdi-engine-${VERSION}.jar/g" \
 sed -e "s/__JAR__/lingdi-engine-${VERSION}.jar/g" \
     -e "s/__VERSION__/${VERSION}/g" \
     scripts/windows/README-Windows.txt > "$STAGE/README-Windows.txt"
+sed -e "s/__JAR__/lingdi-engine-${VERSION}.jar/g" \
+    -e "s/__VERSION__/${VERSION}/g" \
+    scripts/windows/README-Windows-en.txt > "$STAGE/README-Windows-en.txt"
 if [[ -f LICENSE ]]; then cp LICENSE "$STAGE/LICENSE"; fi
 
 COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"

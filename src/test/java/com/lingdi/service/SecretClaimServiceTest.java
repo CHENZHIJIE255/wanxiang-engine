@@ -9,6 +9,7 @@ import com.lingdi.entity.SaveState;
 import com.lingdi.repo.ActorRepo;
 import com.lingdi.service.knowledge.KnowledgeService;
 import com.lingdi.service.secret.SecretClaimService;
+import com.lingdi.service.read.DefaultActorReader;
 import com.lingdi.service.secret.SecretStateStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,23 +52,7 @@ class SecretClaimServiceTest {
             if (friend.getId().equals(id)) return java.util.Optional.of(friend);
             return java.util.Optional.empty();
         });
-        when(actorRepo.findAll()).thenReturn(List.of(hero, dealer, friend));
-        dir = mock(ActorDirectory.class);
-        when(dir.find(anyString())).thenAnswer(inv -> {
-            String k = inv.getArgument(0);
-            if (k == null) return null;
-            if (k.equals(hero.getId()) || k.equals(hero.getName())) return hero;
-            if (k.equals(dealer.getId()) || k.equals(dealer.getName())) return dealer;
-            if (k.equals(friend.getId()) || k.equals(friend.getName())) return friend;
-            return null;
-        });
-        when(dir.nameOf(anyString())).thenAnswer(inv -> {
-            String id = inv.getArgument(0);
-            if (hero.getId().equals(id)) return hero.getName();
-            if (dealer.getId().equals(id)) return dealer.getName();
-            if (friend.getId().equals(id)) return friend.getName();
-            return id;
-        });
+        when(actorRepo.findByKind(ActorKind.INDIVIDUAL)).thenReturn(List.of(hero, dealer, friend));
         knowledge = mock(KnowledgeService.class);
         Map<String, Object> secret = new LinkedHashMap<>();
         secret.put("id", "s_dealer_cop");
@@ -82,7 +67,7 @@ class SecretClaimServiceTest {
         hostile.put("attitude", "hostile");
         when(knowledge.impressionFor(friend.getId(), hero.getId())).thenReturn(trusted);
         when(knowledge.impressionFor(dealer.getId(), hero.getId())).thenReturn(hostile);
-        service = new SecretClaimService(om, actorRepo, dir, knowledge, new SecretStateStore());
+        service = new SecretClaimService(om, new DefaultActorReader(actorRepo), knowledge, new SecretStateStore());
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("turnNo", 0);
         data.put("npcStatus", new LinkedHashMap<>());
