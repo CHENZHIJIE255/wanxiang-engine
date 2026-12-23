@@ -7,6 +7,8 @@ import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.SaveState;
 import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.service.ActorDirectory;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.read.DefaultActorReader;
 import com.wanxiang.engine.service.PrivateMessageService;
 import com.wanxiang.engine.service.StateData;
@@ -34,7 +36,7 @@ class CharacterGoalServiceTest {
     private Actor mom;
     private Actor son;
     private Actor hero;
-    private ActorDirectory dir;
+    private ActorReader actorReader;
     private PrivateMessageService privateMessageService;
     private KnowledgeService knowledgeService;
     private ObserverTextSanitizer observerTextSanitizer;
@@ -46,37 +48,25 @@ class CharacterGoalServiceTest {
         mom = Actor.builder().id("c_mom").name("妈妈").kind(ActorKind.INDIVIDUAL).control(Control.AI).data(new HashMap<>()).build();
         son = Actor.builder().id("c_son").name("儿子").kind(ActorKind.INDIVIDUAL).control(Control.AI).data(new HashMap<>()).build();
         hero = Actor.builder().id("c_hero").name("沈砚").kind(ActorKind.INDIVIDUAL).control(Control.PLAYER).data(new HashMap<>()).build();
-        dir = mock(ActorDirectory.class);
-        when(dir.find(anyString())).thenAnswer(inv -> {
-            String k = inv.getArgument(0);
-            if (k == null) return null;
-            if (k.equals(mom.getId()) || k.equals(mom.getName())) return mom;
-            if (k.equals(son.getId()) || k.equals(son.getName())) return son;
-            if (k.equals(hero.getId()) || k.equals(hero.getName())) return hero;
-            return null;
-        });
-        when(dir.nameOf(anyString())).thenAnswer(inv -> {
-            String id = inv.getArgument(0);
-            if (mom.getId().equals(id)) return mom.getName();
-            if (son.getId().equals(id)) return son.getName();
-            if (hero.getId().equals(id)) return hero.getName();
-            return id;
-        });
-        when(dir.resolveActor(anyString())).thenAnswer(inv -> {
-            String k = inv.getArgument(0);
-            if (k != null && (k.equals(mom.getName()) || k.equals(mom.getId()))) return mom.getId();
-            return null;
-        });
+        ActorRepo readerRepo = mock(ActorRepo.class);
+        List<Actor> all = List.of(mom, son, hero);
+        when(readerRepo.findById(anyString())).thenAnswer(inv -> all.stream()
+                .filter(a -> a.getId().equals(inv.getArgument(0))).findFirst());
+        when(readerRepo.findByName(anyString())).thenAnswer(inv -> all.stream()
+                .filter(a -> a.getName().equals(inv.getArgument(0))).findFirst());
+        when(readerRepo.findAll()).thenReturn(all);
+        actorReader = new DefaultActorReader(readerRepo);
         privateMessageService = mock(PrivateMessageService.class);
         when(privateMessageService.isContactable(any(), anyString())).thenReturn(true);
         knowledgeService = mock(KnowledgeService.class);
-        when(knowledgeService.displayNameFor(any(), any())).thenAnswer(inv -> {
-            Actor subject = inv.getArgument(1);
-            return subject == null ? "" : subject.getName();
+        when(knowledgeService.displayNameForView(any(), any())).thenAnswer(inv -> {
+            ActorView subject = inv.getArgument(1);
+            return subject == null ? "" : subject.name();
         });
         observerTextSanitizer = mock(ObserverTextSanitizer.class);
-        when(observerTextSanitizer.sanitizeForObserver(any(), any(), anyString())).thenAnswer(inv -> inv.getArgument(2));
-        service = new CharacterGoalService(dir, privateMessageService, new CharacterGoalViewAssembler(dir, knowledgeService, observerTextSanitizer));
+        when(observerTextSanitizer.sanitizeForObserverView(any(), any(), anyString())).thenAnswer(inv -> inv.getArgument(2));
+        service = new CharacterGoalService(actorReader, privateMessageService,
+                new CharacterGoalViewAssembler(actorReader, knowledgeService, observerTextSanitizer));
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("turnNo", 0);
         data.put("npcStatus", new LinkedHashMap<>());
@@ -273,8 +263,8 @@ class CharacterGoalServiceTest {
 
     @Test
     void playerPublicProposalViewUsesPlayerPerspectiveNamesAndSanitizedText() {
-        when(knowledgeService.displayNameFor("c_hero", mom)).thenReturn("红围巾女人");
-        when(observerTextSanitizer.sanitizeForObserver(any(), any(), anyString()))
+        when(knowledgeService.displayNameForView(org.mockito.ArgumentMatchers.eq("c_hero"), any())).thenReturn("红围巾女人");
+        when(observerTextSanitizer.sanitizeForObserverView(any(), any(), anyString()))
                 .thenAnswer(inv -> ((String) inv.getArgument(2)).replace("真名", "化名"));
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("target", "妈妈");

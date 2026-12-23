@@ -1,9 +1,9 @@
 package com.wanxiang.engine.service.character;
 
-import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.SaveState;
-import com.wanxiang.engine.service.ActorDirectory;
 import com.wanxiang.engine.service.StateData;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
 import com.wanxiang.engine.service.knowledge.ObserverTextSanitizer;
 import com.wanxiang.engine.service.prompt.PromptLabels;
@@ -27,7 +27,7 @@ import static com.wanxiang.engine.service.character.CharacterGoalService.PROPOSA
 @RequiredArgsConstructor
 class CharacterGoalViewAssembler {
 
-    private final ActorDirectory actorDirectory;
+    private final ActorReader actorReader;
     private final KnowledgeService knowledgeService;
     private final ObserverTextSanitizer observerTextSanitizer;
 
@@ -144,7 +144,7 @@ class CharacterGoalViewAssembler {
 
     /** 玩家视角的提议：人名使用主角认知中的称呼，文本去掉主角尚未获知的隐藏真名/秘密 */
     Map<String, Object> proposalViewForPlayer(SaveState st, String playerId, Map<String, Object> p) {
-        Actor observer = actorDirectory.find(playerId);
+        ActorView observer = actorReader.find(playerId).orElse(null);
         Map<String, Object> out = new LinkedHashMap<>();
         for (String key : List.of("id", "from", "fromId", "to", "toId", "topic", "argument", "offer",
                 "suggestedGoal", "suggestedSteps", "evidence", "status", "decision", "condition",
@@ -153,18 +153,18 @@ class CharacterGoalViewAssembler {
             Object val = p.get(key);
             if (key.equals("from") || key.equals("to")) {
                 Object id = key.equals("from") ? p.get("fromId") : p.get("toId");
-                Actor a = id == null ? null : actorDirectory.find(String.valueOf(id));
+                ActorView a = id == null ? null : actorReader.find(String.valueOf(id)).orElse(null);
                 String shown = (a != null && observer != null)
-                        ? knowledgeService.displayNameFor(observer.getId(), a) : String.valueOf(val);
+                        ? knowledgeService.displayNameForView(observer.id(), a) : String.valueOf(val);
                 if (shown == null || shown.isBlank()) shown = String.valueOf(val);
-                if (observer != null) shown = observerTextSanitizer.sanitizeForObserver(st, observer, shown);
+                if (observer != null) shown = observerTextSanitizer.sanitizeForObserverView(st, observer, shown);
                 out.put(key, shown);
             } else if (val instanceof String text && observer != null) {
-                out.put(key, observerTextSanitizer.sanitizeForObserver(st, observer, text));
+                out.put(key, observerTextSanitizer.sanitizeForObserverView(st, observer, text));
             } else if (val instanceof List<?> list && observer != null) {
                 List<Object> cleaned = new ArrayList<>();
                 for (Object item : list) {
-                    cleaned.add(item instanceof String t ? observerTextSanitizer.sanitizeForObserver(st, observer, t) : item);
+                    cleaned.add(item instanceof String t ? observerTextSanitizer.sanitizeForObserverView(st, observer, t) : item);
                 }
                 out.put(key, cleaned);
             } else {
@@ -190,7 +190,7 @@ class CharacterGoalViewAssembler {
         if (st == null) return "";
         String playerId = st.getPlayerId() == null ? "" : st.getPlayerId();
         StringBuilder sb = new StringBuilder();
-        String pname = actorDirectory.nameOf(playerId);
+        String pname = playerId.isBlank() ? playerId : actorReader.find(playerId).map(ActorView::name).orElse(playerId);
         List<Map<String, Object>> goals = activeGoals(st, playerId);
         if (!goals.isEmpty()) {
             sb.append(PromptLabels.get("character_goal.040")).append(pname).append(PromptLabels.get("character_goal.041"));

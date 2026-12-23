@@ -3,10 +3,11 @@ package com.wanxiang.engine.service.character;
 import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.SaveState;
-import com.wanxiang.engine.service.ActorDirectory;
 import com.wanxiang.engine.service.PrivateMessageService;
 import com.wanxiang.engine.service.StateData;
 import com.wanxiang.engine.service.prompt.PromptLabels;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -46,7 +47,7 @@ public class CharacterGoalService {
 
     private static final String ID_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789";
 
-    private final ActorDirectory actorDirectory;
+    private final ActorReader actorReader;
     private final PrivateMessageService privateMessageService;
     private final CharacterGoalViewAssembler viewAssembler;
 
@@ -99,18 +100,18 @@ public class CharacterGoalService {
             if (p == null || out.size() >= MAX_PROPOSALS_PER_TURN) continue;
             String targetRaw = limit(str(p.get("target")), 80);
             if (targetRaw.isBlank()) continue;
-            Actor target = actorDirectory.find(targetRaw);
-            if (target == null || target.getKind() != ActorKind.INDIVIDUAL) {
+            ActorView target = actorReader.find(targetRaw).orElse(null);
+            if (target == null || target.kind() != ActorKind.INDIVIDUAL) {
                 log.info(PromptLabels.get("character_goal.001"), actor.getName(), targetRaw);
                 continue;
             }
-            if (target.getId().equals(actor.getId())) {
+            if (target.id().equals(actor.getId())) {
                 log.info(PromptLabels.get("character_goal.002"), actor.getName());
                 continue;
             }
-            String targetStatus = str(status.get(target.getName()));
+            String targetStatus = str(status.get(target.name()));
             if ("dead".equals(targetStatus) || "captured".equals(targetStatus)) {
-                log.info(PromptLabels.get("character_goal.003"), actor.getName(), target.getName());
+                log.info(PromptLabels.get("character_goal.003"), actor.getName(), target.name());
                 continue;
             }
             String topic = limit(str(p.get("topic")), 80);
@@ -118,18 +119,18 @@ public class CharacterGoalService {
             if (topic.isBlank()) topic = limit(suggestedGoal, 80);
             String argument = limit(str(p.get("argument")), 300);
             if (topic.isBlank() || argument.isBlank()) {
-                log.info(PromptLabels.get("character_goal.004"), actor.getName(), target.getName());
+                log.info(PromptLabels.get("character_goal.004"), actor.getName(), target.name());
                 continue;
             }
-            String key = target.getId() + "|" + norm(topic);
+            String key = target.id() + "|" + norm(topic);
             if (seen.contains(key)) {
-                log.info(PromptLabels.get("character_goal.005"), actor.getName(), target.getName(), topic);
+                log.info(PromptLabels.get("character_goal.005"), actor.getName(), target.name(), topic);
                 continue;
             }
             seen.add(key);
             Map<String, Object> m = new LinkedHashMap<>();
-            m.put("targetId", target.getId());
-            m.put("targetName", target.getName());
+            m.put("targetId", target.id());
+            m.put("targetName", target.name());
             m.put("topic", topic);
             m.put("argument", argument);
             m.put("offer", limit(str(p.get("offer")), 200));
@@ -417,25 +418,25 @@ public class CharacterGoalService {
     public Map<String, Object> submitPlayerProposal(SaveState st, Map<String, Object> body) {
         if (st == null) throw new IllegalStateException("No save found");
         String playerId = st.getPlayerId() == null ? "" : st.getPlayerId();
-        Actor player = actorDirectory.find(playerId);
+        ActorView player = actorReader.find(playerId).orElse(null);
         if (player == null) throw new IllegalStateException("Protagonist character not found");
         Map<String, Object> req = body == null ? Map.of() : body;
         String targetRaw = limit(str(req.get("target")), 80);
         if (targetRaw.isBlank()) throw new IllegalArgumentException("target is required");
-        Actor target = actorDirectory.find(targetRaw);
-        if (target == null || target.getKind() != ActorKind.INDIVIDUAL) {
+        ActorView target = actorReader.find(targetRaw).orElse(null);
+        if (target == null || target.kind() != ActorKind.INDIVIDUAL) {
             throw new IllegalArgumentException("Target character not found: " + targetRaw);
         }
-        if (target.getId().equals(playerId)) throw new IllegalArgumentException("Cannot send a proposal to yourself");
-        if (target.getControl() != com.wanxiang.engine.entity.Control.AI) {
-            throw new IllegalArgumentException("Proposal target must be an AI character: " + target.getName());
+        if (target.id().equals(playerId)) throw new IllegalArgumentException("Cannot send a proposal to yourself");
+        if (target.control() != com.wanxiang.engine.entity.Control.AI) {
+            throw new IllegalArgumentException("Proposal target must be an AI character: " + target.name());
         }
-        String statusVal = str(StateData.map(st, "npcStatus").get(target.getName()));
+        String statusVal = str(StateData.map(st, "npcStatus").get(target.name()));
         if ("dead".equals(statusVal) || "captured".equals(statusVal) || "left".equals(statusVal)) {
-            throw new IllegalArgumentException("Target character is not available: " + target.getName());
+            throw new IllegalArgumentException("Target character is not available: " + target.name());
         }
-        if (!privateMessageService.isContactable(st, target.getId())) {
-            throw new IllegalArgumentException("Target character is not a known contact: " + target.getName());
+        if (!privateMessageService.isContactable(st, target.id())) {
+            throw new IllegalArgumentException("Target character is not a known contact: " + target.name());
         }
         String topic = limit(str(req.get("topic")), 80);
         String suggestedGoal = limit(str(req.get("suggestedGoal")), 160);
@@ -447,10 +448,10 @@ public class CharacterGoalService {
         String evidence = limit(str(req.get("evidence")), 200);
         List<String> suggestedSteps = sanitizeSteps(req.get("suggestedSteps"), 6, 160);
         Map<String, Object> pending = StateData.map(st, PROPOSALS_KEY);
-        if (hasPendingSame(pending, playerId, target.getId(), topic)) {
+        if (hasPendingSame(pending, playerId, target.id(), topic)) {
             throw new IllegalArgumentException("A pending proposal with the same topic already exists");
         }
-        if (pendingTargetCount(pending, target.getId()) >= MAX_PENDING_PER_TARGET
+        if (pendingTargetCount(pending, target.id()) >= MAX_PENDING_PER_TARGET
                 || pendingCount(pending) >= MAX_PENDING_TOTAL) {
             throw new IllegalArgumentException("Too many pending proposals; wait for a response first");
         }
@@ -458,10 +459,10 @@ public class CharacterGoalService {
         String id = nextId("prop_", pending.keySet());
         Map<String, Object> proposal = new LinkedHashMap<>();
         proposal.put("id", id);
-        proposal.put("from", player.getName());
+        proposal.put("from", player.name());
         proposal.put("fromId", playerId);
-        proposal.put("to", target.getName());
-        proposal.put("toId", target.getId());
+        proposal.put("to", target.name());
+        proposal.put("toId", target.id());
         proposal.put("topic", topic);
         proposal.put("argument", argument);
         proposal.put("offer", offer);
@@ -475,7 +476,7 @@ public class CharacterGoalService {
         pending.put(id, proposal);
         st.getData().put(PROPOSALS_KEY, pending);
         List<String> notices = new ArrayList<>();
-        notices.add(player.getName() + PromptLabels.get("character_goal.012") + target.getName()
+        notices.add(player.name() + PromptLabels.get("character_goal.012") + target.name()
                 + PromptLabels.get("character_goal.013") + topic + PromptLabels.get("character_goal.014"));
         st.getData().put(NOTICES_KEY, notices);
         Map<String, Object> out = new LinkedHashMap<>();
@@ -490,7 +491,7 @@ public class CharacterGoalService {
     public Map<String, Object> decidePlayerProposal(SaveState st, String proposalId, Map<String, Object> body) {
         if (st == null) throw new IllegalStateException("No save found");
         String playerId = st.getPlayerId();
-        Actor player = playerId == null ? null : actorDirectory.find(playerId);
+        ActorView player = playerId == null ? null : actorReader.find(playerId).orElse(null);
         if (player == null) throw new IllegalStateException("Protagonist character not found");
         Map<String, Object> pending = StateData.map(st, PROPOSALS_KEY);
         Object raw = pending.get(proposalId);
@@ -515,7 +516,7 @@ public class CharacterGoalService {
         update.put("goalId", "");
         List<String> notices = new ArrayList<>();
         int turn = StateData.turnNo(st) + 1;
-        Map<String, Object> goal = resolveProposal(st, pending, proposalId, playerId, player.getName(), update, turn, notices, true);
+        Map<String, Object> goal = resolveProposal(st, pending, proposalId, playerId, player.name(), update, turn, notices, true);
         st.getData().put(NOTICES_KEY, notices);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("decided", true);
