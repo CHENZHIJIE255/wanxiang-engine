@@ -8,6 +8,7 @@ import com.wanxiang.engine.entity.EventActor;
 import com.wanxiang.engine.entity.SaveState;
 import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.repo.EventActorRepo;
+import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.read.DefaultActorReader;
 import com.wanxiang.engine.service.character.AgentResponseParser;
 import com.wanxiang.engine.service.character.CharacterAgentService;
@@ -27,6 +28,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -37,7 +39,8 @@ class PrivateMessageServiceTest {
     private Actor son;
     private Actor hero;
     private Actor locked;
-    private ActorDirectory dir;
+    private ActorRepo readerRepo;
+    private List<Actor> actors;
     private EventActorRepo eventActorRepo;
     private ActorLocationService actorLocationService;
     private KnowledgeService knowledgeService;
@@ -53,42 +56,29 @@ class PrivateMessageServiceTest {
         hero = Actor.builder().id("c_hero").name("沈砚").kind(ActorKind.INDIVIDUAL).control(Control.PLAYER).data(new HashMap<>()).build();
         locked = Actor.builder().id("c_locked").name("监狱的希特勒").kind(ActorKind.INDIVIDUAL).control(Control.AI)
                 .data(new HashMap<>(Map.of("known", true, "role", "在监狱服刑的政客"))).build();
-        dir = mock(ActorDirectory.class);
-        when(dir.find(anyString())).thenAnswer(inv -> {
-            String k = inv.getArgument(0);
-            if (k == null) return null;
-            if (k.equals(mom.getId()) || k.equals(mom.getName())) return mom;
-            if (k.equals(son.getId()) || k.equals(son.getName())) return son;
-            if (k.equals(hero.getId()) || k.equals(hero.getName())) return hero;
-            if (k.equals(locked.getId()) || k.equals(locked.getName())) return locked;
-            return null;
-        });
-        when(dir.resolveActor(anyString())).thenAnswer(inv -> {
-            String k = inv.getArgument(0);
-            if (k == null) return null;
-            if (k.equals(mom.getId()) || k.equals(mom.getName())) return mom.getId();
-            if (k.equals(son.getId()) || k.equals(son.getName())) return son.getId();
-            if (k.equals(hero.getId()) || k.equals(hero.getName())) return hero.getId();
-            if (k.equals(locked.getId()) || k.equals(locked.getName())) return locked.getId();
-            return null;
-        });
-        when(dir.findAll()).thenReturn(List.of(hero, mom, son, locked));
+        actors = new ArrayList<>(List.of(hero, mom, son, locked));
+        readerRepo = mock(ActorRepo.class);
+        when(readerRepo.findById(anyString())).thenAnswer(inv -> actors.stream()
+                .filter(a -> a.getId().equals(inv.getArgument(0))).findFirst());
+        when(readerRepo.findByName(anyString())).thenAnswer(inv -> actors.stream()
+                .filter(a -> a.getName().equals(inv.getArgument(0))).findFirst());
+        when(readerRepo.findAll()).thenAnswer(inv -> new ArrayList<>(actors));
         knowledgeValidator = mock(KnowledgeValidator.class);
-        when(knowledgeValidator.checkPromptLeak(any(), any(), any())).thenReturn(List.of());
+        when(knowledgeValidator.checkPromptLeakView(any(), any(), any())).thenReturn(List.of());
         eventActorRepo = mock(EventActorRepo.class);
         when(eventActorRepo.findByActorId(anyString())).thenReturn(List.of());
         when(eventActorRepo.findByEventId(anyString())).thenReturn(List.of());
         actorLocationService = mock(ActorLocationService.class);
         when(actorLocationService.currentPlayerRegionId(any())).thenReturn("");
-        when(actorLocationService.effectiveRegionId(any(), any())).thenReturn("");
+        when(actorLocationService.effectiveRegionIdView(any(), any())).thenReturn("");
         knowledgeService = mock(KnowledgeService.class);
-        when(knowledgeService.displayNameFor(any(), any())).thenAnswer(inv -> {
-            Actor subject = inv.getArgument(1);
-            return subject == null ? "" : subject.getName();
+        when(knowledgeService.displayNameForView(any(), any())).thenAnswer(inv -> {
+            ActorView subject = inv.getArgument(1);
+            return subject == null ? "" : subject.name();
         });
         observerTextSanitizer = mock(ObserverTextSanitizer.class);
-        when(observerTextSanitizer.sanitizeForObserver(any(), any(), anyString())).thenAnswer(inv -> inv.getArgument(2));
-        service = new PrivateMessageService(om, dir, knowledgeValidator, eventActorRepo, actorLocationService, knowledgeService, observerTextSanitizer);
+        when(observerTextSanitizer.sanitizeForObserverView(any(), any(), anyString())).thenAnswer(inv -> inv.getArgument(2));
+        service = new PrivateMessageService(om, new DefaultActorReader(readerRepo), knowledgeValidator, eventActorRepo, actorLocationService, knowledgeService, observerTextSanitizer);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("turnNo", 0);
         data.put("npcStatus", new LinkedHashMap<>());
@@ -220,7 +210,7 @@ class PrivateMessageServiceTest {
         assertThrows(IllegalArgumentException.class, () -> service.sendPlayerMessage(st, "", "喂"));
 
         // 目标不知道的受限知识不能通过玩家私聊绕过
-        when(knowledgeValidator.checkPromptLeak(any(), any(), any())).thenReturn(List.of("泄露未授权秘密"));
+        when(knowledgeValidator.checkPromptLeakView(any(), any(), any())).thenReturn(List.of("泄露未授权秘密"));
         assertThrows(IllegalArgumentException.class, () -> service.sendPlayerMessage(st, "妈妈", "这是不该被知道的秘密"));
         raw = (List<Map<String, Object>>) st.getData().get(PrivateMessageService.KEY);
         assertEquals(6, raw.size());
@@ -238,7 +228,7 @@ class PrivateMessageServiceTest {
                 List.of(Map.of("to", "沈砚", "text", "今晚见", "purpose", "question")));
         service.applyAgentOutputs(st, List.of(contribution(mom, safe)), 1);
         String mid = String.valueOf(service.pendingFor(st, "c_hero").get(0).get("id"));
-        when(knowledgeValidator.checkPromptLeak(any(), any(), any())).thenReturn(List.of("泄露未授权秘密"));
+        when(knowledgeValidator.checkPromptLeakView(any(), any(), any())).thenReturn(List.of("泄露未授权秘密"));
         assertThrows(IllegalArgumentException.class, () -> service.applyPlayerReply(st, mid, "我知道那个秘密"));
         assertEquals(1, service.pendingFor(st, "c_hero").size(), "被拒绝的回复不应消耗原消息");
     }
@@ -278,17 +268,14 @@ class PrivateMessageServiceTest {
                 .data(new HashMap<>(Map.of("known", true, "role", "本地线人"))).build();
         Actor remote = Actor.builder().id("c_remote").name("远程支援").kind(ActorKind.INDIVIDUAL).control(Control.AI)
                 .data(new HashMap<>(Map.of("known", true, "remote", true, "role", "远程支援"))).build();
-        when(dir.findAll()).thenReturn(List.of(hero, mom, son, locked, local, remote));
-        when(dir.find("c_local")).thenReturn(local);
-        when(dir.find("c_remote")).thenReturn(remote);
-        when(dir.isRemote(local)).thenReturn(false);
-        when(dir.isRemote(remote)).thenReturn(true);
+        actors.add(local);
+        actors.add(remote);
         when(actorLocationService.currentPlayerRegionId(any())).thenReturn("r_home");
-        when(actorLocationService.effectiveRegionId(any(), any())).thenAnswer(inv -> {
-            Actor a = inv.getArgument(1);
+        when(actorLocationService.effectiveRegionIdView(any(), any())).thenAnswer(inv -> {
+            ActorView a = inv.getArgument(1);
             if (a == null) return "";
-            if ("c_local".equals(a.getId())) return "r_home";
-            if ("c_locked".equals(a.getId())) return "r_prison";
+            if ("c_local".equals(a.id())) return "r_home";
+            if ("c_locked".equals(a.id())) return "r_prison";
             return "";
         });
         List<String> names = service.privateTargetsForPlayer(st).stream().map(m -> String.valueOf(m.get("name"))).toList();
@@ -299,8 +286,8 @@ class PrivateMessageServiceTest {
 
     @Test
     void playerPublicPrivateViewUsesKnownDisplayNameAndSanitizedText() {
-        when(knowledgeService.displayNameFor("c_hero", mom)).thenReturn("红围巾女人");
-        when(observerTextSanitizer.sanitizeForObserver(any(), any(), anyString()))
+        when(knowledgeService.displayNameForView(eq("c_hero"), any())).thenReturn("红围巾女人");
+        when(observerTextSanitizer.sanitizeForObserverView(any(), any(), anyString()))
                 .thenAnswer(inv -> ((String) inv.getArgument(2)).replace("真名", "化名"));
         List<Map<String, Object>> safe = service.sanitizeMessages(st, mom,
                 List.of(Map.of("to", "沈砚", "text", "真名相关的私聊", "purpose", "info")));

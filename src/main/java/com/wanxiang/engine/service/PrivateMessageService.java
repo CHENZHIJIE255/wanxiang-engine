@@ -12,7 +12,8 @@ import com.wanxiang.engine.service.knowledge.KnowledgeService;
 import com.wanxiang.engine.service.knowledge.KnowledgeValidator;
 import com.wanxiang.engine.service.knowledge.ObserverTextSanitizer;
 import com.wanxiang.engine.service.prompt.PromptLabels;
-import com.wanxiang.engine.service.state.ActorData;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.state.SaveStateData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -51,7 +52,7 @@ public class PrivateMessageService {
     private static final Set<String> PURPOSES = Set.of("proposal", "question", "info", "smalltalk", "ack");
 
     private final ObjectMapper om;
-    private final ActorDirectory actorDirectory;
+    private final ActorReader actorReader;
     private final KnowledgeValidator knowledgeValidator;
     private final EventActorRepo eventActorRepo;
     private final ActorLocationService actorLocationService;
@@ -68,13 +69,13 @@ public class PrivateMessageService {
             if (m == null || out.size() >= MAX_PER_ACTOR_TURN) continue;
             String targetRaw = limit(str(m.get("to") == null ? m.get("target") : m.get("to")), 80);
             if (targetRaw.isBlank()) continue;
-            Actor target = actorDirectory.find(targetRaw);
-            if (target == null || target.getKind() != ActorKind.INDIVIDUAL) {
+            ActorView target = actorReader.find(targetRaw).orElse(null);
+            if (target == null || target.kind() != ActorKind.INDIVIDUAL) {
                 log.info(PromptLabels.get("private_message.001"), actor.getName(), targetRaw);
                 continue;
             }
-            if (target.getId().equals(actor.getId())) continue;
-            String targetStatus = str(status.get(target.getName()));
+            if (target.id().equals(actor.getId())) continue;
+            String targetStatus = str(status.get(target.name()));
             if ("dead".equals(targetStatus) || "captured".equals(targetStatus) || "left".equals(targetStatus)) continue;
             String text = limit(str(m.get("text")), MAX_AI_TEXT_LEN);
             if (text.isBlank()) continue;
@@ -85,8 +86,8 @@ public class PrivateMessageService {
             else expectsReply = !("ack".equals(purpose) || "info".equals(purpose) && text.length() <= 12);
             if ("smalltalk".equals(purpose) || "ack".equals(purpose)) expectsReply = false;
             Map<String, Object> row = new LinkedHashMap<>();
-            row.put("targetId", target.getId());
-            row.put("targetName", target.getName());
+            row.put("targetId", target.id());
+            row.put("targetName", target.name());
             row.put("text", text);
             row.put("purpose", purpose);
             row.put("expectsReply", expectsReply);
@@ -103,8 +104,8 @@ public class PrivateMessageService {
             if (!"pending".equals(str(m.get("status")))) continue;
             // 玩家与角色之间的私聊（含玩家发起与玩家回复）不自动过期；仅 AI-AI 未回复消息会过期
             if (Boolean.TRUE.equals(m.get("playerChannel"))) continue;
-            Actor recipient = actorDirectory.find(str(m.get("toId")));
-            if (recipient != null && recipient.getControl() == Control.PLAYER) continue;
+            ActorView recipient = actorReader.find(str(m.get("toId"))).orElse(null);
+            if (recipient != null && recipient.control() == Control.PLAYER) continue;
             int created = StateData.num(m.get("turn"), turn);
             if (created < turn - 1) m.put("status", "expired");
         }
@@ -114,7 +115,7 @@ public class PrivateMessageService {
         }
         for (CharacterAgentService.AgentContribution c : contributions) {
             if (c == null || c.privateMessages() == null || c.privateMessages().isEmpty()) continue;
-            Actor from = actorDirectory.find(c.actorId());
+            ActorView from = actorReader.find(c.actorId()).orElse(null);
             if (from == null) continue;
             int added = 0;
             for (Map<String, Object> raw : c.privateMessages()) {
@@ -123,22 +124,22 @@ public class PrivateMessageService {
                 String toName = str(raw.get("targetName"));
                 String text = str(raw.get("text"));
                 if (toId.isBlank() || text.isBlank()) continue;
-                Actor to = actorDirectory.find(toId);
+                ActorView to = actorReader.find(toId).orElse(null);
                 if (to == null) continue;
-                String channelId = channelId(from.getId(), to.getId());
+                String channelId = channelId(from.id(), to.id());
                 if (isAiOnlyChannel(from, to) && aiMessageCount(messages, channelId, turn) >= MAX_AI_THREAD_MESSAGES) {
-                    log.info(PromptLabels.get("private_message.002"), channelId, from.getName(), to.getName());
+                    log.info(PromptLabels.get("private_message.002"), channelId, from.name(), to.name());
                     continue;
                 }
                 // 收件箱上限只约束 AI 收件人；主角与角色之间的私聊不做轮数/收件箱上限
-                if (to.getControl() != Control.PLAYER && pendingInboxCount(messages, toId) >= MAX_INBOX_PENDING) {
-                    log.info(PromptLabels.get("private_message.003"), from.getName(), to.getName());
+                if (to.control() != Control.PLAYER && pendingInboxCount(messages, toId) >= MAX_INBOX_PENDING) {
+                    log.info(PromptLabels.get("private_message.003"), from.name(), to.name());
                     continue;
                 }
                 // 收件人之前发给发送者的 pending 视为已被回复
                 for (Map<String, Object> old : messages) {
                     if ("pending".equals(str(old.get("status"))) && toId.equals(str(old.get("fromId")))
-                            && from.getId().equals(str(old.get("toId"))) && channelId.equals(str(old.get("channelId")))) {
+                            && from.id().equals(str(old.get("toId"))) && channelId.equals(str(old.get("channelId")))) {
                         old.put("status", "replied");
                         old.put("repliedTurn", turn);
                     }
@@ -146,10 +147,10 @@ public class PrivateMessageService {
                 Map<String, Object> msg = new LinkedHashMap<>();
                 msg.put("id", "pmsg_" + randomSuffix());
                 msg.put("channelId", channelId);
-                msg.put("fromId", from.getId());
-                msg.put("fromName", from.getName());
+                msg.put("fromId", from.id());
+                msg.put("fromName", from.name());
                 msg.put("toId", toId);
-                msg.put("toName", to.getName());
+                msg.put("toName", to.name());
                 msg.put("text", limit(text, MAX_AI_TEXT_LEN));
                 msg.put("purpose", str(raw.get("purpose")).isBlank() ? "info" : str(raw.get("purpose")));
                 msg.put("expectsReply", Boolean.TRUE.equals(raw.get("expectsReply")) || toBool(raw.get("expectsReply")));
@@ -235,23 +236,23 @@ public class PrivateMessageService {
     /** 玩家视角的待回复私聊：发送者按主角认知称呼显示，文本按主角知识边界清一次 */
     public List<Map<String, Object>> pendingForPlayer(SaveState st, String playerId) {
         List<Map<String, Object>> raw = pendingFor(st, playerId);
-        Actor observer = playerId == null || playerId.isBlank() ? null : actorDirectory.find(playerId);
+        ActorView observer = playerId == null || playerId.isBlank() ? null : actorReader.find(playerId).orElse(null);
         if (observer == null) return raw;
         List<Map<String, Object>> out = new ArrayList<>();
         for (Map<String, Object> m : raw) {
             Map<String, Object> v = new LinkedHashMap<>(m);
-            Actor from = actorDirectory.find(str(m.get("fromId")));
+            ActorView from = actorReader.find(str(m.get("fromId"))).orElse(null);
             if (from != null) v.put("fromName", shownName(st, observer, from, m.get("fromName")));
-            if (m.get("text") != null) v.put("text", observerTextSanitizer.sanitizeForObserver(st, observer, String.valueOf(m.get("text"))));
+            if (m.get("text") != null) v.put("text", observerTextSanitizer.sanitizeForObserverView(st, observer, String.valueOf(m.get("text"))));
             out.add(v);
         }
         return out;
     }
 
-    private String shownName(SaveState st, Actor observer, Actor subject, Object fallback) {
-        String shown = knowledgeService.displayNameFor(observer.getId(), subject);
+    private String shownName(SaveState st, ActorView observer, ActorView subject, Object fallback) {
+        String shown = knowledgeService.displayNameForView(observer.id(), subject);
         if (shown == null || shown.isBlank()) shown = fallback == null ? "" : String.valueOf(fallback);
-        return observerTextSanitizer.sanitizeForObserver(st, observer, shown);
+        return observerTextSanitizer.sanitizeForObserverView(st, observer, shown);
     }
 
     /** 玩家可发起私聊的联系人：队伍/临时同行者、主角已有认知关系、共同经历事件、已有私聊线程或提议往来的人；不含未接触的公开 NPC */
@@ -263,26 +264,26 @@ public class PrivateMessageService {
         SaveStateData stateData = SaveStateData.of(st);
         Map<String, Object> status = stateData.npcStatus();
         List<String> partyOrder = stateData.party();
-        List<Actor> contacts = new ArrayList<>();
-        for (Actor a : actorDirectory.findAll()) {
-            if (a == null || a.getKind() != ActorKind.INDIVIDUAL) continue;
-            if (playerId.equals(a.getId()) || !contactIds.contains(a.getId())) continue;
-            Object stv = status.get(a.getName());
+        List<ActorView> contacts = new ArrayList<>();
+        for (ActorView a : actorReader.all()) {
+            if (a == null || a.kind() != ActorKind.INDIVIDUAL) continue;
+            if (playerId.equals(a.id()) || !contactIds.contains(a.id())) continue;
+            Object stv = status.get(a.name());
             if ("dead".equals(stv) || "captured".equals(stv) || "left".equals(stv)) continue;
             contacts.add(a);
         }
         contacts.sort(Comparator
-                .comparingInt((Actor a) -> {
-                    int idx = partyOrder.indexOf(a.getId());
+                .comparingInt((ActorView a) -> {
+                    int idx = partyOrder.indexOf(a.id());
                     return idx >= 0 ? idx : Integer.MAX_VALUE;
                 })
-                .thenComparing(a -> a.getName() == null ? "" : a.getName()));
+                .thenComparing(a -> a.name() == null ? "" : a.name()));
         List<Map<String, Object>> out = new ArrayList<>();
-        Actor observer = actorDirectory.find(playerId);
-        for (Actor a : contacts) {
+        ActorView observer = actorReader.find(playerId).orElse(null);
+        for (ActorView a : contacts) {
             Map<String, Object> row = new LinkedHashMap<>();
-            row.put("name", observer == null ? a.getName() : shownName(st, observer, a, a.getName()));
-            String role = ActorData.of(a).role();
+            row.put("name", observer == null ? a.name() : shownName(st, observer, a, a.name()));
+            String role = a.role();
             if (!role.isBlank()) row.put("role", role);
             out.add(row);
         }
@@ -299,38 +300,37 @@ public class PrivateMessageService {
 
     private Set<String> contactableActorIds(SaveState st, String playerId) {
         Set<String> ids = new LinkedHashSet<>();
-        Actor player = actorDirectory.find(playerId);
+        ActorView player = actorReader.find(playerId).orElse(null);
         // 1) 队伍成员与临时同行者（含远程队友）
         ids.addAll(SaveStateData.of(st).party());
         Map<String, Object> partyStatus = SaveStateData.of(st).partyStatus();
         for (Map.Entry<String, Object> e : partyStatus.entrySet()) {
             if (e.getKey() == null || !(e.getValue() instanceof Map<?, ?> em)) continue;
             if (!"with".equals(String.valueOf(em.get("mode")))) continue;
-            Actor a = actorDirectory.find(e.getKey());
-            if (a != null) ids.add(a.getId());
+            ActorView a = actorReader.find(e.getKey()).orElse(null);
+            if (a != null) ids.add(a.id());
         }
         // 2) 主角自己的认知/关系种子
         if (player != null) {
-            ActorData playerData = ActorData.of(player);
-            for (Map<String, Object> r : playerData.relations()) {
+            for (Map<String, Object> r : player.data().relations()) {
                 if (r.get("subject") != null) {
-                    Actor a = actorDirectory.find(String.valueOf(r.get("subject")));
-                    if (a != null) ids.add(a.getId());
+                    ActorView a = actorReader.find(String.valueOf(r.get("subject"))).orElse(null);
+                    if (a != null) ids.add(a.id());
                 }
             }
-            for (String key : playerData.impressions().keySet()) {
-                Actor a = actorDirectory.find(key);
-                if (a != null) ids.add(a.getId());
+            for (String key : player.data().impressions().keySet()) {
+                ActorView a = actorReader.find(key).orElse(null);
+                if (a != null) ids.add(a.id());
             }
         }
         // 3) 已有私聊线程
         for (Map<String, Object> m : messageList(st, false)) {
             if (playerId.equals(str(m.get("fromId")))) {
-                Actor a = actorDirectory.find(str(m.get("toId")));
-                if (a != null) ids.add(a.getId());
+                ActorView a = actorReader.find(str(m.get("toId"))).orElse(null);
+                if (a != null) ids.add(a.id());
             } else if (playerId.equals(str(m.get("toId")))) {
-                Actor a = actorDirectory.find(str(m.get("fromId")));
-                if (a != null) ids.add(a.getId());
+                ActorView a = actorReader.find(str(m.get("fromId"))).orElse(null);
+                if (a != null) ids.add(a.id());
             }
         }
         // 4) 与主角有提议往来（发给主角或主角发给它）
@@ -341,8 +341,8 @@ public class PrivateMessageService {
             String toId = str(p.get("toId"));
             if (!playerId.equals(fromId) && !playerId.equals(toId)) continue;
             String otherId = playerId.equals(fromId) ? toId : fromId;
-            Actor a = actorDirectory.find(otherId);
-            if (a != null) ids.add(a.getId());
+            ActorView a = actorReader.find(otherId).orElse(null);
+            if (a != null) ids.add(a.id());
         }
         // 5) 与主角共同出现在同一条事件里（见过/接触过）
         try {
@@ -350,22 +350,22 @@ public class PrivateMessageService {
                 if (mine == null || mine.getEventId() == null) continue;
                 for (EventActor ea : eventActorRepo.findByEventId(mine.getEventId())) {
                     if (ea == null || ea.getActorId() == null || playerId.equals(ea.getActorId())) continue;
-                    Actor a = actorDirectory.find(ea.getActorId());
-                    if (a != null) ids.add(a.getId());
+                    ActorView a = actorReader.find(ea.getActorId()).orElse(null);
+                    if (a != null) ids.add(a.id());
                 }
             }
         } catch (Exception ignored) {
         }
         // 6) 同地区的公开已知角色，以及有远程联系手段的已知角色（例如远程技术支援）
         String playerRegion = actorLocationService.currentPlayerRegionId(st);
-        for (Actor a : actorDirectory.findAll()) {
-            if (a == null || a.getKind() != ActorKind.INDIVIDUAL || playerId.equals(a.getId())) continue;
-            boolean knownPublic = ActorData.of(a).known();
+        for (ActorView a : actorReader.all()) {
+            if (a == null || a.kind() != ActorKind.INDIVIDUAL || playerId.equals(a.id())) continue;
+            boolean knownPublic = a.known();
             if (!knownPublic) continue;
-            if (!playerRegion.isBlank() && playerRegion.equals(actorLocationService.effectiveRegionId(st, a))) {
-                ids.add(a.getId());
+            if (!playerRegion.isBlank() && playerRegion.equals(actorLocationService.effectiveRegionIdView(st, a))) {
+                ids.add(a.id());
             }
-            if (actorDirectory.isRemote(a)) ids.add(a.getId());
+            if (a.remote()) ids.add(a.id());
         }
         ids.remove(playerId);
         return ids;
@@ -375,22 +375,22 @@ public class PrivateMessageService {
     public Map<String, Object> sendPlayerMessage(SaveState st, String targetRaw, String text) {
         if (st == null) throw new IllegalStateException("No save found");
         String playerId = st.getPlayerId() == null ? "" : st.getPlayerId();
-        Actor player = actorDirectory.find(playerId);
+        ActorView player = actorReader.find(playerId).orElse(null);
         if (player == null) throw new IllegalStateException("Protagonist character not found");
         String key = limit(str(targetRaw), 80);
         if (key.isBlank()) throw new IllegalArgumentException("target is required");
-        Actor to = actorDirectory.find(key);
-        if (to == null || to.getKind() != ActorKind.INDIVIDUAL) {
+        ActorView to = actorReader.find(key).orElse(null);
+        if (to == null || to.kind() != ActorKind.INDIVIDUAL) {
             throw new IllegalArgumentException("Target character not found: " + key);
         }
-        if (to.getId().equals(playerId)) throw new IllegalArgumentException("Cannot send a private message to yourself");
+        if (to.id().equals(playerId)) throw new IllegalArgumentException("Cannot send a private message to yourself");
         Map<String, Object> status = SaveStateData.of(st).npcStatus();
-        String statusVal = str(status.get(to.getName()));
+        String statusVal = str(status.get(to.name()));
         if ("dead".equals(statusVal) || "captured".equals(statusVal) || "left".equals(statusVal)) {
-            throw new IllegalArgumentException("Target character is not available: " + to.getName());
+            throw new IllegalArgumentException("Target character is not available: " + to.name());
         }
-        if (!contactableActorIds(st, playerId).contains(to.getId())) {
-            throw new IllegalArgumentException("Target character is not a known contact: " + to.getName());
+        if (!contactableActorIds(st, playerId).contains(to.id())) {
+            throw new IllegalArgumentException("Target character is not a known contact: " + to.name());
         }
         String clean = limit(text, MAX_PLAYER_TEXT_LEN);
         if (clean.isBlank()) throw new IllegalArgumentException("message text is required");
@@ -398,7 +398,7 @@ public class PrivateMessageService {
         List<Map<String, Object>> messages = messageList(st, true);
         int turn = SaveStateData.of(st).turnNo() + 1;
         for (Map<String, Object> old : messages) {
-            if ("pending".equals(str(old.get("status"))) && to.getId().equals(str(old.get("fromId")))
+            if ("pending".equals(str(old.get("status"))) && to.id().equals(str(old.get("fromId")))
                     && playerId.equals(str(old.get("toId")))) {
                 old.put("status", "replied");
                 old.put("repliedTurn", turn);
@@ -406,11 +406,11 @@ public class PrivateMessageService {
         }
         Map<String, Object> msg = new LinkedHashMap<>();
         msg.put("id", "pmsg_" + randomSuffix());
-        msg.put("channelId", channelId(playerId, to.getId()));
+        msg.put("channelId", channelId(playerId, to.id()));
         msg.put("fromId", playerId);
-        msg.put("fromName", player.getName());
-        msg.put("toId", to.getId());
-        msg.put("toName", to.getName());
+        msg.put("fromName", player.name());
+        msg.put("toId", to.id());
+        msg.put("toName", to.name());
         msg.put("text", clean);
         msg.put("purpose", "info");
         msg.put("expectsReply", true);
@@ -441,9 +441,9 @@ public class PrivateMessageService {
         if (target == null || !"pending".equals(str(target.get("status"))) || !playerId.equals(str(target.get("toId")))) {
             throw new IllegalArgumentException("Private message not found or already answered: " + messageId);
         }
-        Actor player = actorDirectory.find(playerId);
+        ActorView player = actorReader.find(playerId).orElse(null);
         if (player == null) throw new IllegalStateException("Protagonist character not found");
-        Actor other = actorDirectory.find(str(target.get("fromId")));
+        ActorView other = actorReader.find(str(target.get("fromId"))).orElse(null);
         if (other == null) throw new IllegalArgumentException("Sender character not found");
         ensureNoLeak(st, other, clean);
         int turn = SaveStateData.of(st).turnNo() + 1;
@@ -451,11 +451,11 @@ public class PrivateMessageService {
         target.put("repliedTurn", turn);
         Map<String, Object> reply = new LinkedHashMap<>();
         reply.put("id", "pmsg_" + randomSuffix());
-        reply.put("channelId", channelId(playerId, other.getId()));
+        reply.put("channelId", channelId(playerId, other.id()));
         reply.put("fromId", playerId);
-        reply.put("fromName", player.getName());
-        reply.put("toId", other.getId());
-        reply.put("toName", other.getName());
+        reply.put("fromName", player.name());
+        reply.put("toId", other.id());
+        reply.put("toName", other.name());
         reply.put("text", clean);
         reply.put("purpose", "info");
         reply.put("expectsReply", true);
@@ -472,10 +472,10 @@ public class PrivateMessageService {
         return out;
     }
 
-    private void ensureNoLeak(SaveState st, Actor target, String text) {
-        List<String> leaks = knowledgeValidator.checkPromptLeak(st, target, text);
+    private void ensureNoLeak(SaveState st, ActorView target, String text) {
+        List<String> leaks = knowledgeValidator.checkPromptLeakView(st, target, text);
         if (leaks != null && !leaks.isEmpty()) {
-            log.warn(PromptLabels.get("private_message.004"), target.getId(), String.join(PromptLabels.get("private_message.005"), leaks));
+            log.warn(PromptLabels.get("private_message.004"), target.id(), String.join(PromptLabels.get("private_message.005"), leaks));
             throw new IllegalArgumentException("Private message contains restricted knowledge the recipient cannot know");
         }
     }
@@ -531,8 +531,8 @@ public class PrivateMessageService {
         return count;
     }
 
-    private static boolean isAiOnlyChannel(Actor from, Actor to) {
-        return from.getControl() != Control.PLAYER && to.getControl() != Control.PLAYER;
+    private static boolean isAiOnlyChannel(ActorView from, ActorView to) {
+        return from.control() != Control.PLAYER && to.control() != Control.PLAYER;
     }
 
     public static String channelId(String aId, String bId) {

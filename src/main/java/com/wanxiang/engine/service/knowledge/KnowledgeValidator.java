@@ -60,11 +60,25 @@ public class KnowledgeValidator {
         return checkLeak(st, observer, text, extraAuthorized);
     }
 
+    /** 视图入口：读路径已持有 ActorView 观察者时使用 */
+    public List<String> checkPromptLeakView(SaveState st, ActorView observer, String text) {
+        return checkPromptLeakView(st, observer, text, Set.of());
+    }
+
+    public List<String> checkPromptLeakView(SaveState st, ActorView observer, String text, Set<String> extraAuthorized) {
+        if (observer == null || text == null || text.isBlank()) return List.of();
+        String observerId = observer.id();
+        Set<String> authorized = new LinkedHashSet<>(knowledgeService.authorizedSecretIds(observerId, st));
+        if (extraAuthorized != null) authorized.addAll(extraAuthorized);
+        List<Map<String, Object>> allSecrets = knowledgeService.allSecretDescriptors();
+        String allowedCorpusNorm = KnowledgeLeakPolicy.allowedCorpusNormalizedView(
+                knowledgeService, actorReader, observerId, observer, authorized, allSecrets);
+        return checkLeakText(st, observerId, text, authorized, allSecrets, allowedCorpusNorm);
+    }
+
     private List<String> checkLeak(SaveState st, Actor observer, String text, Set<String> extraAuthorized) {
-        List<String> out = new ArrayList<>();
-        if (observer == null || text == null || text.isBlank()) return out;
+        if (observer == null || text == null || text.isBlank()) return List.of();
         String observerId = observer.getId();
-        String normalizedText = SecretMatcher.normalize(text);
         Set<String> authorized = new LinkedHashSet<>(knowledgeService.authorizedSecretIds(observerId, st));
         if (extraAuthorized != null) authorized.addAll(extraAuthorized);
         List<Map<String, Object>> allSecrets = knowledgeService.allSecretDescriptors();
@@ -72,6 +86,14 @@ public class KnowledgeValidator {
         // prompt 是引擎按角色切片拼装的，这些词出现在 prompt 里不算泄密，不能整段裸扫全拦。
         String allowedCorpusNorm = KnowledgeLeakPolicy.allowedCorpusNormalized(
                 knowledgeService, actorReader, observerId, observer, authorized, allSecrets);
+        return checkLeakText(st, observerId, text, authorized, allSecrets, allowedCorpusNorm);
+    }
+
+    private List<String> checkLeakText(SaveState st, String observerId, String text,
+                                       Set<String> authorized, List<Map<String, Object>> allSecrets,
+                                       String allowedCorpusNorm) {
+        List<String> out = new ArrayList<>();
+        String normalizedText = SecretMatcher.normalize(text);
 
         for (Map<String, Object> secret : allSecrets) {
             String sid = String.valueOf(secret.get("id"));
