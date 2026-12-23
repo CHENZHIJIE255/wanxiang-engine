@@ -158,6 +158,34 @@ scripts/package-windows.sh
 - 在「AI 剧本工坊」从空白/现有剧本创建自己的剧本
 - 通过 AI 助手辅助生成、校验、试玩和发布
 
+## 验证下载文件
+
+Release 资产旁附有 `.sha256` 校验文件，可验证下载文件是否完整：
+
+```powershell
+# Windows PowerShell
+Get-FileHash .\Wanxiang-Engine-0.1.0-Windows.zip -Algorithm SHA256
+```
+
+```bash
+# Linux / macOS
+sha256sum -c Wanxiang-Engine-0.1.0-Windows.zip.sha256
+```
+
+后续版本在公开仓库通过 GitHub Actions 构建时会生成 Artifact Attestation，可使用 GitHub CLI 验证构建来源：
+
+```bash
+gh attestation verify Wanxiang-Engine-0.1.0-Windows.zip -R CHENZHIJIE255/lingdi-engine
+```
+
+也可以从源码自行构建：
+
+```bash
+git checkout v0.1.0
+cd web && npm ci && npm run build && cd ..
+mvn -q -DskipTests package
+```
+
 ## 第三方依赖
 
 第三方组件与许可证信息见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
