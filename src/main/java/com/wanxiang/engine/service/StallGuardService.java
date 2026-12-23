@@ -1,10 +1,11 @@
 package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.SaveState;
 import com.wanxiang.engine.service.prompt.PromptLabels;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -30,7 +31,7 @@ public class StallGuardService {
             "refused", "refuse", "denied", "deny", "blocked", "blocking", "not allowed",
             "did not open", "didn't open", "not open", "won't hand", "will not hand", "held the ledger");
 
-    private final ActorDirectory actorDirectory;
+    private final ActorReader actorReader;
 
     /** 回合结束时调用：根据本回合玩家输入与事实层结果更新卡死计数 */
     public void recordTurn(SaveState st, String input, String narration, JsonNode facts, JsonNode deltas) {
@@ -50,13 +51,13 @@ public class StallGuardService {
                 repeat = 1;
             }
         }
-        Actor blocked = detectBlockedActor(st, facts);
+        ActorView blocked = detectBlockedActor(st, facts);
         int streak;
         if (blocked != null) {
             String prevId = str(guard.get("lastBlockedActorId"));
-            streak = blocked.getId().equals(prevId) ? num(guard.get("blockedStreak"), 0) + 1 : 1;
-            guard.put("lastBlockedActorId", blocked.getId());
-            guard.put("lastBlockedActorName", blocked.getName() == null ? "" : blocked.getName());
+            streak = blocked.id().equals(prevId) ? num(guard.get("blockedStreak"), 0) + 1 : 1;
+            guard.put("lastBlockedActorId", blocked.id());
+            guard.put("lastBlockedActorName", blocked.name() == null ? "" : blocked.name());
         } else {
             streak = 0;
             guard.put("lastBlockedActorId", "");
@@ -108,16 +109,16 @@ public class StallGuardService {
         return d + PromptLabels.get("stall_guard.038");
     }
 
-    private Actor detectBlockedActor(SaveState st, JsonNode facts) {
+    private ActorView detectBlockedActor(SaveState st, JsonNode facts) {
         if (facts == null || !facts.isArray()) return null;
         String playerId = st.getPlayerId();
         for (JsonNode f : facts) {
             if (f == null || !f.isObject()) continue;
             String actorKey = f.path("actor").asText("").trim();
             if (actorKey.isBlank()) continue;
-            Actor a = actorDirectory.find(actorKey);
+            ActorView a = actorReader.find(actorKey).orElse(null);
             if (a == null) continue;
-            if (a.getId().equals(playerId) || a.getControl() == Control.PLAYER) continue;
+            if (a.id().equals(playerId) || a.control() == Control.PLAYER) continue;
             String text = f.path("did").asText("") + " " + f.path("result").asText("")
                     + " " + f.path("player_sees").asText("");
             if (containsRefusal(text)) return a;

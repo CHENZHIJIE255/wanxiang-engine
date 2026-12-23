@@ -5,7 +5,9 @@ import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.service.ActorDirectory;
+import com.wanxiang.engine.service.read.DefaultActorReader;
 import com.wanxiang.engine.service.PrivateMessageService;
 import com.wanxiang.engine.service.StateData;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
@@ -18,6 +20,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -202,7 +205,9 @@ class CharacterGoalServiceTest {
     @Test
     @SuppressWarnings("unchecked")
     void repeatedProposalAndRejectDoNotChangeGoalAndParserReadsNewFields() {
-        AgentResponseParser parser = new AgentResponseParser(om, dir);
+        ActorRepo parserRepo = mock(ActorRepo.class);
+        when(parserRepo.findById("c_mom")).thenReturn(Optional.of(mom));
+        AgentResponseParser parser = new AgentResponseParser(om, new DefaultActorReader(parserRepo));
         String raw = """
                 {"actor":"c_mom","speech":"去市里读书吧","action":"递过报名表",
                  "influence_proposals":[{"target":"c_son","topic":"转校","argument":"市里学校更好","suggestedGoal":"转学","suggestedSteps":["准备材料"]}],

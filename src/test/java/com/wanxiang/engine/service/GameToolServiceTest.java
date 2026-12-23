@@ -12,7 +12,10 @@ import com.wanxiang.engine.entity.Memory;
 import com.wanxiang.engine.entity.SaveState;
 import com.wanxiang.engine.repo.EventActorRepo;
 import com.wanxiang.engine.repo.EventRepo;
+import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.repo.MemoryRepo;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.DefaultActorReader;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -21,6 +24,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -33,7 +37,7 @@ class GameToolServiceTest {
     private EventRepo eventRepo;
     private EventActorRepo eventActorRepo;
     private MemoryRepo memoryRepo;
-    private ActorDirectory dir;
+    private ActorReader actorReader;
     private GameToolService service;
     private SaveState st;
     private Actor hero;
@@ -44,9 +48,13 @@ class GameToolServiceTest {
         eventRepo = mock(EventRepo.class);
         eventActorRepo = mock(EventActorRepo.class);
         memoryRepo = mock(MemoryRepo.class);
-        dir = mock(ActorDirectory.class);
-        when(dir.find("沈砚")).thenReturn(hero);
-        when(dir.find("c_hero")).thenReturn(hero);
+        Actor npc = Actor.builder().id("c_6m3x9q2t").name("周铎").kind(ActorKind.INDIVIDUAL).control(Control.AI).data(new HashMap<>()).build();
+        ActorRepo actorRepo = mock(ActorRepo.class);
+        when(actorRepo.findById("c_hero")).thenReturn(Optional.of(hero));
+        when(actorRepo.findByName("沈砚")).thenReturn(Optional.of(hero));
+        when(actorRepo.findById("c_6m3x9q2t")).thenReturn(Optional.of(npc));
+        when(actorRepo.findByName("周铎")).thenReturn(Optional.of(npc));
+        actorReader = new DefaultActorReader(actorRepo);
         when(eventRepo.findAllByOrderByDayDescHourDescMinuteDesc()).thenReturn(List.of(
                 Event.builder().id("e2").day(1).hour(9).minute(5).summary("火车站发现时间残留").importance(0.5).build(),
                 Event.builder().id("e1").day(1).hour(8).minute(10).summary("报摊扫描").importance(0.5).build()));
@@ -56,7 +64,6 @@ class GameToolServiceTest {
                         .note("红围巾女人问过支线车次").subjectIds(",c_hero,").keywords("红围巾,车次").build(),
                 Memory.builder().id("m2").actorId("c_6m3x9q2t").day(1).hour(8).minute(10).salience(0.5).emotion("专注")
                         .note("收到扫描读数").subjectIds(",c_other,").build()));
-        when(dir.find("周铎")).thenReturn(Actor.builder().id("c_6m3x9q2t").name("周铎").kind(ActorKind.INDIVIDUAL).control(Control.AI).data(new HashMap<>()).build());
         Map<String, Object> data = new LinkedHashMap<>();
         Map<String, Object> props = new LinkedHashMap<>();
         Map<String, Object> p1 = new LinkedHashMap<>();
@@ -70,7 +77,7 @@ class GameToolServiceTest {
         props.put("prop_1", p1); props.put("prop_2", p2);
         data.put("pendingProposals", props);
         st = SaveState.builder().slot("slot1").day(1).hour(9).minute(0).playerId("c_hero").data(data).build();
-        service = new GameToolService(eventRepo, eventActorRepo, memoryRepo, dir);
+        service = new GameToolService(eventRepo, eventActorRepo, memoryRepo, actorReader);
     }
 
     @Test

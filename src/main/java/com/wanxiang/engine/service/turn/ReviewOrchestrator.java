@@ -6,7 +6,6 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.wanxiang.engine.ai.LlmRuntimeConfig;
 import com.wanxiang.engine.entity.SaveState;
-import com.wanxiang.engine.service.ActorDirectory;
 import com.wanxiang.engine.service.WanxiangTaskExecutor;
 import com.wanxiang.engine.service.LlmGateway;
 import com.wanxiang.engine.service.SideQuestService;
@@ -15,6 +14,8 @@ import com.wanxiang.engine.service.character.CharacterGoalService;
 import com.wanxiang.engine.service.context.ContextBudgetService;
 import com.wanxiang.engine.service.context.ContextBuilder;
 import com.wanxiang.engine.service.prompt.PromptLabels;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.scenario.ScenarioPromptService;
 import com.wanxiang.engine.service.secret.SecretClaimService;
 import com.wanxiang.engine.support.LogRedactor;
@@ -47,13 +48,14 @@ public class ReviewOrchestrator {
     private final CharacterGoalService characterGoalService;
     private final SecretClaimService secretClaimService;
     private final StallGuardService stallGuardService;
-    private final ActorDirectory actorDirectory;
+    private final ActorReader actorReader;
     private final WanxiangTaskExecutor taskExecutor;
 
     /** 返回合并后的审校结果；两个必需小组都必须返回合法对象，任一缺失/非法或 pass=false 即由审校阶段阻断本回合。 */
     public JsonNode review(SaveState st, String input, String narration, JsonNode options,
                            JsonNode deltas, JsonNode facts) {
-        String protagonist = actorDirectory.nameOf(st == null ? null : st.getPlayerId());
+        String playerId = st == null ? null : st.getPlayerId();
+        String protagonist = playerId == null ? "" : actorReader.find(playerId).map(ActorView::name).orElse(playerId);
         String sysKnowledge = scenarioPromptService.append("review",
                 scenarioPromptService.loadPrompt("review_knowledge.txt"), protagonist);
         String sysNarrative = scenarioPromptService.append("review",

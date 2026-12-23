@@ -5,10 +5,14 @@ import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.DefaultActorReader;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -28,17 +32,13 @@ class StallGuardServiceTest {
                 .locationId("loc").playerId("c_hero").data(data).build();
     }
 
-    private ActorDirectory directory() {
+    private ActorReader reader() {
         Actor hero = Actor.builder().id("c_hero").name("Hero").kind(ActorKind.INDIVIDUAL).control(Control.PLAYER).data(new LinkedHashMap<>()).build();
         Actor npc = Actor.builder().id("c_npc").name("Maier").kind(ActorKind.INDIVIDUAL).control(Control.AI).data(new LinkedHashMap<>()).build();
-        ActorDirectory dir = mock(ActorDirectory.class);
-        when(dir.find(anyString())).thenAnswer(inv -> {
-            String key = inv.getArgument(0);
-            if ("c_hero".equals(key) || "Hero".equals(key)) return hero;
-            if ("c_npc".equals(key) || "Maier".equals(key)) return npc;
-            return null;
-        });
-        return dir;
+        ActorRepo repo = mock(ActorRepo.class);
+        when(repo.findById("c_hero")).thenReturn(Optional.of(hero));
+        when(repo.findById("c_npc")).thenReturn(Optional.of(npc));
+        return new DefaultActorReader(repo);
     }
 
     private String refusalFacts(String actor) throws Exception {
@@ -49,7 +49,7 @@ class StallGuardServiceTest {
 
     @Test
     void repeatedRefusalActivatesAntiStallDirective() throws Exception {
-        StallGuardService svc = new StallGuardService(directory());
+        StallGuardService svc = new StallGuardService(reader());
         SaveState st = save();
         String facts = refusalFacts("c_npc");
         svc.recordTurn(st, "请把登记簿翻开给我看", null, om.readTree(facts), om.readTree("{}"));
@@ -65,7 +65,7 @@ class StallGuardServiceTest {
 
     @Test
     void differentInputAndProgressDeactivates() throws Exception {
-        StallGuardService svc = new StallGuardService(directory());
+        StallGuardService svc = new StallGuardService(reader());
         SaveState st = save();
         String facts = refusalFacts("c_npc");
         svc.recordTurn(st, "same action", null, om.readTree(facts), om.readTree("{}"));

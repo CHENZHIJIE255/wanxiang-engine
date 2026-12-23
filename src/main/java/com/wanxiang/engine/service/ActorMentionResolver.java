@@ -28,6 +28,10 @@ public class ActorMentionResolver {
         return firstIndex(text, actor) >= 0;
     }
 
+    public boolean mentions(String text, ActorView actor) {
+        return firstIndex(text, actor) >= 0;
+    }
+
     /** 返回在 text 中出现的角色（按首次出现位置排序，同一角色只返回一次）。 */
     public List<Actor> mentionedActors(String text, Collection<Actor> actors) {
         if (text == null || text.isBlank() || actors == null || actors.isEmpty()) return List.of();
@@ -101,6 +105,11 @@ public class ActorMentionResolver {
     }
 
     public int firstIndex(String text, Actor actor) {
+        if (text == null || text.isBlank() || actor == null) return -1;
+        return firstIndexLower(text.toLowerCase(Locale.ROOT), actor);
+    }
+
+    public int firstIndex(String text, ActorView actor) {
         if (text == null || text.isBlank() || actor == null) return -1;
         return firstIndexLower(text.toLowerCase(Locale.ROOT), actor);
     }

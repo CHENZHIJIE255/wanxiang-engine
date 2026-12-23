@@ -1,8 +1,9 @@
 package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.ActorKind;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -27,7 +28,7 @@ public class MemoryMetadataService {
             "但是", "如果", "然后", "什么", "怎么", "没有", "可以", "已经", "一个", "不是", "就是",
             "还是", "只是", "关于", "进行", "自己", "对方");
 
-    private final ActorDirectory actorDirectory;
+    private final ActorReader actorReader;
     private final ActorMentionResolver mentionMatcher;
 
     public String subjectIds(String ownerActorId, String text, JsonNode noteNode) {
@@ -39,11 +40,11 @@ public class MemoryMetadataService {
         }
         String haystack = text == null ? "" : text;
         if (!haystack.isBlank()) {
-            for (Actor a : actorDirectory.findAll()) {
-                if (a == null || a.getId() == null || a.getId().equals(ownerActorId)) continue;
-                if (a.getKind() != ActorKind.INDIVIDUAL) continue;
+            for (ActorView a : actorReader.allIndividuals()) {
+                if (a == null || a.id() == null || a.id().equals(ownerActorId)) continue;
+                if (a.kind() != ActorKind.INDIVIDUAL) continue;
                 if (mentionMatcher.mentions(haystack, a)) {
-                    ids.add(a.getId());
+                    ids.add(a.id());
                     if (ids.size() >= MAX_SUBJECTS) break;
                 }
             }
@@ -116,8 +117,8 @@ public class MemoryMetadataService {
 
     private void addExplicitSubject(Set<String> ids, String ownerActorId, String raw) {
         if (raw == null || raw.isBlank() || ids.size() >= MAX_SUBJECTS) return;
-        Actor a = actorDirectory.find(raw.trim());
-        if (a != null && a.getId() != null && !a.getId().equals(ownerActorId)) ids.add(a.getId());
+        ActorView a = actorReader.find(raw.trim()).orElse(null);
+        if (a != null && a.id() != null && !a.id().equals(ownerActorId)) ids.add(a.id());
     }
 
     private static void addKeyword(Set<String> out, String raw) {

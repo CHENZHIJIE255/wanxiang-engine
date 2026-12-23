@@ -1,6 +1,8 @@
 package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.read.DefaultActorReader;
 import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
@@ -10,6 +12,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
@@ -18,8 +21,8 @@ import static org.mockito.Mockito.when;
 class MemoryMetadataServiceTest {
 
     private final ObjectMapper om = new ObjectMapper();
-    private final ActorDirectory directory = mock(ActorDirectory.class);
-    private final MemoryMetadataService service = new MemoryMetadataService(directory, new ActorMentionResolver());
+    private final ActorRepo repo = mock(ActorRepo.class);
+    private final MemoryMetadataService service = new MemoryMetadataService(new DefaultActorReader(repo), new ActorMentionResolver());
 
     @Test
     void resolvesExplicitSubjectsAndMatchesAliasesCaseInsensitively() throws Exception {
@@ -30,9 +33,9 @@ class MemoryMetadataServiceTest {
                 "aliases", List.of("Scarlet"))));
         Actor bob = actor("c_bob", "Bob");
         Actor single = actor("c_lin", "林");
-        when(directory.findAll()).thenReturn(List.of(alice, bob, single));
-        when(directory.find("Bob")).thenReturn(bob);
-        when(directory.find("c_bob")).thenReturn(bob);
+        when(repo.findByKind(ActorKind.INDIVIDUAL)).thenReturn(List.of(alice, bob, single));
+        when(repo.findByName("Bob")).thenReturn(Optional.of(bob));
+        when(repo.findById("c_bob")).thenReturn(Optional.of(bob));
 
         var noteNode = om.readTree("{\"subjects\":[\"Bob\",\"missing\"],\"keywords\":[\"K1\",\"k2\"]}");
         String subjectIds = service.subjectIds(owner.getId(), "ALICE met RED SCARF; 树林里没有人", noteNode);
@@ -56,7 +59,7 @@ class MemoryMetadataServiceTest {
             if (i == 0) a.getData().put("publicInfo", new HashMap<>(Map.of("aliases", List.of("披风客"))));
             actors.add(a);
         }
-        when(directory.findAll()).thenReturn(actors);
+        when(repo.findByKind(ActorKind.INDIVIDUAL)).thenReturn(actors);
         String text = "披风客 " + String.join(" ", actors.stream().map(Actor::getName).toList());
         List<String> ids = MemoryMetadataService.parseSubjectIds(service.subjectIds(owner.getId(), text, null));
         assertTrue(ids.contains("c_a0"), "应读取 publicInfo.aliases");

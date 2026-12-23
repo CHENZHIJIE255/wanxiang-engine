@@ -1,7 +1,6 @@
 package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.Event;
 import com.wanxiang.engine.entity.Memory;
 import com.wanxiang.engine.entity.SaveState;
@@ -9,6 +8,8 @@ import com.wanxiang.engine.repo.EventActorRepo;
 import com.wanxiang.engine.repo.EventRepo;
 import com.wanxiang.engine.repo.MemoryRepo;
 import com.wanxiang.engine.service.prompt.PromptLabels;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -33,7 +34,7 @@ public class GameToolService {
     private final EventRepo eventRepo;
     private final EventActorRepo eventActorRepo;
     private final MemoryRepo memoryRepo;
-    private final ActorDirectory actorDirectory;
+    private final ActorReader actorReader;
 
     public String execute(SaveState st, String name, JsonNode args) {
         String tool = name == null ? "" : name.trim();
@@ -55,10 +56,10 @@ public class GameToolService {
         int limit = clampLimit(args, 3);
         Set<String> actorEventIds = null;
         if (!actorRaw.isBlank()) {
-            Actor actor = actorDirectory.find(actorRaw);
+            ActorView actor = actorReader.find(actorRaw).orElse(null);
             if (actor == null) return PromptLabels.get("game_tool.012");
             actorEventIds = new LinkedHashSet<>();
-            for (var ea : eventActorRepo.findByActorId(actor.getId())) {
+            for (var ea : eventActorRepo.findByActorId(actor.id())) {
                 if (ea != null && ea.getEventId() != null) actorEventIds.add(ea.getEventId());
             }
         }
@@ -91,20 +92,20 @@ public class GameToolService {
         if (actorRaw.isBlank()) {
             return PromptLabels.get("game_tool.008") + PromptLabels.get("game_tool.022") + PromptLabels.get("game_tool.007");
         }
-        Actor actor = actorDirectory.find(actorRaw);
+        ActorView actor = actorReader.find(actorRaw).orElse(null);
         if (actor == null) return PromptLabels.get("game_tool.013");
         String query = text(args, "query", 120);
         String needle = query.toLowerCase(Locale.ROOT);
         String subjectRaw = text(args, "subject", 80);
         String subjectToken = "";
         if (!subjectRaw.isBlank()) {
-            Actor subject = actorDirectory.find(subjectRaw);
+            ActorView subject = actorReader.find(subjectRaw).orElse(null);
             if (subject == null) return PromptLabels.get("game_tool.013");
-            subjectToken = MemoryMetadataService.subjectToken(subject.getId());
+            subjectToken = MemoryMetadataService.subjectToken(subject.id());
         }
         int limit = clampLimit(args, 3);
         List<Memory> matches = new ArrayList<>();
-        for (Memory m : memoryRepo.findByActorIdOrderBySalienceDesc(actor.getId())) {
+        for (Memory m : memoryRepo.findByActorIdOrderBySalienceDesc(actor.id())) {
             if (m == null || m.getNote() == null || m.getNote().isBlank()) continue;
             if (!subjectToken.isBlank() && (m.getSubjectIds() == null || !m.getSubjectIds().contains(subjectToken))) continue;
             String haystack = m.getNote() + " " + (m.getKeywords() == null ? "" : m.getKeywords());
@@ -116,7 +117,7 @@ public class GameToolService {
         matches.sort(Comparator.comparingInt(Memory::getDay).thenComparingInt(Memory::getHour).thenComparingInt(Memory::getMinute));
         StringBuilder sb = new StringBuilder();
         for (Memory m : matches) {
-            sb.append("- ").append(actor.getName())
+            sb.append("- ").append(actor.name())
                     .append(PromptLabels.get("game_tool.023")).append(m.getDay()).append(PromptLabels.get("game_tool.024"))
                     .append(String.format("%02d:%02d", m.getHour(), m.getMinute()));
             if (m.getEmotion() != null && !m.getEmotion().isBlank()) sb.append(PromptLabels.get("game_tool.017")).append(m.getEmotion());
@@ -131,9 +132,9 @@ public class GameToolService {
         int limit = clampLimit(args, 3);
         String actorId = "";
         if (!actorRaw.isBlank()) {
-            Actor actor = actorDirectory.find(actorRaw);
+            ActorView actor = actorReader.find(actorRaw).orElse(null);
             if (actor == null) return PromptLabels.get("game_tool.014");
-            actorId = actor.getId();
+            actorId = actor.id();
         }
         Map<String, Object> all = st == null ? Map.of() : StateData.map(st, "pendingProposals");
         List<Map<String, Object>> rows = new ArrayList<>();

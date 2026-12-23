@@ -6,7 +6,9 @@ import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.EventActor;
 import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.repo.EventActorRepo;
+import com.wanxiang.engine.service.read.DefaultActorReader;
 import com.wanxiang.engine.service.character.AgentResponseParser;
 import com.wanxiang.engine.service.character.CharacterAgentService;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
@@ -20,6 +22,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -102,7 +105,9 @@ class PrivateMessageServiceTest {
     @Test
     @SuppressWarnings("unchecked")
     void privateMessagesAreDeliveredOnlyToTargetAndThreadCapsStopLoops() {
-        AgentResponseParser parser = new AgentResponseParser(om, dir);
+        ActorRepo parserRepo = mock(ActorRepo.class);
+        when(parserRepo.findById("c_mom")).thenReturn(Optional.of(mom));
+        AgentResponseParser parser = new AgentResponseParser(om, new DefaultActorReader(parserRepo));
         String raw = """
                 {"actor":"c_mom","private_messages":[{"to":"儿子","text":"放学别走，妈妈有话跟你说","purpose":"question","expectsReply":true},
                 {"to":"c_son","text":"顺便把书包收好","purpose":"info"}]}

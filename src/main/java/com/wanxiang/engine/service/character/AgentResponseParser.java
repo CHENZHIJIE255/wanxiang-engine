@@ -3,7 +3,8 @@ package com.wanxiang.engine.service.character;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.entity.Actor;
-import com.wanxiang.engine.service.ActorDirectory;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -20,7 +21,7 @@ import java.util.Map;
 public class AgentResponseParser {
 
     private final ObjectMapper om;
-    private final ActorDirectory actorDirectory;
+    private final ActorReader actorReader;
 
     public CharacterAgentService.AgentContribution parse(Actor actor, String raw) {
         JsonNode j;
@@ -33,7 +34,7 @@ public class AgentResponseParser {
         if (j == null || !j.isObject()) return null;
         String claimed = j.path("actor").asText("").trim();
         if (!claimed.isBlank()) {
-            String resolved = actorDirectory.resolveActor(claimed);
+            String resolved = actorReader.find(claimed).map(ActorView::id).orElse(null);
             if (!actor.getId().equals(resolved)) {
                 log.warn("角色 Agent 输出 actor 不匹配：期望 {}，得到 {}", actor.getId(), claimed);
                 return null;
