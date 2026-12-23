@@ -21,6 +21,7 @@ import com.wanxiang.engine.service.IdGen;
 import com.wanxiang.engine.service.character.CharacterDataSupport;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
 import com.wanxiang.engine.service.turn.TurnPipeline;
+import com.wanxiang.engine.service.state.SaveStateData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -258,6 +259,7 @@ public class PlayerCardOverrideService {
         if (dirtyActor) actorRepo.save(custom);
         SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElse(null);
         if (st == null) return;
+        SaveStateData stateData = SaveStateData.of(st);
         boolean changed = false;
         if (!customId.equals(st.getPlayerId())) {
             st.setPlayerId(customId);
@@ -271,22 +273,20 @@ public class PlayerCardOverrideService {
         String keep = str(sel.get("keepOriginalAs"));
         if (keep.isBlank()) keep = "party";
         meta.put("keepOriginalAs", keep);
-        if (!meta.equals(st.getData().get("customPlayer"))) {
-            st.getData().put("customPlayer", meta);
+        if (!meta.equals(stateData.customPlayer())) {
+            stateData.customPlayer(meta);
             changed = true;
         }
         if (original != null) {
-            List<String> party = new ArrayList<>();
-            if (st.getData().get("party") instanceof List<?> pl) {
-                for (Object o : pl) if (o != null) party.add(String.valueOf(o));
-            }
+            Object rawParty = st.getData().get("party");
+            List<String> party = new ArrayList<>(stateData.party());
             boolean hadCustom = party.remove(customId);
             boolean wantParty = "party".equalsIgnoreCase(keep);
             boolean hadOriginal = party.contains(originalId);
             if (wantParty && !hadOriginal) party.add(originalId);
             if (!wantParty && hadOriginal) party.remove(originalId);
-            if (hadCustom || wantParty != hadOriginal || !party.equals(st.getData().get("party"))) {
-                st.getData().put("party", party);
+            if (hadCustom || wantParty != hadOriginal || !party.equals(rawParty)) {
+                stateData.party(party);
                 changed = true;
             }
         }

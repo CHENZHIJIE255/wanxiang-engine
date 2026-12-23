@@ -260,8 +260,9 @@ public class PlayerCardService {
             m.put("count", 1);
             inv.add(m);
         }
-        st.getData().put("inventory", copyInventory(inv));
-        st.getData().put("initialInventory", copyInventory(inv));
+        SaveStateData stateData = SaveStateData.of(st);
+        stateData.inventory(inv);
+        stateData.initialInventory(inv);
         saveRepo.save(st);
         turnSnapshotService.captureCurrentSnapshot();
         log.info("主角卡已更新：{}（{}）", name, playerId);
@@ -480,6 +481,7 @@ public class PlayerCardService {
         overrideWriter.upsertOrDeleteTextBlock(customId, "secrets", joinedSecrets(secrets), true);
         saveBeliefs(customId, beliefs);
 
+        SaveStateData stateData = SaveStateData.of(st);
         if (!editing) {
             Path originalOverrideDir = PlayerCardOverrideWriter.characterOverrideDir(overrideRoot, originalId);
             boolean originalOverrideExisted = Files.exists(originalOverrideDir.resolve("public.json"))
@@ -490,9 +492,9 @@ public class PlayerCardService {
             marker.put("originalPlayerId", originalId);
             marker.put("keepOriginalAs", keepOriginalAs);
             marker.put("originalOverrideExisted", originalOverrideExisted);
-            marker.put("originalParty", copyStringList(st.getData().get("party")));
-            marker.put("originalInventory", copyMapList(st.getData().get("inventory")));
-            marker.put("originalInitialInventory", copyMapList(st.getData().get("initialInventory")));
+            marker.put("originalParty", stateData.party());
+            marker.put("originalInventory", stateData.inventory());
+            marker.put("originalInitialInventory", stateData.initialInventory());
             playerCardOverrideService.writePlayerSelection(marker);
             overrideWriter.convertOriginalToAi(original, originalId, overrideRoot);
         } else {
@@ -513,15 +515,15 @@ public class PlayerCardService {
         meta.put("originalPlayerId", originalId);
         meta.put("originalName", original.getName());
         meta.put("keepOriginalAs", keepOriginalAs);
-        st.getData().put("customPlayer", meta);
-        List<String> party = copyStringList(st.getData().get("party"));
+        stateData.customPlayer(meta);
+        List<String> party = new ArrayList<>(stateData.party());
         party.remove(customId);
         if ("party".equals(keepOriginalAs)) {
             if (!party.contains(originalId)) party.add(originalId);
         } else {
             party.remove(originalId);
         }
-        st.getData().put("party", party);
+        stateData.party(party);
         List<Map<String, Object>> inv = new ArrayList<>();
         for (Map<String, Object> item : items) {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -529,8 +531,8 @@ public class PlayerCardService {
             m.put("count", item.get("count") instanceof Number n ? Math.max(1, n.intValue()) : 1);
             inv.add(m);
         }
-        st.getData().put("inventory", copyInventory(inv));
-        st.getData().put("initialInventory", copyInventory(inv));
+        stateData.inventory(inv);
+        stateData.initialInventory(inv);
         saveRepo.save(st);
         turnSnapshotService.captureCurrentSnapshot();
         log.info("{}新增自定义主角：{}（{}）；原主角 {}（{}）保留为{}", editing ? "已更新" : "已",
@@ -597,33 +599,36 @@ public class PlayerCardService {
             actorRepo.findById(customId).ifPresent(actorRepo::delete);
             overrideWriter.deleteTree(PlayerCardOverrideWriter.characterOverrideDir(overrideRoot, customId));
         }
+        SaveStateData stateData = SaveStateData.of(st);
         st.setPlayerId(originalId);
-        st.getData().put("party", copyStringList(sel.get("originalParty")));
+        stateData.party(copyStringList(sel.get("originalParty")));
         List<Map<String, Object>> origInv = copyMapList(sel.get("originalInventory"));
         List<Map<String, Object>> origInitInv = copyMapList(sel.get("originalInitialInventory"));
         if (sel.containsKey("originalInventory") || sel.containsKey("originalInitialInventory")) {
-            st.getData().put("inventory", copyInventory(origInv));
-            st.getData().put("initialInventory", copyInventory(origInitInv));
+            stateData.inventory(origInv);
+            stateData.initialInventory(origInitInv);
         }
-        if (st.getData().get("partyStatus") instanceof Map<?, ?> ps) {
+        Map<String, Object> ps = stateData.partyStatus();
+        if (!ps.isEmpty()) {
             Map<String, Object> cleaned = new LinkedHashMap<>();
-            for (Map.Entry<?, ?> e : ps.entrySet()) {
-                if (e.getKey() != null && !customId.equals(String.valueOf(e.getKey()))) {
-                    cleaned.put(String.valueOf(e.getKey()), e.getValue());
+            for (Map.Entry<String, Object> e : ps.entrySet()) {
+                if (e.getKey() != null && !customId.equals(e.getKey())) {
+                    cleaned.put(e.getKey(), e.getValue());
                 }
             }
-            st.getData().put("partyStatus", cleaned);
+            stateData.partyStatus(cleaned);
         }
-        if (st.getData().get("actorLocations") instanceof Map<?, ?> al && al.containsKey(customId)) {
+        Map<String, Object> al = stateData.actorLocations();
+        if (al.containsKey(customId)) {
             Map<String, Object> cleaned = new LinkedHashMap<>();
-            for (Map.Entry<?, ?> e : al.entrySet()) {
-                if (e.getKey() != null && !customId.equals(String.valueOf(e.getKey()))) {
-                    cleaned.put(String.valueOf(e.getKey()), e.getValue());
+            for (Map.Entry<String, Object> e : al.entrySet()) {
+                if (e.getKey() != null && !customId.equals(e.getKey())) {
+                    cleaned.put(e.getKey(), e.getValue());
                 }
             }
-            st.getData().put("actorLocations", cleaned);
+            stateData.actorLocations(cleaned);
         }
-        st.getData().remove("customPlayer");
+        stateData.clearCustomPlayer();
         playerCardOverrideService.clearPlayerSelection();
         saveRepo.save(st);
         turnSnapshotService.captureCurrentSnapshot();
@@ -649,12 +654,6 @@ public class PlayerCardService {
                 out.add(row);
             }
         }
-        return out;
-    }
-
-    private static List<Map<String, Object>> copyInventory(List<Map<String, Object>> inv) {
-        List<Map<String, Object>> out = new ArrayList<>();
-        for (Map<String, Object> m : inv) out.add(new LinkedHashMap<>(m));
         return out;
     }
 }

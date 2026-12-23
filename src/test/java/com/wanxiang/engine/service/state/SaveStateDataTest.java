@@ -211,6 +211,9 @@ class SaveStateDataTest {
         data.sideQuests(Map.of("sq_1", Map.of("status", "active")));
         data.sideQuestNotices(List.of("sqn_1"));
         data.actorLocations(Map.of("c_1", Map.of("regionId", "r_home")));
+        data.party(List.of("c_1"));
+        data.initialInventory(List.of(new LinkedHashMap<>(Map.of("name", "key"))));
+        data.customPlayer(Map.of("mode", "new"));
 
         assertEquals("se_1", data.scheduledEvents().get(0).get("id"));
         assertEquals(List.of("sn_1"), data.scheduledNotices());
@@ -231,6 +234,11 @@ class SaveStateDataTest {
         assertEquals("r_home", ((Map<?, ?>) data.actorLocations().get("c_1")).get("regionId"));
         data.clearSideQuestNotices();
         assertTrue(data.sideQuestNotices().isEmpty());
+        assertEquals(List.of("c_1"), data.party());
+        assertEquals("key", data.initialInventory().get(0).get("name"));
+        assertEquals("new", data.customPlayer().get("mode"));
+        data.clearCustomPlayer();
+        assertTrue(data.customPlayer().isEmpty());
     }
 
     @Test

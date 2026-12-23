@@ -309,6 +309,22 @@ public final class SaveStateData {
         mutableRaw().put("inventory", copyMapList(inventory));
     }
 
+    public void initialInventory(List<Map<String, Object>> inventory) {
+        mutableRaw().put("initialInventory", copyMapList(inventory));
+    }
+
+    public void party(Collection<String> party) {
+        mutableRaw().put("party", copyStringList(party));
+    }
+
+    public void customPlayer(Map<String, Object> customPlayer) {
+        mutableRaw().put("customPlayer", map(customPlayer));
+    }
+
+    public void clearCustomPlayer() {
+        mutableRaw().remove("customPlayer");
+    }
+
     public void flags(Map<String, Object> flags) {
         mutableRaw().put("flags", map(flags));
     }
