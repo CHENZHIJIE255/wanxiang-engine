@@ -1,11 +1,10 @@
 package com.wanxiang.engine.service.character;
 
-import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.service.StateData;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
 import com.wanxiang.engine.service.knowledge.KnowledgeValidator;
+import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.secret.SecretKnowledgeService;
 import com.wanxiang.engine.service.secret.SecretRuntimeFileWriter;
 import lombok.RequiredArgsConstructor;
@@ -29,7 +28,7 @@ public class CharacterRelationApplier {
     private final KnowledgeValidator knowledgeValidator;
     private final SecretKnowledgeService secretKnowledgeService;
     private final SecretRuntimeFileWriter fileWriter;
-    private final ActorRepo actorRepo;
+    private final ActorReader actorReader;
 
     public int applyRelations(SaveState st, List<CharacterAgentService.AgentContribution> contributions,
                               List<String> eventIds, String evidence, int turn) {
@@ -37,11 +36,11 @@ public class CharacterRelationApplier {
         String sourceEventId = eventIds != null && !eventIds.isEmpty() ? eventIds.get(0) : null;
         int applied = 0;
         for (CharacterAgentService.AgentContribution c : contributions) {
-            Actor observer = actorRepo.findById(c.actorId()).orElse(null);
-            if (observer != null && !c.relations().isEmpty()) {
+            boolean observerExists = actorReader.existsById(c.actorId());
+            if (observerExists && !c.relations().isEmpty()) {
                 for (Map<String, Object> r : c.relations()) {
-                    Actor subject = actorRepo.findById(str(r.get("subject"))).orElse(null);
-                    if (subject == null) continue;
+                    String subjectId = str(r.get("subject"));
+                    if (subjectId.isBlank() || !actorReader.existsById(subjectId)) continue;
                     String topic = str(r.get("topic"));
                     String how = str(r.get("how"));
                     if (!CharacterAgentContract.TOPICS.contains(topic) || how.isBlank()) continue;
@@ -56,13 +55,13 @@ public class CharacterRelationApplier {
                             log.warn("apply 时拦截秘密学习（{}）：{}", c.actorId(), String.join("；", errs));
                             continue;
                         }
-                        secretKnowledgeService.recordLearnedSecret(st, c.actorId(), secretId, subject.getId(), how, sourceEventId, turn);
+                        secretKnowledgeService.recordLearnedSecret(st, c.actorId(), secretId, subjectId, how, sourceEventId, turn);
                     }
                     Map<String, Object> entry = new LinkedHashMap<>();
                     entry.put("source", "runtime");
                     entry.put("sourceEventId", sourceEventId);
                     entry.put("observer", c.actorId());
-                    entry.put("subject", subject.getId());
+                    entry.put("subject", subjectId);
                     entry.put("topic", topic);
                     for (String k : List.of("from", "to", "attitude", "knownAs", "knowsIdentity", "knownSecretIds", "secretId")) {
                         if (r.get(k) != null) entry.put(k, r.get(k));
@@ -72,14 +71,14 @@ public class CharacterRelationApplier {
                     entry.put("importance", r.getOrDefault("importance", 0.5));
                     entry.put("keyEvent", Boolean.TRUE.equals(r.get("keyEvent")));
                     boolean duplicate = knowledgeService.relationsOf(c.actorId()).stream().anyMatch(x ->
-                            subject.getId().equals(String.valueOf(x.get("subject")))
+                            subjectId.equals(String.valueOf(x.get("subject")))
                                     && topic.equals(String.valueOf(x.get("topic")))
                                     && how.equals(String.valueOf(x.get("how")))
                                     && (sourceEventId != null
                                         ? sourceEventId.equals(String.valueOf(x.get("sourceEventId")))
                                         : StateData.num(x.get("turn"), -1) == turn));
                     if (duplicate) continue;
-                    knowledgeService.appendRelation(observer, entry, turn);
+                    knowledgeService.appendRelationByActorId(c.actorId(), entry, turn);
                     applied++;
                 }
             }
