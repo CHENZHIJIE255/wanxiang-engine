@@ -1,11 +1,11 @@
 package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.service.prompt.PromptLabels;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -41,8 +41,7 @@ public class SideQuestService {
     private static final int MAX_STEPS = 6;
     private static final String ID_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789";
 
-    private final ActorDirectory actorDirectory;
-    private final ActorRepo actorRepo;
+    private final ActorReader actorReader;
     private final SideQuestConditionEvaluator conditions;
 
     // ================= 回合处理 =================
@@ -67,11 +66,11 @@ public class SideQuestService {
     private void ingestGates(SaveState st, Map<String, Object> gates, JsonNode deltas, int turn, List<String> notices) {
         JsonNode arr = deltas == null ? null : deltas.path("gates");
         if (arr == null || !arr.isArray() || arr.isEmpty()) return;
-        List<Actor> regions = actorRepo.findByKind(ActorKind.REGION);
+        List<ActorView> regions = actorReader.regions();
         int added = 0;
         for (JsonNode p : arr) {
             if (p == null || !p.isObject() || added >= 2) continue;
-            Actor npc = actorDirectory.find(p.path("npc").asText(""));
+            ActorView npc = actorReader.find(p.path("npc").asText("")).orElse(null);
             if (npc == null) {
                 log.warn(PromptLabels.get("side_quest.001"), p.path("npc").asText(""));
                 continue;
@@ -83,25 +82,25 @@ public class SideQuestService {
             }
             Map<String, Object> requirement = conditions.parseCondition(p.path("requirement"), regions);
             if (requirement == null) {
-                log.warn(PromptLabels.get("side_quest.003"), npc.getName(), target);
+                log.warn(PromptLabels.get("side_quest.003"), npc.name(), target);
                 continue;
             }
             if (!conditions.conditionGroundable(st, requirement, deltas)) {
-                log.warn(PromptLabels.get("side_quest.004"), npc.getName(), requirement);
+                log.warn(PromptLabels.get("side_quest.004"), npc.name(), requirement);
                 continue;
             }
             String normTarget = target.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
             boolean duplicate = false;
             for (Object g : gates.values()) {
                 if (!(g instanceof Map<?, ?> gm)) continue;
-                if (npc.getId().equals(String.valueOf(gm.get("npcId")))
+                if (npc.id().equals(String.valueOf(gm.get("npcId")))
                         && normTarget.equals(String.valueOf(gm.get("target")).toLowerCase(Locale.ROOT).replaceAll("\\s+", ""))) {
                     duplicate = true;
                     break;
                 }
             }
             if (duplicate) {
-                log.info(PromptLabels.get("side_quest.005"), npc.getName(), target);
+                log.info(PromptLabels.get("side_quest.005"), npc.name(), target);
                 continue;
             }
             if (gates.size() >= MAX_GATES) {
@@ -111,8 +110,8 @@ public class SideQuestService {
             String id = nextId("gate_", gates.keySet());
             Map<String, Object> gate = new LinkedHashMap<>();
             gate.put("id", id);
-            gate.put("npc", npc.getName());
-            gate.put("npcId", npc.getId());
+            gate.put("npc", npc.name());
+            gate.put("npcId", npc.id());
             gate.put("target", target);
             gate.put("requirement", requirement);
             gate.put("status", "locked");
@@ -120,7 +119,7 @@ public class SideQuestService {
             gate.put("updatedTurn", turn);
             gates.put(id, gate);
             added++;
-            notices.add(PromptLabels.get("side_quest.007") + npc.getName() + PromptLabels.get("side_quest.008") + target + PromptLabels.get("side_quest.009") + conditions.conditionText(requirement) + PromptLabels.get("side_quest.010"));
+            notices.add(PromptLabels.get("side_quest.007") + npc.name() + PromptLabels.get("side_quest.008") + target + PromptLabels.get("side_quest.009") + conditions.conditionText(requirement) + PromptLabels.get("side_quest.010"));
         }
     }
 
@@ -145,7 +144,7 @@ public class SideQuestService {
     private void ingestQuests(SaveState st, Map<String, Object> quests, JsonNode deltas, int turn, List<String> notices) {
         JsonNode arr = deltas == null ? null : deltas.path("side_quests");
         if (arr == null || !arr.isArray() || arr.isEmpty()) return;
-        List<Actor> regions = actorRepo.findByKind(ActorKind.REGION);
+        List<ActorView> regions = actorReader.regions();
         long active = quests.values().stream().filter(v -> v instanceof Map<?, ?> m && "active".equals(String.valueOf(m.get("status")))).count();
         int added = 0;
         for (JsonNode p : arr) {
@@ -160,7 +159,7 @@ public class SideQuestService {
                 log.warn(PromptLabels.get("side_quest.015"), title);
                 continue;
             }
-            Actor giver = actorDirectory.find(p.path("giver").asText(""));
+            ActorView giver = actorReader.find(p.path("giver").asText("")).orElse(null);
             if (giver == null) {
                 log.warn(PromptLabels.get("side_quest.016"), p.path("giver").asText(""));
                 continue;
@@ -214,8 +213,8 @@ public class SideQuestService {
             Map<String, Object> q = new LinkedHashMap<>();
             q.put("id", id);
             q.put("title", title);
-            q.put("giver", giver.getName());
-            q.put("giverId", giver.getId());
+            q.put("giver", giver.name());
+            q.put("giverId", giver.id());
             q.put("goal", goal);
             q.put("steps", new ArrayList<>(steps));
             q.put("completion", completion);

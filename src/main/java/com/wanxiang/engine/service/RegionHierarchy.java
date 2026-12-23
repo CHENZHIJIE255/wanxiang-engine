@@ -3,6 +3,7 @@ package com.wanxiang.engine.service;
 import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.SaveState;
 import com.wanxiang.engine.service.read.ActorView;
+import com.wanxiang.engine.service.state.SaveStateData;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -216,6 +217,26 @@ public final class RegionHierarchy {
                 .comparingInt((ActorView r) -> depth(r, map)).reversed()
                 .thenComparing(Comparator.comparingInt((ActorView r) -> (r.name() == null ? "" : r.name().trim()).length()).reversed()));
         return candidates.get(0);
+    }
+
+
+    public static boolean locationMatchesView(SaveState st, String token, List<ActorView> regions) {
+        String tok = token == null ? "" : token.trim();
+        if (tok.isEmpty()) return false;
+        String loc = st == null ? null : SaveStateData.of(st).location();
+        if (loc == null) loc = "";
+        if (!loc.isBlank() && loc.contains(tok)) return true;
+        String locId = st == null || st.getLocationId() == null ? "" : st.getLocationId().trim();
+        if (tok.equals(locId)) return true;
+        Map<String, ActorView> map = byViewId(regions);
+        ActorView current = map.get(locId);
+        if (current == null) current = resolveBestView(regions, loc, locId);
+        if (current == null) return false;
+        for (ActorView r : lineageRootToLeaf(current, map)) {
+            String name = r.name() == null ? "" : r.name().trim();
+            if (tok.equals(r.id()) || tok.equals(name)) return true;
+        }
+        return false;
     }
 
 }

@@ -1,11 +1,12 @@
 package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.service.prompt.PromptLabels;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
+import com.wanxiang.engine.service.state.SaveStateData;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -20,9 +21,9 @@ import java.util.Map;
 @RequiredArgsConstructor
 class SideQuestConditionEvaluator {
 
-    private final ActorRepo actorRepo;
+    private final ActorReader actorReader;
 
-    Map<String, Object> parseCondition(JsonNode c, List<Actor> regions) {
+    Map<String, Object> parseCondition(JsonNode c, List<ActorView> regions) {
         if (c == null || !c.isObject()) return null;
         String type = c.path("type").asText("").trim().toLowerCase(Locale.ROOT);
         String value = c.path("value").asText("").trim();
@@ -60,14 +61,9 @@ class SideQuestConditionEvaluator {
 
     private boolean characterHasItem(String name) {
         if (name == null || name.isBlank()) return false;
-        for (Actor a : actorRepo.findAll()) {
-            if (a.getKind() != ActorKind.INDIVIDUAL || a.getData() == null) continue;
-            Object items = a.getData().get("items");
-            if (!(items instanceof List<?> list)) continue;
-            for (Object o : list) {
-                if (o instanceof Map<?, ?> m && name.equals(String.valueOf(m.get("name")))) return true;
-                if (o instanceof String s && name.equals(s.trim())) return true;
-            }
+        for (ActorView a : actorReader.allIndividuals()) {
+            if (a.kind() != ActorKind.INDIVIDUAL) continue;
+            if (a.data().itemNames().contains(name)) return true;
         }
         return false;
     }
@@ -78,18 +74,16 @@ class SideQuestConditionEvaluator {
         String value = String.valueOf(condition.get("value"));
         switch (type) {
             case "flag": {
-                Map<String, Object> flags = StateData.map(st, "flags");
-                Object v = flags.get(value);
+                Object v = SaveStateData.of(st).flags().get(value);
                 return Boolean.TRUE.equals(v) || "true".equalsIgnoreCase(String.valueOf(v));
             }
             case "item":
                 return hasItem(st, value);
             case "location": {
-                Object loc = st.getData().get("location");
-                String locStr = loc == null ? "" : String.valueOf(loc);
-                if (!locStr.isBlank() && locStr.contains(value)) return true;
-                List<Actor> regions = actorRepo.findByKind(ActorKind.REGION);
-                return RegionHierarchy.locationMatches(st, value, regions);
+                String locStr = SaveStateData.of(st).location();
+                if (locStr != null && !locStr.isBlank() && locStr.contains(value)) return true;
+                List<ActorView> regions = actorReader.regions();
+                return RegionHierarchy.locationMatchesView(st, value, regions);
             }
             case "region": {
                 String cur = currentPlayerRegionId(st);
@@ -101,30 +95,31 @@ class SideQuestConditionEvaluator {
     }
 
     private String currentPlayerRegionId(SaveState st) {
-        List<Actor> regions = actorRepo.findByKind(ActorKind.REGION);
-        String locText = st.getData().get("location") == null ? "" : String.valueOf(st.getData().get("location"));
-        Actor cur = RegionHierarchy.resolveBest(regions, locText, st.getLocationId());
-        return cur == null ? "" : cur.getId();
+        List<ActorView> regions = actorReader.regions();
+        String locText = SaveStateData.of(st).location();
+        if (locText == null) locText = "";
+        ActorView cur = RegionHierarchy.resolveBestView(regions, locText, st.getLocationId());
+        return cur == null ? "" : cur.id();
     }
 
     private boolean hasItem(SaveState st, String name) {
         if (st == null || name == null || name.isBlank()) return false;
-        for (Map<String, Object> slot : StateData.inventory(st)) {
+        for (Map<String, Object> slot : SaveStateData.of(st).inventory()) {
             if (name.equals(String.valueOf(slot.get("name"))) && StateData.num(slot.get("count"), 0) > 0) return true;
         }
         return false;
     }
 
-    private String resolveRegionId(List<Actor> regions, String raw) {
+    private String resolveRegionId(List<ActorView> regions, String raw) {
         if (raw == null || raw.isBlank() || regions == null || regions.isEmpty()) return "";
         String t = raw.trim();
-        Map<String, Actor> map = RegionHierarchy.byId(regions);
+        Map<String, ActorView> map = RegionHierarchy.byViewId(regions);
         if (map.containsKey(t)) return t;
-        for (Actor r : regions) {
-            if (r != null && r.getName() != null && r.getName().trim().equals(t)) return r.getId();
+        for (ActorView r : regions) {
+            if (r != null && r.name() != null && r.name().trim().equals(t)) return r.id();
         }
-        Actor best = RegionHierarchy.resolveBest(regions, t, "");
-        return best == null ? "" : best.getId();
+        ActorView best = RegionHierarchy.resolveBestView(regions, t, "");
+        return best == null ? "" : best.id();
     }
 
     int currentTotalMinutes(SaveState st) {

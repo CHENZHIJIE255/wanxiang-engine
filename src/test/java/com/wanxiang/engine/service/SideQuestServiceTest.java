@@ -7,6 +7,8 @@ import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.SaveState;
 import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.DefaultActorReader;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -27,14 +29,15 @@ class SideQuestServiceTest {
 
     private final ObjectMapper om = new ObjectMapper();
 
-    private ActorDirectory directory(Actor npc) {
-        ActorDirectory dir = mock(ActorDirectory.class);
-        when(dir.find(anyString())).thenAnswer(inv -> {
-            String k = inv.getArgument(0);
-            if (k != null && (k.equals(npc.getId()) || k.equals(npc.getName()))) return npc;
-            return null;
-        });
-        return dir;
+    private ActorReader reader(ActorRepo repo, Actor... actors) {
+        List<Actor> all = List.of(actors);
+        when(repo.findAll()).thenReturn(all);
+        when(repo.findByKind(ActorKind.INDIVIDUAL)).thenReturn(all);
+        when(repo.findById(anyString())).thenAnswer(inv -> all.stream()
+                .filter(a -> a.getId().equals(inv.getArgument(0))).findFirst());
+        when(repo.findByName(anyString())).thenAnswer(inv -> all.stream()
+                .filter(a -> a.getName().equals(inv.getArgument(0))).findFirst());
+        return new DefaultActorReader(repo);
     }
 
     private SaveState save() {
@@ -53,7 +56,8 @@ class SideQuestServiceTest {
         Actor npc = Actor.builder().id("c_npc").name("Maier").kind(ActorKind.INDIVIDUAL).control(Control.AI).data(new HashMap<>()).build();
         ActorRepo repo = mock(ActorRepo.class);
         when(repo.findByKind(ActorKind.REGION)).thenReturn(List.of(Actor.builder().id("r_munich").name("Munich").kind(ActorKind.REGION).data(new HashMap<>()).build()));
-        SideQuestService svc = new SideQuestService(directory(npc), repo, new SideQuestConditionEvaluator(repo));
+        ActorReader actorReader = reader(repo, npc);
+        SideQuestService svc = new SideQuestService(actorReader, new SideQuestConditionEvaluator(actorReader));
         SaveState st = save();
 
         JsonNode deltas = om.readTree("""
@@ -99,7 +103,8 @@ class SideQuestServiceTest {
         Actor npc = Actor.builder().id("c_npc").name("Maier").kind(ActorKind.INDIVIDUAL).control(Control.AI).data(new HashMap<>()).build();
         ActorRepo repo = mock(ActorRepo.class);
         when(repo.findByKind(ActorKind.REGION)).thenReturn(List.of(Actor.builder().id("r_munich").name("Munich").kind(ActorKind.REGION).data(new HashMap<>()).build()));
-        SideQuestService svc = new SideQuestService(directory(npc), repo, new SideQuestConditionEvaluator(repo));
+        ActorReader actorReader = reader(repo, npc);
+        SideQuestService svc = new SideQuestService(actorReader, new SideQuestConditionEvaluator(actorReader));
         SaveState st = save();
 
         // missing goal -> ignored
