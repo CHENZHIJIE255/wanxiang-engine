@@ -7,6 +7,8 @@ import java.util.Map;
 /** 存档槽文件存储端口：槽目录、slot.json 元信息与 zip 导入导出。 */
 public interface SaveSlotStore {
 
+    int CURRENT_FORMAT_VERSION = 1;
+
     boolean exists(Path path);
 
     boolean isDirectory(Path path);

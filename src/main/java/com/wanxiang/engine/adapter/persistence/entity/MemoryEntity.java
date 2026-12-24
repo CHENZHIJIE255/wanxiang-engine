@@ -40,15 +40,15 @@ public class MemoryEntity {
 
     private boolean important;
 
-    @Column(length = 256)
+    @Column(nullable = false, length = 256)
     @Builder.Default
     private String subjectIds = "";
 
-    @Column(length = 16)
+    @Column(nullable = false, length = 16)
     @Builder.Default
     private String kind = "event";
 
-    @Column(length = 512)
+    @Column(nullable = false, length = 512)
     @Builder.Default
     private String keywords = "";
 

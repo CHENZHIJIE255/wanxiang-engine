@@ -283,6 +283,7 @@ public class SaveSlotService {
     private Map<String, Object> buildSlotMeta(String slotId, String name, String scenarioId, SaveState st,
                                               String createdAt, String updatedAt) {
         Map<String, Object> meta = new LinkedHashMap<>();
+        meta.put("formatVersion", SaveSlotStore.CURRENT_FORMAT_VERSION);
         meta.put("id", slotId);
         meta.put("name", name);
         meta.put("scenarioId", scenarioId);

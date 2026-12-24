@@ -188,6 +188,11 @@ public class DraftService {
         if (!fileStore.isRegularFile(file)) throw new IllegalArgumentException("Draft not found: " + draftId);
         try {
             DraftMeta meta = om.readValue(fileStore.readString(file), DraftMeta.class);
+            if (meta.getFormatVersion() > DraftMeta.CURRENT_FORMAT_VERSION) {
+                throw new IllegalArgumentException("Unsupported draft formatVersion " + meta.getFormatVersion()
+                        + " (max supported: " + DraftMeta.CURRENT_FORMAT_VERSION + ")");
+            }
+            if (meta.getFormatVersion() < DraftMeta.CURRENT_FORMAT_VERSION) meta.setFormatVersion(DraftMeta.CURRENT_FORMAT_VERSION);
             if (meta.getDraftId() == null || meta.getDraftId().isBlank()) meta.setDraftId(draftId);
             if (meta.getLanguage() == null || meta.getLanguage().isBlank()) meta.setLanguage("zh-CN");
             return meta;
@@ -477,6 +482,7 @@ public class DraftService {
     void saveMeta(String draftId, DraftMeta meta) throws Exception {
         Path dir = draftDir(draftId);
         fileStore.createDirectories(dir);
+        meta.setFormatVersion(DraftMeta.CURRENT_FORMAT_VERSION);
         DraftPathUtils.atomicWrite(fileStore, dir.resolve(".draft.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(meta) + "\n");
     }
 

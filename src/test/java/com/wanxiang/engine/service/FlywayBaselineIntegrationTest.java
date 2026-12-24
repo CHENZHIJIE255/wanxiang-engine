@@ -40,10 +40,10 @@ class FlywayBaselineIntegrationTest {
                 .validateOnMigrate(true)
                 .load();
         MigrateResult result = flyway.migrate();
-        assertEquals(2, result.migrationsExecuted, "已有旧库应只建立 baseline v1 并执行后续 V2/V3 迁移");
+        assertEquals(3, result.migrationsExecuted, "已有旧库应只建立 baseline v1 并执行后续 V2/V3/V4 迁移");
         assertNotNull(flyway.info().current());
-        assertEquals("3", flyway.info().current().getVersion().getVersion());
-        assertEquals(3, flyway.info().applied().length);
+        assertEquals("4", flyway.info().current().getVersion().getVersion());
+        assertEquals(4, flyway.info().applied().length);
 
         try (Connection conn = DriverManager.getConnection(url, "sa", "")) {
             try (Statement st = conn.createStatement();
@@ -65,14 +65,16 @@ class FlywayBaselineIntegrationTest {
                 assertTrue(rs.next());
                 assertEquals(longTruth.length(), rs.getInt(1), "V2 迁移后 arc.truth 应支持超过 512 字的长文本");
             }
-            Set<String> expectedIndexes = Set.of("IDX_EA_EVENT", "IDX_TB_OWNER_FIELD", "IDX_OK_ORG_CLEARANCE");
+            Set<String> expectedIndexes = Set.of("IDX_EA_EVENT", "IDX_TB_OWNER_FIELD", "IDX_OK_ORG_CLEARANCE",
+                "UX_ACTOR_TEMPLATES", "IDX_ARC_STATUS", "IDX_THREAD_STATUS");
             Set<String> foundIndexes = new HashSet<>();
             try (Statement st = conn.createStatement();
                  ResultSet rs = st.executeQuery("select index_name from information_schema.indexes "
-                         + "where index_name in ('IDX_EA_EVENT','IDX_TB_OWNER_FIELD','IDX_OK_ORG_CLEARANCE')")) {
+                         + "where index_name in ('IDX_EA_EVENT','IDX_TB_OWNER_FIELD','IDX_OK_ORG_CLEARANCE',"
+                         + "'UX_ACTOR_TEMPLATES','IDX_ARC_STATUS','IDX_THREAD_STATUS')")) {
                 while (rs.next()) foundIndexes.add(rs.getString(1));
             }
-            assertEquals(expectedIndexes, foundIndexes, "V3 迁移应补齐事件/文本块/组织知识查询索引");
+            assertEquals(expectedIndexes, foundIndexes, "V3/V4 迁移应补齐查询索引与约束");
         }
     }
 }

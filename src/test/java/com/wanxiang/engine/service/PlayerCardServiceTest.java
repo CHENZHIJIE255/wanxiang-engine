@@ -374,4 +374,28 @@ class PlayerCardServiceTest {
         assertTrue(beliefRepo.findByHolderId(customId).isEmpty());
         assertFalse(Files.exists(runtimePaths.overridesDir().resolve("characters").resolve(customId)));
     }
+
+    @Test
+    void migratesLegacyPlayerSelectionFormatVersionAndRejectsFuture() throws Exception {
+        Path file = overrideService.playerSelectionFile();
+        String backup = Files.exists(file) ? Files.readString(file) : null;
+        try {
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, "{\"mode\":\"preset\"}");
+            Map<String, Object> migrated = overrideService.readPlayerSelection();
+            assertNotNull(migrated);
+            assertEquals(PlayerCardOverrideService.SELECTION_FORMAT_VERSION, migrated.get("formatVersion"));
+
+            overrideService.writePlayerSelection(Map.of("mode", "preset"));
+            JsonNode written = om.readTree(Files.readString(file));
+            assertEquals(PlayerCardOverrideService.SELECTION_FORMAT_VERSION, written.path("formatVersion").asInt());
+
+            Files.writeString(file, "{\"formatVersion\":99,\"mode\":\"preset\"}");
+            assertNull(overrideService.readPlayerSelection());
+        } finally {
+            if (backup == null) Files.deleteIfExists(file);
+            else Files.writeString(file, backup);
+        }
+    }
+
 }

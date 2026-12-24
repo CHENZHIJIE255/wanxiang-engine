@@ -1,4 +1,4 @@
-package com.wanxiang.engine.convert;
+package com.wanxiang.engine.adapter.persistence;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;

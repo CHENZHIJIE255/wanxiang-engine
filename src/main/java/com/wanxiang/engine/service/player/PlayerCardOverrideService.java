@@ -198,6 +198,8 @@ public class PlayerCardOverrideService {
 
     // ================= 新增主角（保留原主角）选择元数据 =================
 
+    public static final int SELECTION_FORMAT_VERSION = 1;
+
     public Path playerSelectionFile() {
         return runtimePaths.overridesDir().resolve("player-selection.json");
     }
@@ -207,7 +209,15 @@ public class PlayerCardOverrideService {
             Path file = playerSelectionFile();
             if (!fileStore.isRegularFile(file)) return null;
             Map<String, Object> m = om.readValue(fileStore.readString(file), new TypeReference<Map<String, Object>>() {});
-            return m == null || m.isEmpty() ? null : m;
+            if (m == null || m.isEmpty()) return null;
+            Object rawVersion = m.get("formatVersion");
+            int version = rawVersion instanceof Number n ? n.intValue() : 0;
+            if (version > SELECTION_FORMAT_VERSION) {
+                log.warn("忽略不支持的新增主角选择格式版本：{}", version);
+                return null;
+            }
+            if (version < SELECTION_FORMAT_VERSION) m.put("formatVersion", SELECTION_FORMAT_VERSION);
+            return m;
         } catch (Exception e) {
             log.warn("读取新增主角选择元数据失败：{}", e.getMessage());
             return null;
@@ -218,7 +228,14 @@ public class PlayerCardOverrideService {
         try {
             Path file = playerSelectionFile();
             fileStore.createDirectories(file.getParent());
-            fileStore.writeString(file, om.writerWithDefaultPrettyPrinter().writeValueAsString(selection) + "\n");
+            Map<String, Object> out = selection == null ? new LinkedHashMap<>() : new LinkedHashMap<>(selection);
+            Object rawVersion = out.get("formatVersion");
+            int version = rawVersion instanceof Number n ? n.intValue() : 0;
+            if (version > SELECTION_FORMAT_VERSION) {
+                throw new IllegalArgumentException("Unsupported player selection formatVersion " + version);
+            }
+            out.put("formatVersion", SELECTION_FORMAT_VERSION);
+            fileStore.writeString(file, om.writerWithDefaultPrettyPrinter().writeValueAsString(out) + "\n");
         } catch (Exception e) {
             throw new IllegalStateException("Failed to save player selection: " + e.getMessage(), e);
         }
