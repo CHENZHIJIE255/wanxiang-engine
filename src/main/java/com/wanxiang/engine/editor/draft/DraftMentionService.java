@@ -440,7 +440,7 @@ public class DraftMentionService {
 
     private String blockValidation(Path root) {
         try {
-            ValidationResult res = ScenarioValidator.validateDetailed(root, om);
+            ValidationResult res = ScenarioValidator.validateDetailed(draftService.fileStore(), root, om);
             StringBuilder sb = new StringBuilder();
             sb.append("valid=").append(res.isValid()).append(", errors=").append(res.getErrorCount())
                     .append(", warnings=").append(res.getWarningCount()).append("\n");
@@ -484,7 +484,7 @@ public class DraftMentionService {
 
     private WorldDef readWorldModel(Path root) {
         try {
-            return ScenarioPackage.readWorld(root, om);
+            return ScenarioPackage.readWorld(draftService.fileStore(), root, om);
         } catch (Exception e) {
             return null;
         }

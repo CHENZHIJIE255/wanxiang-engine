@@ -1,18 +1,17 @@
 package com.wanxiang.engine.service.scenario;
 
+import com.wanxiang.engine.service.store.FileStore;
+import com.wanxiang.engine.service.store.LocalFileStore;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 /**
  * 多剧本运行时路径解析：
@@ -37,17 +36,31 @@ public class ScenarioRuntimePaths {
     private final Path legacySecretsDir;
     private final Path legacyAuditDir;
     private final Path legacySnapshotsDir;
+    private final FileStore fileStore;
 
     private volatile String activeId;
     private volatile Path activeDir;
 
+    public ScenarioRuntimePaths(
+            String scenariosDir,
+            String scenarioDir,
+            String runtimeDir,
+            String secretsDir,
+            String auditDir,
+            String snapshotsDir) {
+        this(scenariosDir, scenarioDir, runtimeDir, secretsDir, auditDir, snapshotsDir, new LocalFileStore());
+    }
+
+    @Autowired
     public ScenarioRuntimePaths(
             @Value("${wanxiang.scenarios-dir:scenarios}") String scenariosDir,
             @Value("${wanxiang.scenario-dir:}") String scenarioDir,
             @Value("${wanxiang.runtime-dir:}") String runtimeDir,
             @Value("${wanxiang.secrets.dir:}") String secretsDir,
             @Value("${wanxiang.audit.dir:}") String auditDir,
-            @Value("${wanxiang.snapshots.dir:}") String snapshotsDir) {
+            @Value("${wanxiang.snapshots.dir:}") String snapshotsDir,
+            FileStore fileStore) {
+        this.fileStore = fileStore == null ? new LocalFileStore() : fileStore;
         this.scenariosRoot = Path.of(blankTo(scenariosDir, "scenarios")).toAbsolutePath().normalize();
         this.legacyScenarioDir = blank(scenarioDir) ? null : Path.of(scenarioDir).toAbsolutePath().normalize();
         this.legacySecretsDir = blank(secretsDir) ? null : Path.of(secretsDir).toAbsolutePath().normalize();
@@ -105,15 +118,8 @@ public class ScenarioRuntimePaths {
             this.activeId = safeId;
             this.activeDir = abs;
             try {
-                Files.createDirectories(runtimeRoot);
-                Path marker = activeMarker();
-                Path tmp = marker.resolveSibling("." + MARKER_FILE + ".tmp");
-                Files.writeString(tmp, safeId + "\n", StandardCharsets.UTF_8);
-                try {
-                    Files.move(tmp, marker, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                } catch (Exception e) {
-                    Files.move(tmp, marker, StandardCopyOption.REPLACE_EXISTING);
-                }
+                fileStore.createDirectories(runtimeRoot);
+                fileStore.writeStringAtomic(activeMarker(), safeId + "\n");
             } catch (Exception e) {
                 log.warn("写入活动剧本标记失败：{}", e.getMessage());
             }
@@ -124,8 +130,8 @@ public class ScenarioRuntimePaths {
     public String readMarker() {
         try {
             Path marker = activeMarker();
-            if (!Files.isRegularFile(marker)) return null;
-            String id = Files.readString(marker, StandardCharsets.UTF_8).trim();
+            if (!fileStore.isRegularFile(marker)) return null;
+            String id = fileStore.readString(marker).trim();
             return id.isEmpty() ? null : id;
         } catch (Exception e) {
             return null;
@@ -153,9 +159,9 @@ public class ScenarioRuntimePaths {
     public Path resolveActiveScenarioDir(String id) {
         if (!isValidId(id)) return null;
         Path lib = scenarioDir(id);
-        if (Files.isRegularFile(lib.resolve("scenario.json"))) return lib;
+        if (fileStore.isRegularFile(lib.resolve("scenario.json"))) return lib;
         String legacyId = legacyScenarioId();
-        if (legacyScenarioDir != null && id.equals(legacyId) && Files.isRegularFile(legacyScenarioDir.resolve("scenario.json"))) {
+        if (legacyScenarioDir != null && id.equals(legacyId) && fileStore.isRegularFile(legacyScenarioDir.resolve("scenario.json"))) {
             return legacyScenarioDir;
         }
         return null;
@@ -167,8 +173,8 @@ public class ScenarioRuntimePaths {
 
     /** 旧配置 wanxiang.scenario-dir 对应的剧本 ID（若目录存在） */
     public String legacyScenarioId() {
-        if (legacyScenarioDir == null || !Files.isDirectory(legacyScenarioDir)) return null;
-        if (!Files.isRegularFile(legacyScenarioDir.resolve("scenario.json"))) return null;
+        if (legacyScenarioDir == null || !fileStore.isDirectory(legacyScenarioDir)) return null;
+        if (!fileStore.isRegularFile(legacyScenarioDir.resolve("scenario.json"))) return null;
         Path fileName = legacyScenarioDir.getFileName();
         if (fileName != null) {
             String name = fileName.toString();
@@ -179,13 +185,14 @@ public class ScenarioRuntimePaths {
 
     /** 列出剧本库中带 scenario.json 的剧本目录名（不含隐藏/临时目录） */
     public List<String> listLibraryIds() {
-        if (!Files.isDirectory(scenariosRoot)) return List.of();
+        if (!fileStore.isDirectory(scenariosRoot)) return List.of();
         List<String> ids = new ArrayList<>();
-        try (Stream<Path> list = Files.list(scenariosRoot)) {
-            for (Path p : list.filter(Files::isDirectory).toList()) {
+        try {
+            for (Path p : fileStore.list(scenariosRoot)) {
+                if (!fileStore.isDirectory(p)) continue;
                 String name = p.getFileName().toString();
                 if (!isValidId(name)) continue;
-                if (!Files.isRegularFile(p.resolve("scenario.json"))) continue;
+                if (!fileStore.isRegularFile(p.resolve("scenario.json"))) continue;
                 ids.add(name);
             }
         } catch (Exception e) {

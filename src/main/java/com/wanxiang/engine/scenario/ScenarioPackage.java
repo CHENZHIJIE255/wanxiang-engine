@@ -2,14 +2,13 @@ package com.wanxiang.engine.scenario;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.service.scenario.ScenarioValidator;
+import com.wanxiang.engine.service.store.FileStore;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Stream;
 
 /**
  * 一次读取标准剧本包的全部结构化数据（JavaBean）：
@@ -42,19 +41,19 @@ public final class ScenarioPackage {
     public List<ArcEntry> getArcs() { return arcs; }
     public List<TemplateEntry> getTemplates() { return templates; }
 
-    public static ScenarioPackage read(Path root, ObjectMapper om) {
+    public static ScenarioPackage read(FileStore fileStore, Path root, ObjectMapper om) {
         Path base = root.toAbsolutePath().normalize();
-        if (!Files.isDirectory(base)) throw new IllegalArgumentException("Scenario directory does not exist: " + base);
-        ScenarioManifest manifest = readManifest(base, om);
-        WorldDef world = readWorld(base, om);
-        List<CharacterEntry> characters = readCharacters(base, om);
-        List<ArcEntry> arcs = readArcs(base, om);
-        List<TemplateEntry> templates = readTemplates(base, om);
+        if (!fileStore.isDirectory(base)) throw new IllegalArgumentException("Scenario directory does not exist: " + base);
+        ScenarioManifest manifest = readManifest(fileStore, base, om);
+        WorldDef world = readWorld(fileStore, base, om);
+        List<CharacterEntry> characters = readCharacters(fileStore, base, om);
+        List<ArcEntry> arcs = readArcs(fileStore, base, om);
+        List<TemplateEntry> templates = readTemplates(fileStore, base, om);
         return new ScenarioPackage(base, manifest, world, characters, arcs, templates);
     }
 
-    public static ScenarioManifest readManifest(Path root, ObjectMapper om) {
-        return readFile(root.resolve("scenario.json"), ScenarioManifest.class, om, "scenario.json");
+    public static ScenarioManifest readManifest(FileStore fileStore, Path root, ObjectMapper om) {
+        return readFile(fileStore, root.resolve("scenario.json"), ScenarioManifest.class, om, "scenario.json");
     }
 
     /**
@@ -64,22 +63,22 @@ public final class ScenarioPackage {
      * 如果 world.json 的 docs.regions/docs.factions 尚未登记，但存在同名 .md 文档，会自动补登记；
      * 若占位文档由 split 文件创建，同样生效。重复 ID 仍由 ScenarioValidator 检查。
      */
-    public static WorldDef readWorld(Path root, ObjectMapper om) {
+    public static WorldDef readWorld(FileStore fileStore, Path root, ObjectMapper om) {
         Path base = root.toAbsolutePath().normalize();
-        WorldDef world = readFile(base.resolve("world/world.json"), WorldDef.class, om, "world/world.json");
+        WorldDef world = readFile(fileStore, base.resolve("world/world.json"), WorldDef.class, om, "world/world.json");
         if (world == null) world = new WorldDef();
         if (world.getDocs() == null) world.setDocs(new WorldDef.Docs());
         if (world.getRegions() == null) world.setRegions(new ArrayList<>());
         if (world.getFactions() == null) world.setFactions(new ArrayList<>());
-        mergeSplitWorldEntities(base, "regions", WorldDef.RegionDef.class, world.getRegions(), world, om);
-        mergeSplitWorldEntities(base, "factions", WorldDef.FactionDef.class, world.getFactions(), world, om);
+        mergeSplitWorldEntities(fileStore, base, "regions", WorldDef.RegionDef.class, world.getRegions(), world, om);
+        mergeSplitWorldEntities(fileStore, base, "factions", WorldDef.FactionDef.class, world.getFactions(), world, om);
         return world;
     }
 
-    private static <T> void mergeSplitWorldEntities(Path base, String dirName, Class<T> type, List<T> target,
-                                                    WorldDef world, ObjectMapper om) {
+    private static <T> void mergeSplitWorldEntities(FileStore fileStore, Path base, String dirName, Class<T> type,
+                                                    List<T> target, WorldDef world, ObjectMapper om) {
         Path dir = base.resolve("world").resolve(dirName);
-        if (!Files.isDirectory(dir)) return;
+        if (!fileStore.isDirectory(dir)) return;
         boolean regions = "regions".equals(dirName);
         Map<String, String> docMap = regions ? world.getDocs().getRegions() : world.getDocs().getFactions();
         if (docMap == null) {
@@ -88,8 +87,9 @@ public final class ScenarioPackage {
             else world.getDocs().setFactions(docMap);
         }
         List<Path> files;
-        try (Stream<Path> list = Files.list(dir)) {
-            files = list.filter(Files::isRegularFile)
+        try {
+            files = fileStore.list(dir).stream()
+                    .filter(fileStore::isRegularFile)
                     .filter(p -> p.getFileName().toString().endsWith(".json"))
                     .filter(p -> !p.getFileName().toString().startsWith("."))
                     .sorted()
@@ -99,7 +99,7 @@ public final class ScenarioPackage {
         }
         for (Path f : files) {
             String label = "world/" + dirName + "/" + f.getFileName();
-            T entity = readFile(f, type, om, label);
+            T entity = readFile(fileStore, f, type, om, label);
             target.add(entity);
             String id = null;
             if (entity instanceof WorldDef.RegionDef rd) id = rd.getId();
@@ -107,43 +107,43 @@ public final class ScenarioPackage {
             if (id != null && !id.isBlank()) {
                 String cleanId = id.trim();
                 String relDoc = "world/" + dirName + "/" + cleanId + ".md";
-                if (!docMap.containsKey(cleanId) && Files.isRegularFile(base.resolve(relDoc))) {
+                if (!docMap.containsKey(cleanId) && fileStore.isRegularFile(base.resolve(relDoc))) {
                     docMap.put(cleanId, relDoc);
                 }
             }
         }
     }
 
-    public static ArcDef readArc(Path arcDir, ObjectMapper om) {
-        return readFile(arcDir.resolve("arc.json"), ArcDef.class, om, arcDir.getFileName() + "/arc.json");
+    public static ArcDef readArc(FileStore fileStore, Path arcDir, ObjectMapper om) {
+        return readFile(fileStore, arcDir.resolve("arc.json"), ArcDef.class, om, arcDir.getFileName() + "/arc.json");
     }
 
-    public static TemplateDef readTemplate(Path file, ObjectMapper om) {
-        return readFile(file, TemplateDef.class, om, "templates/" + file.getFileName());
+    public static TemplateDef readTemplate(FileStore fileStore, Path file, ObjectMapper om) {
+        return readFile(fileStore, file, TemplateDef.class, om, "templates/" + file.getFileName());
     }
 
-    public static List<CharacterEntry> readCharacters(Path root, ObjectMapper om) {
+    public static List<CharacterEntry> readCharacters(FileStore fileStore, Path root, ObjectMapper om) {
         List<CharacterEntry> out = new ArrayList<>();
         Path charsDir = root.resolve("characters");
-        if (!Files.isDirectory(charsDir)) return out;
-        try (Stream<Path> dirs = Files.list(charsDir)) {
-            for (Path dir : dirs.filter(Files::isDirectory).sorted().toList()) {
+        if (!fileStore.isDirectory(charsDir)) return out;
+        try {
+            for (Path dir : fileStore.list(charsDir).stream().filter(fileStore::isDirectory).sorted().toList()) {
                 Path pubFile = dir.resolve("public.json");
                 Path secFile = dir.resolve("secret.json");
                 Path cardFile = dir.resolve("card.json");
-                boolean hasPub = Files.isRegularFile(pubFile);
-                boolean hasSec = Files.isRegularFile(secFile);
+                boolean hasPub = fileStore.isRegularFile(pubFile);
+                boolean hasSec = fileStore.isRegularFile(secFile);
                 if (hasPub || hasSec) {
                     if (!hasPub || !hasSec) {
                         throw new IllegalArgumentException("Character directory " + dir.getFileName() + " is missing public.json or secret.json");
                     }
-                    CharacterDef.PublicFile pub = readFile(pubFile, CharacterDef.PublicFile.class, om,
+                    CharacterDef.PublicFile pub = readFile(fileStore, pubFile, CharacterDef.PublicFile.class, om,
                             root.relativize(pubFile).toString());
-                    CharacterDef.SecretFile sec = readFile(secFile, CharacterDef.SecretFile.class, om,
+                    CharacterDef.SecretFile sec = readFile(fileStore, secFile, CharacterDef.SecretFile.class, om,
                             root.relativize(secFile).toString());
                     out.add(new CharacterEntry(dir, true, pub, sec, null));
-                } else if (Files.isRegularFile(cardFile)) {
-                    CharacterDef.LegacyCard card = readFile(cardFile, CharacterDef.LegacyCard.class, om,
+                } else if (fileStore.isRegularFile(cardFile)) {
+                    CharacterDef.LegacyCard card = readFile(fileStore, cardFile, CharacterDef.LegacyCard.class, om,
                             root.relativize(cardFile).toString());
                     out.add(new CharacterEntry(dir, false, null, null, card));
                 }
@@ -156,15 +156,15 @@ public final class ScenarioPackage {
         return out;
     }
 
-    public static List<ArcEntry> readArcs(Path root, ObjectMapper om) {
+    public static List<ArcEntry> readArcs(FileStore fileStore, Path root, ObjectMapper om) {
         List<ArcEntry> out = new ArrayList<>();
         Path arcsDir = root.resolve("arcs");
-        if (!Files.isDirectory(arcsDir)) return out;
-        try (Stream<Path> dirs = Files.list(arcsDir)) {
-            for (Path dir : dirs.filter(Files::isDirectory).sorted().toList()) {
+        if (!fileStore.isDirectory(arcsDir)) return out;
+        try {
+            for (Path dir : fileStore.list(arcsDir).stream().filter(fileStore::isDirectory).sorted().toList()) {
                 Path ap = dir.resolve("arc.json");
-                if (!Files.isRegularFile(ap)) continue;
-                out.add(new ArcEntry(dir, readArc(dir, om)));
+                if (!fileStore.isRegularFile(ap)) continue;
+                out.add(new ArcEntry(dir, readArc(fileStore, dir, om)));
             }
         } catch (IllegalArgumentException e) {
             throw e;
@@ -174,14 +174,14 @@ public final class ScenarioPackage {
         return out;
     }
 
-    public static List<TemplateEntry> readTemplates(Path root, ObjectMapper om) {
+    public static List<TemplateEntry> readTemplates(FileStore fileStore, Path root, ObjectMapper om) {
         List<TemplateEntry> out = new ArrayList<>();
         Path dir = root.resolve("templates");
-        if (!Files.isDirectory(dir)) return out;
+        if (!fileStore.isDirectory(dir)) return out;
         Map<String, String> seen = new LinkedHashMap<>();
-        try (Stream<Path> files = Files.list(dir)) {
-            for (Path f : files.filter(p -> p.toString().endsWith(".json")).sorted().toList()) {
-                TemplateDef tpl = readTemplate(f, om);
+        try {
+            for (Path f : fileStore.list(dir).stream().filter(p -> p.toString().endsWith(".json")).sorted().toList()) {
+                TemplateDef tpl = readTemplate(fileStore, f, om);
                 String id = tpl.getId() == null ? "" : tpl.getId().trim();
                 if (id.isBlank()) continue;
                 if (seen.containsKey(id)) {
@@ -198,11 +198,11 @@ public final class ScenarioPackage {
         return out;
     }
 
-    private static <T> T readFile(Path file, Class<T> type, ObjectMapper om, String label) {
-        if (!Files.isRegularFile(file)) throw new IllegalArgumentException("Missing " + label);
-        ScenarioFileLimits.checkJson(file, label);
+    private static <T> T readFile(FileStore fileStore, Path file, Class<T> type, ObjectMapper om, String label) {
+        if (!fileStore.isRegularFile(file)) throw new IllegalArgumentException("Missing " + label);
+        ScenarioFileLimits.checkJson(fileStore, file, label);
         try {
-            T value = om.readValue(file.toFile(), type);
+            T value = om.readValue(fileStore.readString(file), type);
             if (value == null) throw new IllegalArgumentException(label + " is empty");
             return value;
         } catch (IllegalArgumentException e) {

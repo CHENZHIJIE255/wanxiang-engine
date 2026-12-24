@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class BundledScenariosTest {
 
     private final ObjectMapper om = new ObjectMapper();
+    private final com.wanxiang.engine.service.store.FileStore fs = new com.wanxiang.engine.service.store.LocalFileStore();
 
     @Test
     void allBundledScenariosHaveValidStructureAndBilingualCoverage() throws Exception {
@@ -27,7 +28,7 @@ class BundledScenariosTest {
                 .toList();
         assertFalse(scenarios.isEmpty());
         for (Path scenario : scenarios) {
-            ValidationResult result = ScenarioValidator.validateDetailed(scenario, om);
+            ValidationResult result = ScenarioValidator.validateDetailed(fs, scenario, om);
             List<String> errors = result.getErrors().stream()
                     .map(i -> i.code() + " @ " + i.path() + " " + i.field() + ": " + i.message())
                     .toList();

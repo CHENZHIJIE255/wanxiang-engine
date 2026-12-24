@@ -77,7 +77,7 @@ final class DraftPublishService {
                     mo.put("scenarioId", id);
                     mo.put("name", finalName);
                     DraftPathUtils.atomicWrite(fileStore, temp.resolve("scenario.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(mo) + "\n");
-                    ValidationResult recheck = ScenarioValidator.validateDetailed(temp, om);
+                    ValidationResult recheck = ScenarioValidator.validateDetailed(fileStore, temp, om);
                     if (!recheck.isValid()) {
                         String detail = recheck.getErrors().stream().limit(5).map(ValidationIssue::message)
                                 .reduce((a, b) -> a + "; " + b).orElse("");

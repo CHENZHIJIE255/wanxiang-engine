@@ -6,6 +6,7 @@ import com.wanxiang.engine.scenario.ScenarioPackage;
 import com.wanxiang.engine.service.coordination.ApplicationCoordinator;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.store.ArcStore;
+import com.wanxiang.engine.service.store.FileStore;
 import com.wanxiang.engine.service.turn.TurnPipeline;
 import com.wanxiang.engine.service.turn.TurnSnapshotService;
 import lombok.RequiredArgsConstructor;
@@ -41,6 +42,7 @@ public class ScenarioArchiveService {
     private final ScenarioRuntimePaths runtimePaths;
     private final ActorReader actorReader;
     private final ArcStore arcStore;
+    private final FileStore fileStore;
 
     public String exportFilename() {
         return exportFilename(runtimePaths.activeScenarioId());
@@ -49,7 +51,7 @@ public class ScenarioArchiveService {
     public String exportFilename(String id) {
         try {
             Path dir = resolveExportDir(id);
-            ScenarioManifest man = ScenarioPackage.readManifest(dir, om);
+            ScenarioManifest man = ScenarioPackage.readManifest(fileStore, dir, om);
             String sid = man.getScenarioId() == null || man.getScenarioId().isBlank()
                     ? (id == null ? "scenario" : id) : man.getScenarioId();
             String safe = ScenarioRuntimePaths.sanitizeId(sid);
@@ -104,8 +106,8 @@ public class ScenarioArchiveService {
         try {
             packageStore.extractZip(bytes, temp);
             Path root = packageStore.findScenarioRoot(temp);
-            String name = validateScenario(root, om);
-            ScenarioManifest manifest = ScenarioPackage.readManifest(root, om);
+            String name = validateScenario(fileStore, root, om);
+            ScenarioManifest manifest = ScenarioPackage.readManifest(fileStore, root, om);
             String rawId = manifest.getScenarioId() == null ? "" : manifest.getScenarioId();
             if (rawId.isBlank() && root.getFileName() != null) rawId = root.getFileName().toString();
             String baseId = ScenarioRuntimePaths.sanitizeId(rawId);
@@ -147,7 +149,7 @@ public class ScenarioArchiveService {
         try {
             packageStore.extractZip(bytes, temp);
             Path root = packageStore.findScenarioRoot(temp);
-            String scenarioName = validateScenario(root, om);
+            String scenarioName = validateScenario(fileStore, root, om);
 
             return coordinator.withTurnLock(() -> {
                 Path backup = parent.resolve("." + current.getFileName() + "-backup-" + System.currentTimeMillis());
@@ -188,12 +190,12 @@ public class ScenarioArchiveService {
     }
 
     /** 导入前完整性校验：使用统一的 ScenarioValidator（入口/引用/ID 唯一性/字段长度/路径） */
-    static String validateScenario(Path root, ObjectMapper om) throws Exception {
-        List<String> errors = ScenarioValidator.validate(root, om);
+    static String validateScenario(FileStore fileStore, Path root, ObjectMapper om) throws Exception {
+        List<String> errors = ScenarioValidator.validate(fileStore, root, om);
         if (!errors.isEmpty()) {
             throw new IllegalArgumentException(String.join("; ", errors));
         }
-        ScenarioManifest manifest = ScenarioPackage.readManifest(root, om);
+        ScenarioManifest manifest = ScenarioPackage.readManifest(fileStore, root, om);
         String name = manifest.getName() == null ? "" : manifest.getName();
         return name.isBlank() ? "未命名剧本" : name;
     }

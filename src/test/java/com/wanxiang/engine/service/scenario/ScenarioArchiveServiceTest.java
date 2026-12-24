@@ -2,6 +2,7 @@ package com.wanxiang.engine.service.scenario;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.service.scenario.ScenarioArchiveService;
+import com.wanxiang.engine.service.store.LocalFileStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -15,6 +16,8 @@ import java.util.zip.ZipOutputStream;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ScenarioArchiveServiceTest {
+
+    private static final com.wanxiang.engine.service.store.FileStore FS = new LocalFileStore();
 
     private final ObjectMapper om = new ObjectMapper();
 
@@ -40,7 +43,7 @@ class ScenarioArchiveServiceTest {
         Path target = dir.resolve("extracted");
         FileScenarioPackageStore.extractZipStatic(zip, target);
         Path found = FileScenarioPackageStore.findScenarioRootStatic(target);
-        assertEquals("Test Scenario", ScenarioArchiveService.validateScenario(found, om));
+        assertEquals("Test Scenario", ScenarioArchiveService.validateScenario(FS, found, om));
         assertTrue(Files.exists(found.resolve("world/world.json")));
     }
 
@@ -54,10 +57,10 @@ class ScenarioArchiveServiceTest {
         Files.writeString(root.resolve("characters/c_hero/secret.json"),
                 "{\"id\":\"c_hero\",\"trueName\":\"Hero\",\"trueIdentity\":\"agent\",\"data\":{},\"beliefs\":[]}");
         Files.writeString(root.resolve("characters/c_hero/relations.jsonl"), "");
-        assertEquals("Test Scenario", ScenarioArchiveService.validateScenario(root, om));
+        assertEquals("Test Scenario", ScenarioArchiveService.validateScenario(FS, root, om));
         // 只有 public.json 没有 secret.json 视为不完整
         Files.delete(root.resolve("characters/c_hero/secret.json"));
-        assertThrows(IllegalArgumentException.class, () -> ScenarioArchiveService.validateScenario(root, om));
+        assertThrows(IllegalArgumentException.class, () -> ScenarioArchiveService.validateScenario(FS, root, om));
     }
 
     @Test
@@ -69,7 +72,7 @@ class ScenarioArchiveServiceTest {
         Path target = dir.resolve("extracted");
         FileScenarioPackageStore.extractZipStatic(zip, target);
         Path found = FileScenarioPackageStore.findScenarioRootStatic(target);
-        assertEquals("Test Scenario", ScenarioArchiveService.validateScenario(found, om));
+        assertEquals("Test Scenario", ScenarioArchiveService.validateScenario(FS, found, om));
     }
 
     @Test
@@ -90,7 +93,7 @@ class ScenarioArchiveServiceTest {
     void missingRequiredFilesRejected(@TempDir Path dir) throws Exception {
         Files.writeString(dir.resolve("scenario.json"), "{\"name\":\"Broken\",\"playerId\":\"c_hero\"}");
         assertThrows(IllegalArgumentException.class,
-                () -> ScenarioArchiveService.validateScenario(dir, om));
+                () -> ScenarioArchiveService.validateScenario(FS, dir, om));
     }
 
     @Test
@@ -99,7 +102,7 @@ class ScenarioArchiveServiceTest {
         writeScenario(root);
         Files.writeString(root.resolve("world/world.json"), "{\"regions\":[]}");
         IllegalArgumentException entryErr = assertThrows(IllegalArgumentException.class,
-                () -> ScenarioArchiveService.validateScenario(root, om));
+                () -> ScenarioArchiveService.validateScenario(FS, root, om));
         assertTrue(entryErr.getMessage().contains("entry.location"));
 
         writeScenario(root);
@@ -109,7 +112,7 @@ class ScenarioArchiveServiceTest {
         Files.writeString(root.resolve("templates/b.json"),
                 "{\"id\":\"t_dup\",\"name\":\"B\",\"data\":{\"transientBase\":true}}");
         IllegalArgumentException tplErr = assertThrows(IllegalArgumentException.class,
-                () -> ScenarioArchiveService.validateScenario(root, om));
+                () -> ScenarioArchiveService.validateScenario(FS, root, om));
         assertTrue(tplErr.getMessage().contains("Duplicate template ID"));
     }
 
@@ -121,7 +124,7 @@ class ScenarioArchiveServiceTest {
         Files.writeString(root.resolve("templates/long.json"),
                 "{\"id\":\"t_this_id_is_way_too_long\",\"name\":\"Long\",\"data\":{\"transientBase\":true}}");
         IllegalArgumentException idErr = assertThrows(IllegalArgumentException.class,
-                () -> ScenarioArchiveService.validateScenario(root, om));
+                () -> ScenarioArchiveService.validateScenario(FS, root, om));
         assertTrue(idErr.getMessage().contains("exceeds 16 characters"));
 
         deleteTree(root.resolve("templates"));
@@ -134,7 +137,7 @@ class ScenarioArchiveServiceTest {
         Files.writeString(charDir.resolve("relations.jsonl"),
                 "{\"observer\":\"c_hero\",\"subject\":\"c_missing\",\"text\":\"x\"}\n");
         IllegalArgumentException relErr = assertThrows(IllegalArgumentException.class,
-                () -> ScenarioArchiveService.validateScenario(root, om));
+                () -> ScenarioArchiveService.validateScenario(FS, root, om));
         assertTrue(relErr.getMessage().contains("relations reference unknown character"));
     }
 
@@ -147,7 +150,7 @@ class ScenarioArchiveServiceTest {
                         + "\"facts\":[{\"id\":\"f_bad\",\"text\":\"x\",\"lockedUntil\":\"n_missing\"}],"
                         + "\"docs\":{\"regions\":{\"r_missing\":\"missing.md\"}}}");
         IllegalArgumentException refErr = assertThrows(IllegalArgumentException.class,
-                () -> ScenarioArchiveService.validateScenario(root, om));
+                () -> ScenarioArchiveService.validateScenario(FS, root, om));
         assertTrue(refErr.getMessage().contains("lockedUntil references unknown node"));
         assertTrue(refErr.getMessage().contains("docs.regions references unknown region"));
 
@@ -158,7 +161,7 @@ class ScenarioArchiveServiceTest {
                         + "],\"endings\":[{\"id\":\"e1\",\"text\":\"End\",\"rules\":[{\"unknown\":1}]}],"
                         + "\"threats\":[{\"name\":\"T\",\"steps\":[\"a\",\"b\"],\"hoursPerStep\":2,\"places\":[\"only one\"],\"failOutcome\":\"e1\"}]}");
         IllegalArgumentException arcErr = assertThrows(IllegalArgumentException.class,
-                () -> ScenarioArchiveService.validateScenario(root, om));
+                () -> ScenarioArchiveService.validateScenario(FS, root, om));
         assertTrue(arcErr.getMessage().contains("invalid option kind"));
         assertTrue(arcErr.getMessage().contains("unrecognized rule"));
         assertTrue(arcErr.getMessage().contains("places must be empty or have the same length as steps"));
@@ -171,7 +174,7 @@ class ScenarioArchiveServiceTest {
         Files.writeString(root.resolve("characters/c_hero/card.json"),
                 "{\"id\":\"c_hero\",\"name\":\"Hero\",\"control\":\"PLAYER\",\"rol\":\"typo\"}");
         IllegalArgumentException unknownErr = assertThrows(IllegalArgumentException.class,
-                () -> ScenarioArchiveService.validateScenario(root, om));
+                () -> ScenarioArchiveService.validateScenario(FS, root, om));
         assertTrue(unknownErr.getMessage().contains("has unknown field: rol"));
 
         writeScenario(root);
@@ -186,7 +189,7 @@ class ScenarioArchiveServiceTest {
                         + "\"beliefs\":[{\"text\":\"b\",\"layer\":\"BAD_LAYER\",\"certainty\":2,\"truthValue\":\"MAYBE\"}]}");
         Files.writeString(charDir.resolve("relations.jsonl"), "");
         IllegalArgumentException fieldErr = assertThrows(IllegalArgumentException.class,
-                () -> ScenarioArchiveService.validateScenario(root, om));
+                () -> ScenarioArchiveService.validateScenario(FS, root, om));
         assertTrue(fieldErr.getMessage().contains("worldItem"));
         assertTrue(fieldErr.getMessage().contains("agenda.hoursPerStep"));
         assertTrue(fieldErr.getMessage().contains("invalid beliefs.layer"));

@@ -8,6 +8,7 @@ import com.wanxiang.engine.scenario.ScenarioPackage;
 import com.wanxiang.engine.scenario.TemplateDef;
 import com.wanxiang.engine.scenario.WorldDef;
 import com.wanxiang.engine.service.scenario.ScenarioValidationSupport.Collector;
+import com.wanxiang.engine.service.store.FileStore;
 
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
@@ -98,14 +99,14 @@ final class ScenarioWorldValidator {
         return ids;
     }
 
-    static void validateDocs(Path root, WorldDef.Docs docs, Set<String> regionIds,
-                                     Set<String> factionIds, Collector c) {
+    static void validateDocs(FileStore fileStore, Path root, WorldDef.Docs docs, Set<String> regionIds,
+                             Set<String> factionIds, Collector c) {
         if (docs == null) return;
         String p = "world/world.json";
-        checkRelativeFile(root, docs.getWorld(), "docs.world", p, "docs.world", c);
-        checkDocMap(root, docs.getRegions(), "docs.regions", c);
-        checkDocMap(root, docs.getFactions(), "docs.factions", c);
-        checkDocMap(root, docs.getItems(), "docs.items", c);
+        checkRelativeFile(fileStore, root, docs.getWorld(), "docs.world", p, "docs.world", c);
+        checkDocMap(fileStore, root, docs.getRegions(), "docs.regions", c);
+        checkDocMap(fileStore, root, docs.getFactions(), "docs.factions", c);
+        checkDocMap(fileStore, root, docs.getItems(), "docs.items", c);
         if (docs.getRegions() != null) {
             for (String rid : docs.getRegions().keySet()) {
                 if (!regionIds.contains(rid)) {

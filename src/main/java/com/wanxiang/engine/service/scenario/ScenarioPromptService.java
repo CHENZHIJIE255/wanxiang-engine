@@ -5,11 +5,12 @@ import com.wanxiang.engine.scenario.ScenarioFileLimits;
 import com.wanxiang.engine.scenario.ScenarioManifest;
 import com.wanxiang.engine.scenario.ScenarioPackage;
 import com.wanxiang.engine.service.prompt.PromptComposer;
+import com.wanxiang.engine.service.store.FileStore;
+import com.wanxiang.engine.service.store.LocalFileStore;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
@@ -22,14 +23,20 @@ public class ScenarioPromptService {
     private final ObjectMapper om;
     private final ScenarioRuntimePaths runtimePaths;
     private final String fixedScenarioDir;
+    private final FileStore fileStore;
     private volatile Map<String, String> extras;
     private volatile String loadedDir;
 
-    @Autowired
     public ScenarioPromptService(ObjectMapper om, ScenarioRuntimePaths runtimePaths) {
+        this(om, runtimePaths, new LocalFileStore());
+    }
+
+    @Autowired
+    public ScenarioPromptService(ObjectMapper om, ScenarioRuntimePaths runtimePaths, FileStore fileStore) {
         this.om = om;
         this.runtimePaths = runtimePaths;
         this.fixedScenarioDir = null;
+        this.fileStore = fileStore == null ? new LocalFileStore() : fileStore;
     }
 
     /** 兼容单测/直接构造：固定使用某个剧本目录 */
@@ -37,6 +44,7 @@ public class ScenarioPromptService {
         this.om = om;
         this.runtimePaths = null;
         this.fixedScenarioDir = scenarioDir;
+        this.fileStore = new LocalFileStore();
     }
 
     /** 剧本热替换/切换后清空补充提示词缓存 */
@@ -69,7 +77,7 @@ public class ScenarioPromptService {
         Path root = currentRoot();
         if (root == null) return "zh-CN";
         try {
-            String lang = ScenarioPackage.readManifest(root, om).getLanguage();
+            String lang = ScenarioPackage.readManifest(fileStore, root, om).getLanguage();
             return lang == null || lang.isBlank() ? "zh-CN" : lang.trim();
         } catch (Exception e) {
             return "zh-CN";
@@ -131,9 +139,9 @@ public class ScenarioPromptService {
         Path root = currentRoot();
         if (root == null) return map;
         Path manifest = root.resolve("scenario.json");
-        if (!Files.exists(manifest)) return map;
+        if (!fileStore.exists(manifest)) return map;
         try {
-            ScenarioManifest manifestBean = ScenarioPackage.readManifest(root, om);
+            ScenarioManifest manifestBean = ScenarioPackage.readManifest(fileStore, root, om);
             Map<String, String> extras = manifestBean.getPromptExtras();
             if (extras == null || extras.isEmpty()) return map;
             Path base = root.toAbsolutePath().normalize();
@@ -143,9 +151,9 @@ public class ScenarioPromptService {
                     log.warn("忽略越界的提示词补充路径：{}", rel);
                     return;
                 }
-                if (Files.exists(file)) {
+                if (fileStore.exists(file)) {
                     try {
-                        map.put(role, ScenarioFileLimits.readText(file, "promptExtras." + role));
+                        map.put(role, ScenarioFileLimits.readText(fileStore, file, "promptExtras." + role));
                     } catch (Exception err) {
                         log.warn("读取剧本提示词补充失败：{}", file);
                     }

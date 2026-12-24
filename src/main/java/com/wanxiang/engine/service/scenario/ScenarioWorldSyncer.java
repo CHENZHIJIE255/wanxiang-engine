@@ -15,11 +15,11 @@ import com.wanxiang.engine.scenario.TemplateDef;
 import com.wanxiang.engine.scenario.WorldDef;
 import com.wanxiang.engine.service.IdGen;
 import com.wanxiang.engine.service.store.ActorStore;
+import com.wanxiang.engine.service.store.FileStore;
 import com.wanxiang.engine.service.store.ScenarioContentStore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -37,6 +37,7 @@ class ScenarioWorldSyncer {
     private final IdGen idGen;
     private final ActorStore actorStore;
     private final ScenarioContentStore contentStore;
+    private final FileStore fileStore;
 
     void syncWorldActors(WorldDef world) {
         Set<String> regionIds = new LinkedHashSet<>();
@@ -180,13 +181,13 @@ class ScenarioWorldSyncer {
         }
         for (DocSpec s : specs) {
             TextBlock existing = contentStore.findTextBlockByOwnerIdAndField(s.ownerId, s.field).orElse(null);
-            if (!Files.isRegularFile(s.file)) {
+            if (!fileStore.isRegularFile(s.file)) {
                 if (existing != null && (existing.getOwnerType() == OwnerType.WORLD || existing.getOwnerType() == OwnerType.REGION)) {
                     contentStore.deleteTextBlock(existing);
                 }
                 continue;
             }
-            String content = ScenarioFileLimits.readText(s.file, "scenario doc " + s.file.getFileName());
+            String content = ScenarioFileLimits.readText(fileStore, s.file, "scenario doc " + s.file.getFileName());
             TextBlock tb = existing != null ? existing
                     : TextBlock.builder().id(idGen.next("tb")).ownerType(s.type).ownerId(s.ownerId).field(s.field).gmOnly(false).build();
             tb.setOwnerType(s.type);

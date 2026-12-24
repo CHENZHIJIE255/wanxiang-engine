@@ -8,6 +8,7 @@ import com.wanxiang.engine.scenario.ScenarioManifest;
 import com.wanxiang.engine.scenario.ScenarioPackage;
 import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.store.ArcStore;
+import com.wanxiang.engine.service.store.FileStore;
 import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.service.store.ScenarioContentStore;
 import com.wanxiang.engine.service.turn.TurnPipeline;
@@ -16,7 +17,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
@@ -41,6 +41,7 @@ public class ScenarioLoader {
     private final ScenarioArcSyncer arcSyncer;
     private final ScenarioSaveInitializer saveInitializer;
     private final ScenarioTableCleaner tableCleaner;
+    private final FileStore fileStore;
 
     /**
      * 启动时加载指定活动剧本：
@@ -51,7 +52,7 @@ public class ScenarioLoader {
      */
     @Transactional(rollbackFor = Exception.class)
     public boolean startupLoad(Path root) throws Exception {
-        if (!Files.isDirectory(root)) {
+        if (!fileStore.isDirectory(root)) {
             log.warn("剧本目录不存在：{}", root == null ? null : root.toAbsolutePath());
             return false;
         }
@@ -75,10 +76,10 @@ public class ScenarioLoader {
      */
     @Transactional(rollbackFor = Exception.class)
     public void syncStaticFrom(Path root) throws Exception {
-        if (root == null || !Files.isDirectory(root)) throw new IllegalArgumentException("Scenario directory does not exist: " + root);
-        if (!Files.isRegularFile(root.resolve("scenario.json"))) throw new IllegalArgumentException("Missing scenario.json: " + root);
-        if (!Files.isRegularFile(root.resolve("world/world.json"))) throw new IllegalArgumentException("Missing world/world.json: " + root);
-        ScenarioPackage pkg = ScenarioPackage.read(root, om);
+        if (root == null || !fileStore.isDirectory(root)) throw new IllegalArgumentException("Scenario directory does not exist: " + root);
+        if (!fileStore.isRegularFile(root.resolve("scenario.json"))) throw new IllegalArgumentException("Missing scenario.json: " + root);
+        if (!fileStore.isRegularFile(root.resolve("world/world.json"))) throw new IllegalArgumentException("Missing world/world.json: " + root);
+        ScenarioPackage pkg = ScenarioPackage.read(fileStore, root, om);
         syncStatic(pkg);
         saveInitializer.syncSaveManifest(pkg);
         warnMissingTemplateRefs();
@@ -87,13 +88,13 @@ public class ScenarioLoader {
     /** 运行时切换/导入剧本：清空全部剧本/存档/动态表，再从目标目录完整导入 */
     @Transactional(rollbackFor = Exception.class)
     public String reloadFrom(Path root) throws Exception {
-        if (root == null || !Files.isDirectory(root)) throw new IllegalArgumentException("Scenario directory does not exist: " + root);
+        if (root == null || !fileStore.isDirectory(root)) throw new IllegalArgumentException("Scenario directory does not exist: " + root);
         clearAndLoad(root);
-        return ScenarioPackage.readManifest(root.toAbsolutePath().normalize(), om).getName();
+        return ScenarioPackage.readManifest(fileStore, root.toAbsolutePath().normalize(), om).getName();
     }
 
     private void clearAndLoad(Path root) throws Exception {
-        ScenarioPackage pkg = ScenarioPackage.read(root, om);
+        ScenarioPackage pkg = ScenarioPackage.read(fileStore, root, om);
         tableCleaner.deleteAllTables();
         loadFresh(pkg);
     }

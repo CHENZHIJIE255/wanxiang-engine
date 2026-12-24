@@ -6,9 +6,8 @@ import com.wanxiang.engine.scenario.ScenarioFileLimits;
 import com.wanxiang.engine.scenario.ScenarioPackage;
 import com.wanxiang.engine.service.scenario.ScenarioValidationSupport.CharacterInfo;
 import com.wanxiang.engine.service.scenario.ScenarioValidationSupport.Collector;
+import com.wanxiang.engine.service.store.FileStore;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -22,9 +21,9 @@ final class ScenarioCharacterValidator {
 
     private ScenarioCharacterValidator() {}
 
-    static CharacterInfo validateCharacters(ScenarioPackage pkg, ObjectMapper om, Collector c,
-                                                    Map<String, String> templateRefs, Set<String> itemDocKeys,
-                                                    Set<String> regionIds) {
+    static CharacterInfo validateCharacters(FileStore fileStore, ScenarioPackage pkg, ObjectMapper om, Collector c,
+                                            Map<String, String> templateRefs, Set<String> itemDocKeys,
+                                            Set<String> regionIds) {
         CharacterInfo info = new CharacterInfo();
         Set<String> secretIds = new LinkedHashSet<>();
         for (ScenarioPackage.CharacterEntry entry : pkg.getCharacters()) {
@@ -169,11 +168,11 @@ final class ScenarioCharacterValidator {
                 }
                 Path relFile = entry.getDir().resolve("relations.jsonl");
                 String relPath = "characters/" + dirName + "/relations.jsonl";
-                if (Files.isRegularFile(relFile)) {
+                if (fileStore.isRegularFile(relFile)) {
                     int lineNo = 0;
                     try {
-                        ScenarioFileLimits.checkText(relFile, relPath);
-                        for (String line : Files.readAllLines(relFile, StandardCharsets.UTF_8)) {
+                        ScenarioFileLimits.checkText(fileStore, relFile, relPath);
+                        for (String line : fileStore.readAllLines(relFile)) {
                             lineNo++;
                             if (line.isBlank()) continue;
                             try {

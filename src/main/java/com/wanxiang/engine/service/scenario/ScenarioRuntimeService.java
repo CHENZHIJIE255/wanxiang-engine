@@ -9,6 +9,7 @@ import com.wanxiang.engine.service.player.PlayerCardOverrideService;
 import com.wanxiang.engine.service.turn.TurnPipeline;
 import com.wanxiang.engine.service.turn.TurnSnapshotService;
 import com.wanxiang.engine.service.state.SaveStateData;
+import com.wanxiang.engine.service.store.FileStore;
 import com.wanxiang.engine.service.store.SaveStateStore;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -16,14 +17,11 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Service;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.stream.Stream;
 
 /**
  * 多剧本运行时管理（方案 A）：
@@ -45,6 +43,7 @@ public class ScenarioRuntimeService implements ApplicationRunner {
     private final PlayerCardOverrideService playerCardOverrideService;
     private final SaveStateStore saveStateStore;
     private final ObjectMapper om;
+    private final FileStore fileStore;
 
     @Override
     public void run(ApplicationArguments args) throws Exception {
@@ -55,7 +54,7 @@ public class ScenarioRuntimeService implements ApplicationRunner {
     }
 
     private void initializeOnStartup() throws Exception {
-        Files.createDirectories(runtimePaths.runtimeRoot());
+        fileStore.createDirectories(runtimePaths.runtimeRoot());
         // 草稿试玩恢复由 editor 模块的 DraftPreviewRecoveryRunner 在更高优先级先执行
         String markerId = runtimePaths.readMarker();
         boolean hadMarker = markerId != null && runtimePaths.isValidId(markerId);
@@ -70,7 +69,7 @@ public class ScenarioRuntimeService implements ApplicationRunner {
         if (activeId == null) {
             String legacyId = runtimePaths.legacyScenarioId();
             Path legacyDir = runtimePaths.legacyScenarioDir();
-            if (legacyId != null && legacyDir != null && Files.isRegularFile(legacyDir.resolve("scenario.json"))) {
+            if (legacyId != null && legacyDir != null && fileStore.isRegularFile(legacyDir.resolve("scenario.json"))) {
                 activeId = legacyId;
                 activeDir = legacyDir;
             } else {
@@ -138,8 +137,8 @@ public class ScenarioRuntimeService implements ApplicationRunner {
 
     private void copyLegacyIfMissing(Path src, Path dst) {
         try {
-            if (!Files.isDirectory(src) || Files.exists(dst)) return;
-            copyTree(src, dst);
+            if (!fileStore.isDirectory(src) || fileStore.exists(dst)) return;
+            fileStore.copyTree(src, dst, true);
             log.info("已迁移旧运行时目录：{} → {}", src, dst);
         } catch (Exception e) {
             log.warn("迁移旧运行时目录失败（{} → {}）：{}", src, dst, e.getMessage());
@@ -150,7 +149,7 @@ public class ScenarioRuntimeService implements ApplicationRunner {
     public Map<String, Object> openScenario(String id) throws Exception {
         String targetId = runtimePaths.requireSafeId(id);
         Path targetDir = runtimePaths.resolveActiveScenarioDir(targetId);
-        if (targetDir == null || !Files.isRegularFile(targetDir.resolve("scenario.json"))) {
+        if (targetDir == null || !fileStore.isRegularFile(targetDir.resolve("scenario.json"))) {
             throw new IllegalArgumentException("Scenario does not exist or is missing scenario.json: " + id);
         }
         // 目标就是当前活动剧本且已有存档：直接返回 noop，避免在上一回合仍在生成时被 turnLock 卡住
@@ -165,7 +164,7 @@ public class ScenarioRuntimeService implements ApplicationRunner {
     private Map<String, Object> doOpenScenario(String id) throws Exception {
         String targetId = runtimePaths.requireSafeId(id);
         Path targetDir = runtimePaths.resolveActiveScenarioDir(targetId);
-        if (targetDir == null || !Files.isRegularFile(targetDir.resolve("scenario.json"))) {
+        if (targetDir == null || !fileStore.isRegularFile(targetDir.resolve("scenario.json"))) {
             throw new IllegalArgumentException("Scenario does not exist or is missing scenario.json: " + id);
         }
         String name = readName(targetDir);
@@ -207,8 +206,8 @@ public class ScenarioRuntimeService implements ApplicationRunner {
                 fresh = true;
             }
             if (oldWasPreview && oldId != null) {
-                deleteTree(runtimePaths.perScenarioDir(oldId));
-                try { java.nio.file.Files.deleteIfExists(runtimePaths.previewOriginMarker()); } catch (Exception ignored) { }
+                fileStore.deleteTree(runtimePaths.perScenarioDir(oldId));
+                try { fileStore.deleteIfExists(runtimePaths.previewOriginMarker()); } catch (Exception ignored) { }
             }
             log.info("已打开剧本：{}（{}）", targetId, restored ? "恢复存档" : "新开局");
             return openResult(targetId, name, restored, fresh, false);
@@ -252,7 +251,7 @@ public class ScenarioRuntimeService implements ApplicationRunner {
 
     private String readName(Path root) {
         try {
-            ScenarioManifest man = ScenarioPackage.readManifest(root, om);
+            ScenarioManifest man = ScenarioPackage.readManifest(fileStore, root, om);
             String name = man.getName();
             return name == null || name.isBlank()
                     ? (root.getFileName() == null ? "未命名剧本" : root.getFileName().toString()) : name;
@@ -261,28 +260,5 @@ public class ScenarioRuntimeService implements ApplicationRunner {
         }
     }
 
-    private static void deleteTree(Path path) {
-        if (path == null || !Files.exists(path)) return;
-        try (Stream<Path> walk = Files.walk(path)) {
-            walk.sorted(java.util.Comparator.reverseOrder()).forEach(p -> {
-                try { Files.deleteIfExists(p); } catch (Exception ignored) { }
-            });
-        } catch (Exception ignored) { }
-    }
 
-    private static void copyTree(Path src, Path dst) throws Exception {
-        Path base = src.toAbsolutePath().normalize();
-        Path targetBase = dst.toAbsolutePath().normalize();
-        try (Stream<Path> walk = Files.walk(base)) {
-            for (Path p : walk.sorted().toList()) {
-                Path target = targetBase.resolve(base.relativize(p).toString());
-                if (Files.isDirectory(p)) {
-                    Files.createDirectories(target);
-                } else {
-                    Files.createDirectories(target.getParent());
-                    Files.copy(p, target, StandardCopyOption.REPLACE_EXISTING);
-                }
-            }
-        }
-    }
 }

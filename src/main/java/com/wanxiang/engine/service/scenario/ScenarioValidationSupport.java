@@ -4,8 +4,8 @@ import com.wanxiang.engine.scenario.Extensible;
 import com.wanxiang.engine.scenario.ScenarioFileLimits;
 import com.wanxiang.engine.scenario.ValidationIssue;
 import com.wanxiang.engine.scenario.ValidationResult;
+import com.wanxiang.engine.service.store.FileStore;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -34,7 +34,7 @@ final class ScenarioValidationSupport {
         }
     }
 
-    static void checkRelativeFile(Path root, String rel, String label, String path, String field, Collector c) {
+    static void checkRelativeFile(FileStore fileStore, Path root, String rel, String label, String path, String field, Collector c) {
         if (rel == null || rel.isBlank()) return;
         Path base = root.toAbsolutePath().normalize();
         Path p = base.resolve(rel).normalize();
@@ -42,12 +42,12 @@ final class ScenarioValidationSupport {
             c.error("path_escape", path, field, label + " path escapes the scenario root: " + rel);
             return;
         }
-        if (!Files.isRegularFile(p)) {
+        if (!fileStore.isRegularFile(p)) {
             c.error("missing_file", path, field, label + " points to a missing file: " + rel);
             return;
         }
         try {
-            long size = Files.size(p);
+            long size = fileStore.size(p);
             if (size > ScenarioFileLimits.MAX_TEXT_BYTES) {
                 c.error("file_too_large", path, field,
                         label + " exceeds " + ScenarioFileLimits.MAX_TEXT_BYTES + " bytes limit (" + size + " bytes): " + rel);
@@ -55,9 +55,9 @@ final class ScenarioValidationSupport {
         } catch (Exception ignored) { }
     }
 
-    static void checkDocMap(Path root, Map<String, String> map, String label, Collector c) {
+    static void checkDocMap(FileStore fileStore, Path root, Map<String, String> map, String label, Collector c) {
         if (map == null) return;
-        map.forEach((k, rel) -> checkRelativeFile(root, rel, label + "." + k, "world/world.json", label + "." + k, c));
+        map.forEach((k, rel) -> checkRelativeFile(fileStore, root, rel, label + "." + k, "world/world.json", label + "." + k, c));
     }
 
     static void checkId(String id, String label, String path, String field, Collector c) {

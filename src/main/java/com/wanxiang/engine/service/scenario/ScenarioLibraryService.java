@@ -8,6 +8,7 @@ import com.wanxiang.engine.scenario.ScenarioManifest;
 import com.wanxiang.engine.scenario.ScenarioPackage;
 import com.wanxiang.engine.service.read.SaveStateReader;
 import com.wanxiang.engine.service.read.SaveStateView;
+import com.wanxiang.engine.service.store.FileStore;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -30,6 +31,7 @@ public class ScenarioLibraryService {
     private final ScenarioRuntimePaths runtimePaths;
     private final ScenarioPackageStore packageStore;
     private final ObjectMapper om;
+    private final FileStore fileStore;
     private final SaveStateReader saveStateReader;
 
     public List<Map<String, Object>> list() {
@@ -67,7 +69,7 @@ public class ScenarioLibraryService {
             return item;
         }
         try {
-            ScenarioManifest manifest = ScenarioPackage.readManifest(dir, om);
+            ScenarioManifest manifest = ScenarioPackage.readManifest(fileStore, dir, om);
             String name = manifest.getName();
             item.put("name", name == null || name.isBlank() ? id : name);
             item.put("scenarioId", manifest.getScenarioId() == null ? "" : manifest.getScenarioId());
@@ -174,7 +176,7 @@ public class ScenarioLibraryService {
                     if (!packageStore.isRegularFile(d.resolve("arc.json"))) continue;
                     arcs++;
                     try {
-                        ArcDef arc = ScenarioPackage.readArc(d, om);
+                        ArcDef arc = ScenarioPackage.readArc(fileStore, d, om);
                         nodes += arc.getNodes() == null ? 0 : arc.getNodes().size();
                         endings += arc.getEndings() == null ? 0 : arc.getEndings().size();
                     } catch (Exception ignored) { }

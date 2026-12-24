@@ -10,9 +10,8 @@ import com.wanxiang.engine.scenario.TemplateDef;
 import com.wanxiang.engine.scenario.ValidationIssue;
 import com.wanxiang.engine.scenario.ValidationResult;
 import com.wanxiang.engine.scenario.WorldDef;
+import com.wanxiang.engine.service.store.FileStore;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -39,24 +38,24 @@ public final class ScenarioValidator {
     private ScenarioValidator() {}
 
     /** 兼容旧调用：只返回阻断性错误文本列表 */
-    public static List<String> validate(Path root, ObjectMapper om) {
-        return validateDetailed(root, om).errorMessages();
+    public static List<String> validate(FileStore fileStore, Path root, ObjectMapper om) {
+        return validateDetailed(fileStore, root, om).errorMessages();
     }
 
     /** 结构化校验：errors 阻断试玩/发布，warnings 只提示 */
-    public static ValidationResult validateDetailed(Path root, ObjectMapper om) {
+    public static ValidationResult validateDetailed(FileStore fileStore, Path root, ObjectMapper om) {
         Collector c = new Collector();
-        if (root == null || !Files.isDirectory(root)) {
+        if (root == null || !fileStore.isDirectory(root)) {
             c.error("missing_root", "", "", "Scenario directory does not exist");
             return c.result();
         }
-        if (!Files.isRegularFile(root.resolve("scenario.json"))) {
+        if (!fileStore.isRegularFile(root.resolve("scenario.json"))) {
             c.error("missing_manifest", "scenario.json", "", "Missing scenario.json");
             return c.result();
         }
         ScenarioPackage pkg;
         try {
-            pkg = ScenarioPackage.read(root, om);
+            pkg = ScenarioPackage.read(fileStore, root, om);
         } catch (IllegalArgumentException e) {
             c.error("parse_error", "scenario.json", "", e.getMessage());
             return c.result();
@@ -146,7 +145,7 @@ public final class ScenarioValidator {
                 }
             }
         }
-        validateDocs(root, world.getDocs(), regionIds, factionIds, c);
+        validateDocs(fileStore, root, world.getDocs(), regionIds, factionIds, c);
         Set<String> itemDocKeys = world.getDocs() != null && world.getDocs().getItems() != null
                 ? world.getDocs().getItems().keySet() : Set.of();
         if (world.getDocs() == null || trim(world.getDocs().getWorld()).isEmpty()) {
@@ -160,7 +159,7 @@ public final class ScenarioValidator {
 
         Map<String, String> templateRefs = new LinkedHashMap<>();
         Set<String> templateIds = validateTemplates(pkg, c);
-        CharacterInfo chars = validateCharacters(pkg, om, c, templateRefs, itemDocKeys, regionIds);
+        CharacterInfo chars = validateCharacters(fileStore, pkg, om, c, templateRefs, itemDocKeys, regionIds);
         if (manifest.getParty() != null) {
             for (int i = 0; i < manifest.getParty().size(); i++) {
                 String pid = manifest.getParty().get(i);
@@ -255,7 +254,7 @@ public final class ScenarioValidator {
 
         if (manifest.getPromptExtras() != null) {
             manifest.getPromptExtras().forEach((k, rel) ->
-                    checkRelativeFile(root, rel, "promptExtras." + k, "scenario.json", "promptExtras." + k, c));
+                    checkRelativeFile(fileStore, root, rel, "promptExtras." + k, "scenario.json", "promptExtras." + k, c));
         }
         return c.result();
     }

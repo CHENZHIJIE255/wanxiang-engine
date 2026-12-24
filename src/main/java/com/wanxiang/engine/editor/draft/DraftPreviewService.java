@@ -242,7 +242,7 @@ public class DraftPreviewService {
     private String readName(Path dir) {
         if (dir == null) return "";
         try {
-            ScenarioManifest manifest = ScenarioPackage.readManifest(dir, om);
+            ScenarioManifest manifest = ScenarioPackage.readManifest(fileStore, dir, om);
             return manifest.getName() == null ? "" : manifest.getName();
         } catch (Exception e) {
             return dir.getFileName() == null ? "" : dir.getFileName().toString();

@@ -252,7 +252,7 @@ public class DraftService {
     public ValidationResult validate(String draftId) {
         synchronized (lockFor(draftId)) {
             DraftMeta meta = readMeta(draftId);
-            ValidationResult result = ScenarioValidator.validateDetailed(draftDir(draftId), om);
+            ValidationResult result = ScenarioValidator.validateDetailed(fileStore, draftDir(draftId), om);
             Map<String, Object> summary = new LinkedHashMap<>();
             summary.put("valid", result.isValid());
             summary.put("errorCount", result.getErrorCount());
@@ -498,7 +498,7 @@ public class DraftService {
         try {
             Path manifestFile = draftDir(meta.getDraftId()).resolve("scenario.json");
             if (!fileStore.isRegularFile(manifestFile)) return;
-            ScenarioManifest manifest = ScenarioPackage.readManifest(draftDir(meta.getDraftId()), om);
+            ScenarioManifest manifest = ScenarioPackage.readManifest(fileStore, draftDir(meta.getDraftId()), om);
             if (manifest.getName() != null && !manifest.getName().isBlank()) meta.setName(manifest.getName());
             if (manifest.getLanguage() != null && !manifest.getLanguage().isBlank()) meta.setLanguage(manifest.getLanguage());
             if (manifest.getDescription() != null) meta.setDescription(manifest.getDescription());

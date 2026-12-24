@@ -18,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ScenarioValidatorStructuredTest {
 
     private final ObjectMapper om = new ObjectMapper();
+    private final com.wanxiang.engine.service.store.FileStore fs = new com.wanxiang.engine.service.store.LocalFileStore();
 
     private void writeMinimalScenario(Path root) throws Exception {
         Files.createDirectories(root.resolve("world"));
@@ -53,7 +54,7 @@ class ScenarioValidatorStructuredTest {
     void validScenarioReturnsStructuredWarningsWithoutErrors(@TempDir Path dir) throws Exception {
         Path root = dir.resolve("scenario");
         writeMinimalScenario(root);
-        ValidationResult result = ScenarioValidator.validateDetailed(root, om);
+        ValidationResult result = ScenarioValidator.validateDetailed(fs, root, om);
         assertTrue(result.isValid());
         assertEquals(0, result.getErrorCount());
         assertTrue(result.errorMessages().isEmpty());
@@ -79,7 +80,7 @@ class ScenarioValidatorStructuredTest {
         manifest.put("name", "");
         om.writerWithDefaultPrettyPrinter().writeValue(root.resolve("scenario.json").toFile(), manifest);
 
-        ValidationResult result = ScenarioValidator.validateDetailed(root, om);
+        ValidationResult result = ScenarioValidator.validateDetailed(fs, root, om);
         assertFalse(result.isValid());
         ValidationIssue lang = result.getErrors().stream().filter(i -> "invalid_language".equals(i.code())).findFirst().orElseThrow();
         assertEquals("scenario.json", lang.path());
@@ -103,7 +104,7 @@ class ScenarioValidatorStructuredTest {
         Files.writeString(root.resolve("world/overview.md"), huge);
         Files.writeString(root.resolve("prompts/oversized.txt"), huge);
 
-        ValidationResult result = ScenarioValidator.validateDetailed(root, om);
+        ValidationResult result = ScenarioValidator.validateDetailed(fs, root, om);
         assertFalse(result.isValid());
         assertTrue(result.getErrors().stream().anyMatch(i -> "file_too_large".equals(i.code()) && "docs.world".equals(i.field())),
                 "超限文档应报 file_too_large: " + result.getErrors());
@@ -116,7 +117,7 @@ class ScenarioValidatorStructuredTest {
         Path root = dir.resolve("scenario");
         writeMinimalScenario(root);
         Files.writeString(root.resolve("characters/c_hero/secret.json"), "{\"id\":\"c_hero\",\"pad\":\"" + "x".repeat(2 * 1024 * 1024 + 1) + "\"}");
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> ScenarioPackage.read(root, om));
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> ScenarioPackage.read(fs, root, om));
         assertTrue(e.getMessage().contains("exceeds"), e.getMessage());
     }
 
@@ -132,7 +133,7 @@ class ScenarioValidatorStructuredTest {
                 .putArray("keywords");
         om.writerWithDefaultPrettyPrinter().writeValue(root.resolve("world/world.json").toFile(), world);
 
-        ValidationResult result = ScenarioValidator.validateDetailed(root, om);
+        ValidationResult result = ScenarioValidator.validateDetailed(fs, root, om);
         assertTrue(result.getWarnings().stream().anyMatch(i -> "world_fact_locked_without_keywords".equals(i.code())),
                 "锁定事实缺 keywords 应给出校验 warning: " + result.getWarnings());
     }
@@ -149,7 +150,7 @@ class ScenarioValidatorStructuredTest {
                 {"id":"%s","trueName":"Hero","trueIdentity":"reporter","data":{"persona":"p","secrets":[],"items":[],"stats":{},"abilities":[],"constraints":[]},"beliefs":[]}
                 """.formatted(malicious));
 
-        ValidationResult result = ScenarioValidator.validateDetailed(root, om);
+        ValidationResult result = ScenarioValidator.validateDetailed(fs, root, om);
         assertFalse(result.isValid());
         ValidationIssue issue = result.getErrors().stream()
                 .filter(i -> "invalid_id".equals(i.code())).findFirst().orElseThrow();
@@ -178,7 +179,7 @@ class ScenarioValidatorStructuredTest {
         arc.putArray("clues").addObject().put("id", "cl_1").put("nodeId", "n1").put("content", "A clue");
         om.writerWithDefaultPrettyPrinter().writeValue(root.resolve("arcs/a_main/arc.json").toFile(), arc);
 
-        ValidationResult result = ScenarioValidator.validateDetailed(root, om);
+        ValidationResult result = ScenarioValidator.validateDetailed(fs, root, om);
         assertTrue(result.isValid());
         assertTrue(result.getWarnings().stream().anyMatch(i -> "character_agenda_missing".equals(i.code())
                 && "characters/c_npc/secret.json".equals(i.path())));
@@ -195,13 +196,13 @@ class ScenarioValidatorStructuredTest {
         world.withArray("regions").addObject().put("id", "r_district").put("name", "Old Town")
                 .put("parentId", "r_test").putArray("commonKnowledge").add("Locals know the old streets");
         om.writerWithDefaultPrettyPrinter().writeValue(root.resolve("world/world.json").toFile(), world);
-        ValidationResult ok = ScenarioValidator.validateDetailed(root, om);
+        ValidationResult ok = ScenarioValidator.validateDetailed(fs, root, om);
         assertTrue(ok.isValid(), () -> "errors=" + ok.getErrors());
 
         // 未知父地区
         ((ObjectNode) world.withArray("regions").get(1)).put("parentId", "r_missing");
         om.writerWithDefaultPrettyPrinter().writeValue(root.resolve("world/world.json").toFile(), world);
-        ValidationResult unknown = ScenarioValidator.validateDetailed(root, om);
+        ValidationResult unknown = ScenarioValidator.validateDetailed(fs, root, om);
         ValidationIssue issue = unknown.getErrors().stream()
                 .filter(i -> "region_unknown_parent".equals(i.code())).findFirst().orElseThrow();
         assertEquals("world/world.json", issue.path());
@@ -211,14 +212,14 @@ class ScenarioValidatorStructuredTest {
         ((ObjectNode) world.withArray("regions").get(1)).put("parentId", "r_test");
         ((ObjectNode) world.withArray("regions").get(0)).put("parentId", "r_district");
         om.writerWithDefaultPrettyPrinter().writeValue(root.resolve("world/world.json").toFile(), world);
-        ValidationResult cycle = ScenarioValidator.validateDetailed(root, om);
+        ValidationResult cycle = ScenarioValidator.validateDetailed(fs, root, om);
         assertTrue(cycle.getErrors().stream().anyMatch(i -> "region_parent_cycle".equals(i.code())));
 
         // 自己当自己的父地区
         ((ObjectNode) world.withArray("regions").get(0)).put("parentId", "r_test");
         ((ObjectNode) world.withArray("regions").get(1)).put("parentId", "r_test");
         om.writerWithDefaultPrettyPrinter().writeValue(root.resolve("world/world.json").toFile(), world);
-        ValidationResult self = ScenarioValidator.validateDetailed(root, om);
+        ValidationResult self = ScenarioValidator.validateDetailed(fs, root, om);
         assertTrue(self.getErrors().stream().anyMatch(i -> "region_parent_self".equals(i.code())));
     }
 
@@ -245,7 +246,7 @@ class ScenarioValidatorStructuredTest {
         ((ObjectNode) manifest.get("entry")).put("location", "r_berlin");
         om.writerWithDefaultPrettyPrinter().writeValue(root.resolve("scenario.json").toFile(), manifest);
 
-        ScenarioPackage pkg = ScenarioPackage.read(root, om);
+        ScenarioPackage pkg = ScenarioPackage.read(fs, root, om);
         assertTrue(pkg.getWorld().getRegions().stream()
                 .anyMatch(r -> "r_berlin".equals(r.getId()) && "r_germany".equals(r.getParentId())
                         && "Euro".equals(r.getCurrency())));
@@ -253,20 +254,20 @@ class ScenarioValidatorStructuredTest {
         assertEquals("world/regions/r_berlin.md", pkg.getWorld().getDocs().getRegions().get("r_berlin"));
         assertEquals("world/factions/f_guild.md", pkg.getWorld().getDocs().getFactions().get("f_guild"));
 
-        ValidationResult valid = ScenarioValidator.validateDetailed(root, om);
+        ValidationResult valid = ScenarioValidator.validateDetailed(fs, root, om);
         assertTrue(valid.isValid(), () -> "errors=" + valid.getErrors());
 
         // 拆分文件与主文件重复 ID 应被校验器发现
         Files.writeString(root.resolve("world/regions/r_test_dup.json"), """
                 {"id":"r_test","name":"Duplicate Test","commonKnowledge":["Duplicate id should fail"]}
                 """);
-        ValidationResult dup = ScenarioValidator.validateDetailed(root, om);
+        ValidationResult dup = ScenarioValidator.validateDetailed(fs, root, om);
         assertTrue(dup.getErrors().stream().anyMatch(i -> "duplicate_region".equals(i.code())));
     }
 
     @Test
     void repositoryScenarioValidatesWithStructuredResult() {
-        ValidationResult result = ScenarioValidator.validateDetailed(Paths.get("scenarios/timecop_1924"), om);
+        ValidationResult result = ScenarioValidator.validateDetailed(fs, Paths.get("scenarios/timecop_1924"), om);
         assertTrue(result.isValid(), () -> "Expected sample scenario to be valid, errors=" + result.getErrors());
         assertNotNull(result.getWarnings());
         assertTrue(result.getWarnings().stream().allMatch(i -> "warning".equals(i.severity()) && !i.message().isBlank()));
@@ -280,12 +281,12 @@ class ScenarioValidatorStructuredTest {
         ObjectNode pub = (ObjectNode) om.readTree(pubFile.toFile());
         ((ObjectNode) pub.get("data")).put("regionId", "r_test");
         om.writerWithDefaultPrettyPrinter().writeValue(pubFile.toFile(), pub);
-        ValidationResult ok = ScenarioValidator.validateDetailed(root, om);
+        ValidationResult ok = ScenarioValidator.validateDetailed(fs, root, om);
         assertTrue(ok.isValid(), () -> "errors=" + ok.getErrors());
 
         ((ObjectNode) pub.get("data")).put("regionId", "r_missing");
         om.writerWithDefaultPrettyPrinter().writeValue(pubFile.toFile(), pub);
-        ValidationResult badPub = ScenarioValidator.validateDetailed(root, om);
+        ValidationResult badPub = ScenarioValidator.validateDetailed(fs, root, om);
         ValidationIssue pubIssue = badPub.getErrors().stream()
                 .filter(i -> "unknown_character_region".equals(i.code())).findFirst().orElseThrow();
         assertEquals("characters/c_hero/public.json", pubIssue.path());
@@ -297,7 +298,7 @@ class ScenarioValidatorStructuredTest {
         ObjectNode sec = (ObjectNode) om.readTree(secFile.toFile());
         ((ObjectNode) sec.get("data")).put("regionId", "r_missing_secret");
         om.writerWithDefaultPrettyPrinter().writeValue(secFile.toFile(), sec);
-        ValidationResult badSec = ScenarioValidator.validateDetailed(root, om);
+        ValidationResult badSec = ScenarioValidator.validateDetailed(fs, root, om);
         ValidationIssue secIssue = badSec.getErrors().stream()
                 .filter(i -> "unknown_character_region".equals(i.code())).findFirst().orElseThrow();
         assertEquals("characters/c_hero/secret.json", secIssue.path());

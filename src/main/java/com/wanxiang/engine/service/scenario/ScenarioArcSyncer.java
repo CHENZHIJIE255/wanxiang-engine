@@ -44,10 +44,10 @@ class ScenarioArcSyncer {
                 Path causeFile = dir.resolve("cause.md");
                 Path truthFile = dir.resolve("truth.md");
                 String cause = fileStore.isRegularFile(causeFile)
-                        ? ScenarioFileLimits.readText(causeFile, "arc " + arcId + " cause.md")
+                        ? ScenarioFileLimits.readText(fileStore, causeFile, "arc " + arcId + " cause.md")
                         : (def.getCause() == null ? "—" : def.getCause());
                 String truth = fileStore.isRegularFile(truthFile)
-                        ? ScenarioFileLimits.readText(truthFile, "arc " + arcId + " truth.md")
+                        ? ScenarioFileLimits.readText(fileStore, truthFile, "arc " + arcId + " truth.md")
                         : (def.getTruth() == null ? "—" : def.getTruth());
 
                 Arc arc = arcStore.findArcById(arcId).orElse(null);

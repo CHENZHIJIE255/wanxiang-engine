@@ -291,7 +291,7 @@ class ScenarioCharacterSyncer {
     }
 
     private String readMd(Path md) throws Exception {
-        return fileStore.isRegularFile(md) ? ScenarioFileLimits.readText(md, "character file " + md.getFileName()) : "";
+        return fileStore.isRegularFile(md) ? ScenarioFileLimits.readText(fileStore, md, "character file " + md.getFileName()) : "";
     }
 
     @SuppressWarnings("unchecked")
