@@ -154,6 +154,8 @@ scripts/package-windows.sh
 
 This is an early 0.x release; APIs, scenario formats, and save formats may evolve. Back up `data/` and `config/` before upgrading.
 
+When upgrading from a pre-rename version, if `data/wanxiang.mv.db` does not exist yet and `data/lingdi.mv.db` is found, startup automatically copies the legacy database to `data/wanxiang.mv.db` (the old file is kept as a backup). Set `--wanxiang.migrate-legacy-data=false` to disable it.
+
 ## Bundled Scenarios
 
 - `scenarios/timecop_1924` — Chinese demo scenario

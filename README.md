@@ -157,6 +157,8 @@ scripts/package-windows.sh
 
 当前版本仍处于早期阶段（0.x），接口、剧本格式和存档格式可能随版本演进；升级前建议备份 `data/` 与 `config/`。
 
+从改名前的旧版本升级时，如果新数据库 `data/wanxiang.mv.db` 尚不存在且检测到旧 `data/lingdi.mv.db`，启动时会自动复制迁移旧库（保留旧文件作为备份）；如需关闭迁移可设置 `--wanxiang.migrate-legacy-data=false`。
+
 ## 示例剧本
 
 仓库内置两个演示剧本：

@@ -21,6 +21,7 @@
 三、数据位置与升级
 - 存档、日志、快照和运行数据保存在当前目录的 data/ 下。
 - 升级版本前请备份 data/ 与 config/。
+- 旧版 data/lingdi.mv.db 会在新库不存在时于启动时自动复制为 data/wanxiang.mv.db（保留旧文件备份）。
 - 不要把 data/ 或带 API Key 的 config/llm-settings.json 发给别人。
 
 四、安全提示

@@ -20,6 +20,7 @@ Wanxiang Engine __VERSION__ - Windows Portable Package
 3. Data and upgrades
 - Saves, logs, snapshots, and runtime data live under data/ in this folder.
 - Back up data/ and config/ before upgrading.
+- On startup, a legacy data/lingdi.mv.db is copied to data/wanxiang.mv.db when the new database does not exist yet (the old file is kept as a backup).
 - Do not share data/ or a config/llm-settings.json containing your API key.
 
 4. Security notes
