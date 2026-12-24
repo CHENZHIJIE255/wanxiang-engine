@@ -1,5 +1,6 @@
 package com.wanxiang.engine.service.store;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
@@ -16,6 +17,7 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 /** FileStore 的本地文件系统适配器。 */
+@Slf4j
 @Component
 public class LocalFileStore implements FileStore {
 
@@ -154,9 +156,16 @@ public class LocalFileStore implements FileStore {
         if (path == null || !Files.exists(path)) return;
         try (Stream<Path> walk = Files.walk(path)) {
             walk.sorted(Comparator.reverseOrder()).forEach(p -> {
-                try { Files.deleteIfExists(p); } catch (Exception ignored) { }
+                try {
+                    Files.deleteIfExists(p);
+                } catch (Exception e) {
+                    log.warn("删除文件/目录失败：{}（{}）", p, e.getMessage());
+                }
             });
-        } catch (Exception ignored) { }
+        } catch (Exception e) {
+            log.warn("遍历待删除目录失败：{}（{}）", path, e.getMessage());
+        }
+        if (Files.exists(path)) log.warn("目录删除后仍存在：{}", path);
     }
 
     @Override

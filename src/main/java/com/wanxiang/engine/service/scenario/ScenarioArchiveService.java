@@ -144,13 +144,9 @@ public class ScenarioArchiveService {
         if (runtimePaths.isPreviewRuntimeId(targetId)) {
             throw new IllegalArgumentException("Cannot delete a preview runtime: " + id);
         }
-        if (targetId.equals(runtimePaths.activeScenarioId())) {
-            throw new IllegalArgumentException("Cannot delete the active scenario; open another scenario first");
-        }
+        ensureDeletable(targetId);
         return coordinator.withTurnLock(() -> {
-            if (targetId.equals(runtimePaths.activeScenarioId())) {
-                throw new IllegalArgumentException("Cannot delete the active scenario; open another scenario first");
-            }
+            ensureDeletable(targetId);
             Path dir = runtimePaths.scenarioDir(targetId);
             if (!packageStore.isRegularFile(dir.resolve("scenario.json"))) {
                 throw new IllegalArgumentException("Scenario does not exist: " + id);
@@ -163,6 +159,11 @@ public class ScenarioArchiveService {
             packageStore.deleteTree(dir);
             Path runtimeDir = runtimePaths.perScenarioDir(targetId);
             if (fileStore.exists(runtimeDir)) fileStore.deleteTree(runtimeDir);
+            if (fileStore.exists(dir) || fileStore.exists(runtimeDir)) {
+                log.error("剧本删除未完全清理：{}（libraryExists={}, runtimeExists={}）",
+                        targetId, fileStore.exists(dir), fileStore.exists(runtimeDir));
+                throw new IllegalStateException("Failed to completely delete scenario: " + targetId);
+            }
             Map<String, Object> res = new LinkedHashMap<>();
             res.put("deleted", true);
             res.put("id", targetId);
@@ -170,6 +171,35 @@ public class ScenarioArchiveService {
             log.info("剧本已删除：{}（{}）", targetId, name);
             return res;
         });
+    }
+
+    private void ensureDeletable(String targetId) {
+        if (targetId.equals(runtimePaths.activeScenarioId())) {
+            throw new IllegalArgumentException("Cannot delete the active scenario; open another scenario first");
+        }
+        if (runtimePaths.isPreviewRuntimeId(runtimePaths.activeScenarioId())) {
+            String originId = previewOriginId();
+            if (originId == null) {
+                throw new IllegalArgumentException("Cannot delete scenarios while a draft preview is active; stop preview first");
+            }
+            if (targetId.equals(originId)) {
+                throw new IllegalArgumentException("Cannot delete the origin scenario of the active draft preview; stop preview first");
+            }
+        }
+    }
+
+    private String previewOriginId() {
+        Path marker = runtimePaths.previewOriginMarker();
+        if (!fileStore.isRegularFile(marker)) return null;
+        try {
+            Map<?, ?> raw = om.readValue(fileStore.readString(marker), Map.class);
+            Object id = raw.get("id");
+            String value = id == null ? "" : String.valueOf(id).trim();
+            return value.isEmpty() ? null : value;
+        } catch (Exception e) {
+            log.warn("读取试玩来源标记失败：{}", e.getMessage());
+            return null;
+        }
     }
 
     /** 旧接口兼容：把 zip 替换当前活动剧本目录，并重置该剧本存档与运行时文件 */

@@ -6,6 +6,7 @@ import com.wanxiang.engine.editor.draft.DraftPreviewService;
 import com.wanxiang.engine.editor.draft.DraftService;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.store.SaveStateStore;
+import com.wanxiang.engine.service.scenario.ScenarioArchiveService;
 import com.wanxiang.engine.service.scenario.ScenarioLibraryService;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimeService;
@@ -71,6 +72,7 @@ class DraftPreviewIntegrationTest {
     @Autowired DraftPreviewService previewService;
     @Autowired ScenarioRuntimeService runtimeService;
     @Autowired ScenarioLibraryService libraryService;
+    @Autowired ScenarioArchiveService archiveService;
     @Autowired ScenarioRuntimePaths runtimePaths;
     @Autowired SaveStateStore saveRepo;
     @Autowired ObjectMapper om;
@@ -120,6 +122,11 @@ class DraftPreviewIntegrationTest {
         assertTrue(Files.isDirectory(runtimeRoot.resolve(previewId).resolve("saves/current")));
         assertEquals(true, previewService.status().get("preview"));
         assertEquals("alpha", previewService.status().get("previousId"));
+        // 试玩期间禁止删除试玩来源剧本，避免退出试玩时原剧本/存档丢失
+        IllegalArgumentException originBlocked = assertThrows(IllegalArgumentException.class,
+                () -> archiveService.deleteScenario("alpha"));
+        assertTrue(originBlocked.getMessage().contains("draft preview"));
+        assertTrue(Files.isRegularFile(libraryRoot.resolve("alpha/scenario.json")));
         // 试玩期间的修改与秘密文件不会污染 alpha
         save().getData().put("previewOnlyMarker", "PREVIEW_ONLY");
         saveRepo.save(save());
