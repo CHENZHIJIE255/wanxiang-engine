@@ -4,11 +4,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.SaveState;
-import com.wanxiang.engine.repo.SaveRepo;
 import com.wanxiang.engine.service.ClockService;
 import com.wanxiang.engine.service.ScheduledEventService;
 import com.wanxiang.engine.service.StallGuardService;
 import com.wanxiang.engine.service.state.SaveStateData;
+import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.service.state.SaveStateSchema;
 import com.wanxiang.engine.service.character.CharacterAgentService;
 import com.wanxiang.engine.service.character.CharacterViewBuilder;
@@ -30,7 +30,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class TurnApplyService {
 
-    private final SaveRepo saveRepo;
+    private final SaveStateStore saveStateStore;
     private final ClockService clock;
     private final ScheduledEventService scheduledEventService;
     private final TurnStateApplier turnStateApplier;
@@ -43,7 +43,7 @@ public class TurnApplyService {
     private final ObjectMapper om;
 
     TurnApplied apply(String input, TurnDraft d) {
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow(() -> new IllegalStateException("No save found; start or import a scenario first"));
+        SaveState st = saveStateStore.find(TurnPipeline.SLOT).orElseThrow(() -> new IllegalStateException("No save found; start or import a scenario first"));
         SaveStateSchema.normalize(st);
         SaveStateData data = SaveStateData.of(st);
         if (data.ending() != null) throw new IllegalStateException("The game has already ended");
@@ -91,7 +91,7 @@ public class TurnApplyService {
         data.turnNo(nextTurn);
         recordRecentTurn(st, input, narration, d.optionsNode(), nextTurn, ending);
         stallGuardService.recordTurn(st, input, narration, facts, deltas);
-        saveRepo.save(st);
+        saveStateStore.save(st);
         return new TurnApplied(data.turnNo(), st.getDay(), st.getHour(), st.getMinute(),
                 data.nodeOrd(), ending, eventIds, scheduledFired);
     }

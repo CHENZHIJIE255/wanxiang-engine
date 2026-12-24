@@ -14,14 +14,13 @@ import com.wanxiang.engine.entity.Scope;
 import com.wanxiang.engine.entity.TruthValue;
 import com.wanxiang.engine.repo.AttitudeRepo;
 import com.wanxiang.engine.repo.BeliefRepo;
-import com.wanxiang.engine.repo.EventActorRepo;
-import com.wanxiang.engine.repo.EventRepo;
-import com.wanxiang.engine.repo.MemoryRepo;
 import com.wanxiang.engine.service.FactTextPolicy;
 import com.wanxiang.engine.service.IdGen;
 import com.wanxiang.engine.service.MemoryMetadataService;
 import com.wanxiang.engine.service.StateData;
 import com.wanxiang.engine.service.state.SaveStateData;
+import com.wanxiang.engine.service.store.EventStore;
+import com.wanxiang.engine.service.store.MemoryStore;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
@@ -43,9 +42,8 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class TurnStateApplier {
 
-    private final EventRepo eventRepo;
-    private final EventActorRepo eventActorRepo;
-    private final MemoryRepo memoryRepo;
+    private final EventStore eventStore;
+    private final MemoryStore memoryStore;
     private final AttitudeRepo attitudeRepo;
     private final BeliefRepo beliefRepo;
     private final IdGen idGen;
@@ -71,7 +69,7 @@ public class TurnStateApplier {
                     .day(st.getDay()).hour(st.getHour()).minute(st.getMinute())
                     .regionId(st.getLocationId()).summary(summary).importance(0.5)
                     .scope(Scope.LOCAL).turnNo(data.turnNo()).build();
-            eventRepo.save(e);
+            eventStore.save(e);
             eventIds.add(e.getId());
 
             // 目击者以 witnessed_by 为准（玩家只是普通目击者之一）；只有完全没给 witnessed_by 时才退回给玩家
@@ -85,7 +83,7 @@ public class TurnStateApplier {
             }
             if (witnesses.isEmpty() && st.getPlayerId() != null) witnesses.add(st.getPlayerId());
             for (String actorId : witnesses.stream().distinct().toList()) {
-                eventActorRepo.save(EventActor.builder().eventId(e.getId()).actorId(actorId)
+                eventStore.saveEventActor(EventActor.builder().eventId(e.getId()).actorId(actorId)
                         .role(actorId.equals(st.getPlayerId()) ? EventRole.ACTOR : EventRole.WITNESS).build());
                 String actorName = actorReader.find(actorId).map(ActorView::name).orElse(actorId);
                 JsonNode noteNode = null;
@@ -136,7 +134,7 @@ public class TurnStateApplier {
         String note = normalizeNote(rawNote);
         if (note.isEmpty()) return false;
         List<Memory> existing = cache.computeIfAbsent(actorId,
-                id -> new ArrayList<>(memoryRepo.findByActorIdOrderBySalienceDesc(id)));
+                id -> new ArrayList<>(memoryStore.findByActorIdOrderBySalienceDesc(id)));
         String subjectIds = memoryMetadataService.subjectIds(actorId, subjectText, noteNode);
         String keywords = memoryMetadataService.keywords(note, noteNode);
         String kind = memoryMetadataService.kind(noteNode, defaultKind);
@@ -159,7 +157,7 @@ public class TurnStateApplier {
                     m.setKeywords(keywords);
                     changed = true;
                 }
-                if (changed) memoryRepo.save(m);
+                if (changed) memoryStore.save(m);
                 return false;
             }
         }
@@ -174,7 +172,7 @@ public class TurnStateApplier {
                 .note(note).emotion(emotion).salience(clampSalience(rawSalience))
                 .day(st.getDay()).hour(st.getHour()).minute(st.getMinute()).important(false)
                 .subjectIds(subjectIds).kind(kind).keywords(keywords).turnNo(turnNo).build();
-        memoryRepo.save(m);
+        memoryStore.save(m);
         existing.add(m);
         addedByActor.put(actorId, count + 1);
         return true;

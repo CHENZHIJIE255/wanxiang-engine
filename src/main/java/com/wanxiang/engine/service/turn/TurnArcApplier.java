@@ -6,13 +6,13 @@ import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.ArcClue;
 import com.wanxiang.engine.entity.ArcNode;
 import com.wanxiang.engine.entity.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.repo.ArcClueRepo;
 import com.wanxiang.engine.repo.ArcNodeRepo;
 import com.wanxiang.engine.repo.ArcRepo;
 import com.wanxiang.engine.service.EndingResolver;
 import com.wanxiang.engine.service.RegionHierarchy;
 import com.wanxiang.engine.service.state.SaveStateData;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.WorldIntentService;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import lombok.RequiredArgsConstructor;
@@ -31,7 +31,7 @@ public class TurnArcApplier {
     private final ArcNodeRepo arcNodeRepo;
     private final ArcClueRepo arcClueRepo;
     private final ArcRepo arcRepo;
-    private final ActorRepo actorRepo;
+    private final ActorStore actorStore;
     private final EndingResolver endingResolver;
     private final WorldIntentService worldIntentService;
 
@@ -82,7 +82,7 @@ public class TurnArcApplier {
             }
         }
         if (trig.get("advanceOnLocation") instanceof List<?> locs && !locs.isEmpty()) {
-            List<Actor> regions = actorRepo.findByKind(ActorKind.REGION);
+            List<Actor> regions = actorStore.findByKind(ActorKind.REGION);
             for (Object k : locs) {
                 String token = String.valueOf(k);
                 if (!token.isBlank() && RegionHierarchy.locationMatches(st, token, regions)) return true;

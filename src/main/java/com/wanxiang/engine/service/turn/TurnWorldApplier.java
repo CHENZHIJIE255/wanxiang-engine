@@ -6,7 +6,6 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.service.ActorLocationService;
 import com.wanxiang.engine.service.EndingResolver;
 import com.wanxiang.engine.service.EventReactionService;
@@ -16,6 +15,7 @@ import com.wanxiang.engine.service.RegionHierarchy;
 import com.wanxiang.engine.service.SideQuestService;
 import com.wanxiang.engine.service.StateData;
 import com.wanxiang.engine.service.state.SaveStateData;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.TransientActorService;
 import com.wanxiang.engine.service.WorldIntentService;
 import com.wanxiang.engine.service.prompt.PromptLabels;
@@ -40,7 +40,7 @@ public class TurnWorldApplier {
     private final EventReactionService eventReactionService;
     private final NpcStatusService npcStatusService;
     private final PartyStateService partyStateService;
-    private final ActorRepo actorRepo;
+    private final ActorStore actorStore;
     private final ActorLocationService actorLocationService;
     private final SideQuestService sideQuestService;
     private final EndingResolver endingResolver;
@@ -82,7 +82,7 @@ public class TurnWorldApplier {
         if (!loc.isBlank()) {
             String locTrim = loc.trim();
             data.location(locTrim);
-            List<Actor> allRegions = actorRepo.findByKind(ActorKind.REGION);
+            List<Actor> allRegions = actorStore.findByKind(ActorKind.REGION);
             Actor bestRegion = RegionHierarchy.resolveBest(allRegions, locTrim, st.getLocationId());
             if (bestRegion != null) {
                 st.setLocationId(bestRegion.getId());

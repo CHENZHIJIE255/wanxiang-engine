@@ -6,10 +6,10 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.wanxiang.engine.entity.EventActor;
 import com.wanxiang.engine.entity.SaveState;
-import com.wanxiang.engine.repo.EventActorRepo;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
+import com.wanxiang.engine.service.store.EventStore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -24,7 +24,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class TurnResponseAssembler {
 
-    private final EventActorRepo eventActorRepo;
+    private final EventStore eventStore;
     private final ActorReader actorReader;
     private final ObjectMapper om;
 
@@ -40,7 +40,7 @@ public class TurnResponseAssembler {
         // 公开响应只返回玩家作为目击者的事件 id（玩家也只是普通观察者）
         Set<String> playerEventIds = new HashSet<>();
         if (snapshot.getPlayerId() != null) {
-            for (EventActor ea : eventActorRepo.findByActorId(snapshot.getPlayerId())) playerEventIds.add(ea.getEventId());
+            for (EventActor ea : eventStore.findEventActorsByActorId(snapshot.getPlayerId())) playerEventIds.add(ea.getEventId());
         }
         resp.put("events", applied.eventIds().stream().filter(playerEventIds::contains).toList());
         resp.put("scheduledEvents", applied.scheduledEvents());

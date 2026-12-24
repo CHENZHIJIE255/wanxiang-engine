@@ -4,9 +4,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.entity.Event;
 import com.wanxiang.engine.entity.SaveState;
-import com.wanxiang.engine.repo.EventRepo;
-import com.wanxiang.engine.repo.SaveRepo;
 import com.wanxiang.engine.service.state.SaveStateData;
+import com.wanxiang.engine.service.store.EventStore;
+import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.service.LlmGateway;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.scenario.ScenarioPromptService;
@@ -26,17 +26,17 @@ import java.util.List;
 @RequiredArgsConstructor
 public class TurnSummaryService {
 
-    private final EventRepo eventRepo;
+    private final EventStore eventStore;
     private final ScenarioPromptService scenarioPromptService;
     private final LlmGateway llm;
     private final ObjectMapper om;
-    private final SaveRepo saveRepo;
+    private final SaveStateStore saveStateStore;
     private final PlatformTransactionManager txManager;
 
     public void summarizeIfNeeded(int turnNo) {
         if (turnNo <= 0 || turnNo % 10 != 0) return;
         try {
-            List<Event> evs = eventRepo.findAllByOrderByDayDescHourDescMinuteDesc();
+            List<Event> evs = eventStore.findAllByOrderByDayDescHourDescMinuteDesc();
             List<Event> recent = new ArrayList<>(evs.stream().limit(10).toList());
             Collections.reverse(recent);
             StringBuilder in = new StringBuilder(PromptLabels.get("turn_pipeline.058"));
@@ -47,10 +47,10 @@ public class TurnSummaryService {
             if (!summary.isBlank()) {
                 String cut = summary.length() > 400 ? summary.substring(0, 400) : summary;
                 new TransactionTemplate(txManager).execute(status -> {
-                    SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElse(null);
+                    SaveState st = saveStateStore.find(TurnPipeline.SLOT).orElse(null);
                     if (st != null) {
                         SaveStateData.of(st).summary(cut);
-                        saveRepo.save(st);
+                        saveStateStore.save(st);
                     }
                     return null;
                 });
