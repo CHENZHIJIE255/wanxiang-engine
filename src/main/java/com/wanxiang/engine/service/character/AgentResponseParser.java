@@ -2,7 +2,7 @@ package com.wanxiang.engine.service.character;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
 import lombok.RequiredArgsConstructor;

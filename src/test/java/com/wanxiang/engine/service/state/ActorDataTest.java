@@ -1,6 +1,6 @@
 package com.wanxiang.engine.service.state;
 
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import org.junit.jupiter.api.Test;
 

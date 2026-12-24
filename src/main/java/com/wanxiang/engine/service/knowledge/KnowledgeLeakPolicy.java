@@ -1,6 +1,6 @@
 package com.wanxiang.engine.service.knowledge;
 
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.state.ActorData;

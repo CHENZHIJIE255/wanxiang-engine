@@ -1,6 +1,6 @@
 package com.wanxiang.engine.service.secret;
 
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.domain.state.SaveState;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

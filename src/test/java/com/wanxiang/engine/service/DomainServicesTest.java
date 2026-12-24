@@ -2,14 +2,14 @@ package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Arc;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.Event;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.Template;
-import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.repo.ArcNodeRepo;
 import com.wanxiang.engine.repo.ArcRepo;
 import com.wanxiang.engine.repo.EventRepo;
@@ -54,7 +54,7 @@ class DomainServicesTest {
     }
 
     private com.wanxiang.engine.service.read.ActorReader actorReader(Actor... actors) {
-        ActorRepo repo = mock(ActorRepo.class);
+        ActorStore repo = mock(ActorStore.class);
         for (Actor a : actors) {
             when(repo.findById(a.getId())).thenReturn(Optional.of(a));
             if (a.getName() != null) when(repo.findByName(a.getName())).thenReturn(Optional.of(a));
@@ -194,7 +194,7 @@ class DomainServicesTest {
     // ================= npc_status =================
 
     private NpcStatusService npcService(List<Actor> store) {
-        ActorRepo repo = mock(ActorRepo.class);
+        ActorStore repo = mock(ActorStore.class);
         when(repo.findByKind(ActorKind.INDIVIDUAL)).thenAnswer(inv -> new ArrayList<>(store));
         when(repo.findAll()).thenAnswer(inv -> new ArrayList<>(store));
         when(repo.findByName(anyString())).thenAnswer(inv -> {
@@ -250,7 +250,7 @@ class DomainServicesTest {
 
     @Test void applyNpcStatusIgnoresLeftForPartyMember() throws Exception {
         Actor ally = actor("c_ally", "Ally");
-        ActorRepo repo = mock(ActorRepo.class);
+        ActorStore repo = mock(ActorStore.class);
         when(repo.findByKind(ActorKind.INDIVIDUAL)).thenReturn(List.of(ally));
         when(repo.findByName("Ally")).thenReturn(Optional.of(ally));
         NpcStatusService svc = new NpcStatusService(new DefaultActorReader(repo));
@@ -263,7 +263,7 @@ class DomainServicesTest {
 
     @Test void sanitizeNpcStatusDropsLeftForPartyMember() {
         Actor ally = actor("c_ally", "Ally");
-        ActorRepo repo = mock(ActorRepo.class);
+        ActorStore repo = mock(ActorStore.class);
         when(repo.findByName("Ally")).thenReturn(Optional.of(ally));
         NpcStatusService svc = new NpcStatusService(new DefaultActorReader(repo));
         SaveState st = save();
@@ -313,7 +313,7 @@ class DomainServicesTest {
     @Test void applyNpcStatusIgnoresPhysicalStatusForRemoteActor() throws Exception {
         Actor remote = actor("c_remote", "Remote");
         remote.getData().put("remote", true);
-        ActorRepo repo = mock(ActorRepo.class);
+        ActorStore repo = mock(ActorStore.class);
         when(repo.findByKind(ActorKind.INDIVIDUAL)).thenReturn(List.of(remote));
         when(repo.findByName("Remote")).thenReturn(Optional.of(remote));
         NpcStatusService svc = new NpcStatusService(new DefaultActorReader(repo));
@@ -334,7 +334,7 @@ class DomainServicesTest {
         when(ks.secretInfoView(org.mockito.ArgumentMatchers.any())).thenReturn(Map.of("trueName", "灰狼"));
         when(ks.publicInfoView(org.mockito.ArgumentMatchers.any())).thenReturn(Map.of("publicName", "拎旧皮箱的洋人"));
         when(ks.secretsOf(other)).thenReturn(List.of());
-        ActorRepo repo = mock(ActorRepo.class);
+        ActorStore repo = mock(ActorStore.class);
         when(repo.findByKind(ActorKind.INDIVIDUAL)).thenReturn(List.of(other, observer));
         when(repo.findByKind(ActorKind.REGION)).thenReturn(List.of());
         ObserverTextSanitizer svc = new ObserverTextSanitizer(ks, new com.wanxiang.engine.service.read.DefaultActorReader(repo),
@@ -347,7 +347,7 @@ class DomainServicesTest {
     @Test void actorReaderResolvesPublicNameAndAliases() {
         Actor wolf = actor("c_wolf", "Wolf");
         wolf.getData().put("publicName", "SuitcaseMan");
-        ActorRepo repo = mock(ActorRepo.class);
+        ActorStore repo = mock(ActorStore.class);
         when(repo.findAll()).thenReturn(List.of(wolf));
         when(repo.findByName(anyString())).thenReturn(Optional.empty());
         DefaultActorReader reader = new DefaultActorReader(repo);
@@ -358,7 +358,7 @@ class DomainServicesTest {
         Actor full = actor("c_maier", "赫伯特·迈尔");
         Actor other = actor("c_other", "奥斯卡");
         Actor ambiguousA = actor("c_a", "汉斯·迈尔");
-        ActorRepo repo = mock(ActorRepo.class);
+        ActorStore repo = mock(ActorStore.class);
         when(repo.findAll()).thenReturn(List.of(full, other));
         when(repo.findByName(anyString())).thenReturn(Optional.empty());
         DefaultActorReader reader = new DefaultActorReader(repo);
@@ -371,7 +371,7 @@ class DomainServicesTest {
     @Test void npcStatusMergesAliasDuplicatesAndAutoDetectsPublicName() {
         Actor wolf = actor("c_wolf", "Wolf");
         wolf.getData().put("publicName", "SuitcaseMan");
-        ActorRepo repo = mock(ActorRepo.class);
+        ActorStore repo = mock(ActorStore.class);
         when(repo.findByKind(ActorKind.INDIVIDUAL)).thenReturn(List.of(wolf));
         when(repo.findAll()).thenReturn(List.of(wolf));
         NpcStatusService svc = new NpcStatusService(new DefaultActorReader(repo));
@@ -505,8 +505,8 @@ class DomainServicesTest {
 
     // ================= transient actors =================
 
-    private ActorRepo mockActorRepo(List<Actor> store) {
-        ActorRepo repo = mock(ActorRepo.class);
+    private ActorStore mockActorStore(List<Actor> store) {
+        ActorStore repo = mock(ActorStore.class);
         when(repo.findByName(anyString())).thenAnswer(inv ->
                 store.stream().filter(a -> a.getName().equals(inv.getArgument(0))).findFirst());
         when(repo.findAll()).thenAnswer(inv -> new ArrayList<>(store));
@@ -528,7 +528,7 @@ class DomainServicesTest {
         return repo;
     }
 
-    private TransientActorService transientService(ActorRepo repo) {
+    private TransientActorService transientService(ActorStore repo) {
         TemplateRepo templateRepo = mock(TemplateRepo.class);
         Template tpl = Template.builder().id("tpl_temp").name("Temp")
                 .data(new HashMap<>(Map.of("transientBase", true))).build();
@@ -541,7 +541,7 @@ class DomainServicesTest {
 
     @Test void transientActorUsesMarkedTemplateAndExpiresAfterThreeTurns() throws Exception {
         List<Actor> store = new ArrayList<>();
-        ActorRepo repo = mockActorRepo(store);
+        ActorStore repo = mockActorStore(store);
         TransientActorService svc = transientService(repo);
         SaveState st = save();
         svc.registerNewActors(om.readTree("[{\"name\":\"TempA\",\"role\":\"porter\"}]"), st);
@@ -564,7 +564,7 @@ class DomainServicesTest {
         return Template.builder().id(id).name(name).data(data).build();
     }
 
-    private TransientActorService transientServiceWithTemplates(ActorRepo repo, List<Template> templates) {
+    private TransientActorService transientServiceWithTemplates(ActorStore repo, List<Template> templates) {
         TemplateRepo templateRepo = mock(TemplateRepo.class);
         when(templateRepo.findAll()).thenReturn(templates);
         IdGen idGen = mock(IdGen.class);
@@ -575,7 +575,7 @@ class DomainServicesTest {
 
     @Test void transientActorSelectsAmongMultipleTemplatesByExplicitTagAndDefault() throws Exception {
         List<Actor> store = new ArrayList<>();
-        ActorRepo repo = mockActorRepo(store);
+        ActorStore repo = mockActorStore(store);
         List<Template> templates = List.of(
                 transientTemplate("t_generic", "Generic", true, false, List.of("通用")),
                 transientTemplate("t_de", "German", true, true, List.of("德国", "德语")),
@@ -611,7 +611,7 @@ class DomainServicesTest {
 
     @Test void transientFollowerWithModeIsProtectedThenRemoved() throws Exception {
         List<Actor> store = new ArrayList<>();
-        ActorRepo repo = mockActorRepo(store);
+        ActorStore repo = mockActorStore(store);
         TransientActorService svc = transientService(repo);
         SaveState st = save();
         svc.registerNewActors(om.readTree("[{\"name\":\"TempB\",\"role\":\"guide\"}]"), st);
@@ -632,7 +632,7 @@ class DomainServicesTest {
 
     @Test void touchTransientActorRefreshesLastSeenTurn() throws Exception {
         List<Actor> store = new ArrayList<>();
-        ActorRepo repo = mockActorRepo(store);
+        ActorStore repo = mockActorStore(store);
         TransientActorService svc = transientService(repo);
         SaveState st = save();
         svc.registerNewActors(om.readTree("[{\"name\":\"TempC\",\"role\":\"driver\"}]"), st);
@@ -647,7 +647,7 @@ class DomainServicesTest {
         Actor player = actor(PLAYER, "Hero");
         player.getData().put("cover", Map.of("name", "Viktor Maier (Reporter)"));
         store.add(player);
-        ActorRepo repo = mockActorRepo(store);
+        ActorStore repo = mockActorStore(store);
         TemplateRepo templateRepo = mock(TemplateRepo.class);
         when(templateRepo.findAll()).thenReturn(List.of());
         IdGen idGen = mock(IdGen.class);
@@ -664,7 +664,7 @@ class DomainServicesTest {
         Actor existing = actor("c_maier", "赫伯特·迈尔");
         existing.getData().put("transient", true);
         store.add(existing);
-        ActorRepo repo = mockActorRepo(store);
+        ActorStore repo = mockActorStore(store);
         TemplateRepo templateRepo = mock(TemplateRepo.class);
         when(templateRepo.findAll()).thenReturn(List.of());
         IdGen idGen = mock(IdGen.class);
@@ -703,7 +703,7 @@ class DomainServicesTest {
         IdGen idGen = mock(IdGen.class);
         AtomicInteger seq = new AtomicInteger();
         when(idGen.next(anyString())).thenAnswer(inv -> inv.getArgument(0) + "_" + seq.incrementAndGet());
-        ActorRepo actorRepo = mock(ActorRepo.class);
+        ActorStore actorRepo = mock(ActorStore.class);
         when(actorRepo.findById(anyString())).thenAnswer(inv -> Optional.ofNullable(actors.get((String) inv.getArgument(0))));
         when(actorRepo.findByName(anyString())).thenAnswer(inv -> Optional.ofNullable(actors.get((String) inv.getArgument(0))));
         when(actorRepo.findAll()).thenReturn(new ArrayList<>(actors.values()));

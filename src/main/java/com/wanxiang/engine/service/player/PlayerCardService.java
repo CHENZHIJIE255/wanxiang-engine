@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Belief;
 import com.wanxiang.engine.entity.BeliefLayer;
@@ -12,7 +12,7 @@ import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.TextBlock;
 import com.wanxiang.engine.entity.TruthValue;
-import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.repo.BeliefRepo;
 import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.repo.TextBlockRepo;
@@ -44,7 +44,7 @@ import java.util.Map;
 public class PlayerCardService {
 
     private final ObjectMapper om;
-    private final ActorRepo actorRepo;
+    private final ActorStore actorStore;
     private final TextBlockRepo textBlockRepo;
     private final BeliefRepo beliefRepo;
     private final SaveStateStore saveStateStore;
@@ -62,7 +62,7 @@ public class PlayerCardService {
     public Map<String, Object> getCard() {
         SaveState st = saveStateStore.find(TurnPipeline.SLOT)
                 .orElseThrow(() -> new IllegalStateException("No save found; start or import a scenario first"));
-        Actor player = actorRepo.findById(st.getPlayerId())
+        Actor player = actorStore.findById(st.getPlayerId())
                 .orElseThrow(() -> new IllegalStateException("Protagonist character card not found: " + st.getPlayerId()));
         boolean customActive = playerCardOptionsService.isActiveCustom(st);
         Map<String, Object> view = viewBuilder.toView(player, customActive);
@@ -94,7 +94,7 @@ public class PlayerCardService {
 
     private Map<String, Object> doSaveExistingProtagonist(SaveState st, Map<String, Object> req) throws Exception {
         String playerId = st.getPlayerId();
-        Actor player = actorRepo.findById(playerId)
+        Actor player = actorStore.findById(playerId)
                 .orElseThrow(() -> new IllegalStateException("Protagonist character card not found: " + playerId));
         Path staticCharDir = overrideWriter.findCharacterDir(playerId);
         Path overrideRoot = runtimePaths.overridesDir();
@@ -242,7 +242,7 @@ public class PlayerCardService {
         }
         player.setName(name);
         player.setData(newData);
-        actorRepo.save(player);
+        actorStore.save(player);
 
         if (newFormat) {
             String oldCoverName = PlayerCardValidationService.coverField(existing, "name");
@@ -283,16 +283,16 @@ public class PlayerCardService {
         if (editing) {
             customId = PlayerCardValidationService.str(existingSelection, "playerId", "");
             originalId = PlayerCardValidationService.str(existingSelection, "originalPlayerId", "");
-            custom = actorRepo.findById(customId)
+            custom = actorStore.findById(customId)
                     .orElseThrow(() -> new IllegalStateException("Custom protagonist character not found: " + customId));
-            original = actorRepo.findById(originalId)
+            original = actorStore.findById(originalId)
                     .orElseThrow(() -> new IllegalStateException("Original protagonist character not found: " + originalId));
             if (!customId.equals(st.getPlayerId())) {
                 throw new IllegalStateException("Current protagonist is not the custom character: " + st.getPlayerId());
             }
         } else {
             originalId = st.getPlayerId();
-            original = actorRepo.findById(originalId)
+            original = actorStore.findById(originalId)
                     .orElseThrow(() -> new IllegalStateException("Protagonist character card not found: " + originalId));
             if (original.getControl() != Control.PLAYER) {
                 throw new IllegalStateException("The current protagonist is not player-controlled: " + originalId);
@@ -477,7 +477,7 @@ public class PlayerCardService {
         custom.setControl(Control.PLAYER);
         if (custom.getTemplates() == null) custom.setTemplates(new ArrayList<>());
         custom.setData(newData);
-        actorRepo.save(custom);
+        actorStore.save(custom);
         overrideWriter.upsertOrDeleteTextBlock(customId, "persona", persona, false);
         overrideWriter.upsertOrDeleteTextBlock(customId, "examples", examples, false);
         overrideWriter.upsertOrDeleteTextBlock(customId, "secrets", joinedSecrets(secrets), true);
@@ -506,7 +506,7 @@ public class PlayerCardService {
             playerCardOverrideService.writePlayerSelection(marker);
             if (original.getControl() != Control.AI) {
                 original.setControl(Control.AI);
-                actorRepo.save(original);
+                actorStore.save(original);
             }
         }
 
@@ -574,7 +574,7 @@ public class PlayerCardService {
         if (sel == null || !"new".equals(PlayerCardValidationService.str(sel, "mode", ""))) return getCard();
         String customId = PlayerCardValidationService.str(sel, "playerId", "");
         String originalId = PlayerCardValidationService.str(sel, "originalPlayerId", "");
-        Actor original = actorRepo.findById(originalId)
+        Actor original = actorStore.findById(originalId)
                 .orElseThrow(() -> new IllegalStateException("Original protagonist character not found: " + originalId));
         Path overrideRoot = runtimePaths.overridesDir();
         boolean originalOverrideExisted = Boolean.TRUE.equals(sel.get("originalOverrideExisted"))
@@ -591,14 +591,14 @@ public class PlayerCardService {
             overrideWriter.deleteTree(PlayerCardOverrideWriter.characterOverrideDir(overrideRoot, originalId));
         }
         original.setControl(Control.PLAYER);
-        actorRepo.save(original);
+        actorStore.save(original);
 
         if (!customId.isBlank()) {
             for (String field : List.of("persona", "examples", "secrets")) {
                 textBlockRepo.findByOwnerIdAndField(customId, field).ifPresent(textBlockRepo::delete);
             }
             for (Belief b : beliefRepo.findByHolderId(customId)) beliefRepo.delete(b);
-            actorRepo.findById(customId).ifPresent(actorRepo::delete);
+            actorStore.findById(customId).ifPresent(actorStore::delete);
             overrideWriter.deleteTree(PlayerCardOverrideWriter.characterOverrideDir(overrideRoot, customId));
         }
         SaveStateData stateData = SaveStateData.of(st);

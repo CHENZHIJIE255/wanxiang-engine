@@ -3,7 +3,7 @@ package com.wanxiang.engine.service.player;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Belief;
 import com.wanxiang.engine.entity.BeliefLayer;
@@ -12,7 +12,7 @@ import com.wanxiang.engine.entity.OwnerType;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.TextBlock;
 import com.wanxiang.engine.entity.TruthValue;
-import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.repo.BeliefRepo;
 import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.repo.TextBlockRepo;
@@ -50,7 +50,7 @@ public class PlayerCardOverrideService {
 
     private final ObjectMapper om;
     private final ScenarioRuntimePaths runtimePaths;
-    private final ActorRepo actorRepo;
+    private final ActorStore actorStore;
     private final BeliefRepo beliefRepo;
     private final TextBlockRepo textBlockRepo;
     private final SaveStateStore saveStateStore;
@@ -77,7 +77,7 @@ public class PlayerCardOverrideService {
     }
 
     private void applyCharacterOverride(String actorId, Path dir) throws Exception {
-        Actor actor = actorRepo.findById(actorId).orElse(null);
+        Actor actor = actorStore.findById(actorId).orElse(null);
         Path pubFile = dir.resolve("public.json");
         Path secFile = dir.resolve("secret.json");
         if (fileStore.isRegularFile(pubFile) && fileStore.isRegularFile(secFile)) {
@@ -100,7 +100,7 @@ public class PlayerCardOverrideService {
                         .templates(pub.getTemplates() == null ? new ArrayList<>() : new ArrayList<>(pub.getTemplates()))
                         .data(new LinkedHashMap<>())
                         .build();
-                actorRepo.save(actor);
+                actorStore.save(actor);
             }
             Map<String, Object> data = ActorData.of(actor).toMapCopy();
             for (String key : List.of("publicInfo", "secretInfo", "publicName",
@@ -134,7 +134,7 @@ public class PlayerCardOverrideService {
             if (pub.getControl() != null && !pub.getControl().isBlank()) actor.setControl(Control.valueOf(pub.getControl()));
             actor.setTemplates(pub.getTemplates() == null ? new ArrayList<>() : new ArrayList<>(pub.getTemplates()));
             actor.setData(data);
-            actorRepo.save(actor);
+            actorStore.save(actor);
 
             upsertTextBlock(actorId, "persona", str(secData.get("persona")), false);
             upsertTextBlock(actorId, "examples", str(secData.get("examples")), false);
@@ -171,7 +171,7 @@ public class PlayerCardOverrideService {
                 data.putAll(staticData);
             }
             actor.setData(data);
-            actorRepo.save(actor);
+            actorStore.save(actor);
             for (String field : List.of("persona", "examples", "secrets")) {
                 Path md = dir.resolve(field + ".md");
                 if (fileStore.isRegularFile(md)) upsertTextBlock(actorId, field, fileStore.readString(md), "secrets".equals(field));
@@ -182,7 +182,7 @@ public class PlayerCardOverrideService {
         Path relFile = dir.resolve("relations.jsonl");
         if (fileStore.isRegularFile(relFile)) {
             List<Map<String, Object>> seed = CharacterDataSupport.parseRelations(om, fileStore.readString(relFile));
-            Actor latest = actorRepo.findById(actorId).orElse(null);
+            Actor latest = actorStore.findById(actorId).orElse(null);
             if (latest != null) {
                 Map<String, Object> data = ActorData.of(latest).toMapCopy();
                 data.put("initialRelations", CharacterDataSupport.deepCopyList(om, seed));
@@ -191,7 +191,7 @@ public class PlayerCardOverrideService {
                     data.put("impressions", CharacterDataSupport.buildImpressions(actorId, seed, 0));
                 }
                 latest.setData(data);
-                actorRepo.save(latest);
+                actorStore.save(latest);
             }
         }
     }
@@ -239,7 +239,7 @@ public class PlayerCardOverrideService {
         String customId = str(sel.get("playerId"));
         String originalId = str(sel.get("originalPlayerId"));
         if (customId.isBlank()) return;
-        Actor custom = actorRepo.findById(customId).orElse(null);
+        Actor custom = actorStore.findById(customId).orElse(null);
         if (custom == null) {
             log.warn("新增自定义主角角色不存在且无法从 override 重建：{}", customId);
             return;
@@ -249,12 +249,12 @@ public class PlayerCardOverrideService {
             custom.setControl(Control.PLAYER);
             dirtyActor = true;
         }
-        Actor original = originalId.isBlank() ? null : actorRepo.findById(originalId).orElse(null);
+        Actor original = originalId.isBlank() ? null : actorStore.findById(originalId).orElse(null);
         if (original != null && original.getControl() != Control.AI) {
             original.setControl(Control.AI);
-            actorRepo.save(original);
+            actorStore.save(original);
         }
-        if (dirtyActor) actorRepo.save(custom);
+        if (dirtyActor) actorStore.save(custom);
         SaveState st = saveStateStore.find(TurnPipeline.SLOT).orElse(null);
         if (st == null) return;
         SaveStateData stateData = SaveStateData.of(st);

@@ -1,11 +1,11 @@
 package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.read.DefaultActorReader;
 import org.junit.jupiter.api.Test;
 
@@ -48,7 +48,7 @@ class ActorLocationServiceTest {
                 "publicInfo", new HashMap<>(Map.of("regionId", "r_lc")),
                 "secretInfo", new HashMap<>(Map.of("regionId", "r_wz")),
                 "known", true)));
-        ActorRepo repo = mock(ActorRepo.class);
+        ActorStore repo = mock(ActorStore.class);
         when(repo.findByKind(ActorKind.REGION)).thenReturn(List.of(zhejiang, wenzhou, lucheng, shanghai));
         when(repo.findByKind(ActorKind.INDIVIDUAL)).thenReturn(List.of(player, npc));
         when(repo.findByName("Npc")).thenReturn(Optional.of(npc));

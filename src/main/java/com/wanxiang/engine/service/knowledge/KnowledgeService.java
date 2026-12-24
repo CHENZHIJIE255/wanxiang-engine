@@ -1,7 +1,7 @@
 package com.wanxiang.engine.service.knowledge;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Belief;
 import com.wanxiang.engine.entity.Control;
@@ -11,7 +11,7 @@ import com.wanxiang.engine.entity.Membership;
 import com.wanxiang.engine.entity.OrgKnowledge;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.WorldFact;
-import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.repo.BeliefRepo;
 import com.wanxiang.engine.repo.EventActorRepo;
 import com.wanxiang.engine.repo.EventRepo;
@@ -57,7 +57,7 @@ public class KnowledgeService {
     private final EventActorRepo eventActorRepo;
     private final WorldFactRepo worldFactRepo;
     private final EventRepo eventRepo;
-    private final ActorRepo actorRepo;
+    private final ActorStore actorStore;
     private final ActorReader actorReader;
     private final ObjectMapper om;
     private final SecretStateStore secretStateStore;
@@ -366,14 +366,14 @@ public class KnowledgeService {
         d.put("relations", rels);
         d.put("impressions", impressions);
         observer.setData(d);
-        actorRepo.save(observer);
+        actorStore.save(observer);
         return copy;
     }
 
     /** 按角色 id 追加主观认知日志（供只依赖 ActorReader 的读/写协调服务调用，实体读取与保存在本服务内完成） */
     public Map<String, Object> appendRelationByActorId(String actorId, Map<String, Object> entry, int turn) {
         if (actorId == null || actorId.isBlank() || entry == null) return null;
-        Actor observer = actorRepo.findById(actorId).orElse(null);
+        Actor observer = actorStore.findById(actorId).orElse(null);
         if (observer == null) return null;
         return appendRelation(observer, entry, turn);
     }
@@ -389,7 +389,7 @@ public class KnowledgeService {
         d.put("relations", rels);
         d.put("impressions", impressions);
         actor.setData(d);
-        actorRepo.save(actor);
+        actorStore.save(actor);
     }
 
     /** 某个角色是否知道/感知到这条 fact（以 perceived_by 为准；旧数据缺该字段时退回 visible 判断） */

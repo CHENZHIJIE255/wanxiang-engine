@@ -1,9 +1,9 @@
 package com.wanxiang.engine.service;
 
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
-import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.read.DefaultActorReader;
 import org.junit.jupiter.api.Test;
@@ -21,7 +21,7 @@ class TurnReadContextTest {
 
     @Test
     void cachesActorImpressionsAndDisplayNameWithinOneContext() {
-        ActorRepo repo = mock(ActorRepo.class);
+        ActorStore repo = mock(ActorStore.class);
         Actor observer = actor("c_obs", "Observer");
         Map<String, Object> impressions = new LinkedHashMap<>();
         Map<String, Object> subjectImp = new LinkedHashMap<>();

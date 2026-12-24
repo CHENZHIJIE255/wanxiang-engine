@@ -2,12 +2,12 @@ package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.Memory;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.repo.MemoryRepo;
 import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.service.character.CharacterInputBuilder;
@@ -53,7 +53,7 @@ class CharacterKnowledgeViewTest {
         registry.add("wanxiang.runtime-dir", () -> runtimeTemp.resolve("runtime").toString());
     }
 
-    @Autowired ActorRepo actorRepo;
+    @Autowired ActorStore actorRepo;
     @Autowired SaveStateStore saveRepo;
     @Autowired KnowledgeService knowledgeService;
     @Autowired KnowledgeValidator knowledgeValidator;

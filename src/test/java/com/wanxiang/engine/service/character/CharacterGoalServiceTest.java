@@ -1,11 +1,11 @@
 package com.wanxiang.engine.service.character;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.read.DefaultActorReader;
@@ -47,7 +47,7 @@ class CharacterGoalServiceTest {
         mom = Actor.builder().id("c_mom").name("妈妈").kind(ActorKind.INDIVIDUAL).control(Control.AI).data(new HashMap<>()).build();
         son = Actor.builder().id("c_son").name("儿子").kind(ActorKind.INDIVIDUAL).control(Control.AI).data(new HashMap<>()).build();
         hero = Actor.builder().id("c_hero").name("沈砚").kind(ActorKind.INDIVIDUAL).control(Control.PLAYER).data(new HashMap<>()).build();
-        ActorRepo readerRepo = mock(ActorRepo.class);
+        ActorStore readerRepo = mock(ActorStore.class);
         List<Actor> all = List.of(mom, son, hero);
         when(readerRepo.findById(anyString())).thenAnswer(inv -> all.stream()
                 .filter(a -> a.getId().equals(inv.getArgument(0))).findFirst());
@@ -194,7 +194,7 @@ class CharacterGoalServiceTest {
     @Test
     @SuppressWarnings("unchecked")
     void repeatedProposalAndRejectDoNotChangeGoalAndParserReadsNewFields() {
-        ActorRepo parserRepo = mock(ActorRepo.class);
+        ActorStore parserRepo = mock(ActorStore.class);
         when(parserRepo.findById("c_mom")).thenReturn(Optional.of(mom));
         AgentResponseParser parser = new AgentResponseParser(om, new DefaultActorReader(parserRepo));
         String raw = """

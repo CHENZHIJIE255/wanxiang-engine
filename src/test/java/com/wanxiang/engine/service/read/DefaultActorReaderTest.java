@@ -1,9 +1,9 @@
 package com.wanxiang.engine.service.read;
 
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
-import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.store.ActorStore;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -21,7 +21,7 @@ class DefaultActorReaderTest {
 
     @Test
     void returnsDetachedActorViewsAndFindsByAlias() {
-        ActorRepo repo = mock(ActorRepo.class);
+        ActorStore repo = mock(ActorStore.class);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("publicName", "Public Hero");
         data.put("aliases", new ArrayList<>(List.of("Hero", "Boss")));
@@ -75,7 +75,7 @@ class DefaultActorReaderTest {
 
     @Test
     void resolvesPublicInfoNamesAndUniqueShortNamesButRejectsAmbiguousShortNames() {
-        ActorRepo repo = mock(ActorRepo.class);
+        ActorStore repo = mock(ActorStore.class);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("publicInfo", new LinkedHashMap<>(Map.of(
                 "publicName", "披风客",
@@ -113,7 +113,7 @@ class DefaultActorReaderTest {
                 .templates(new ArrayList<>()).data(new LinkedHashMap<>()).build();
         List<Actor> actors = List.of(maier, otherMaier, hero, region, faction);
 
-        ActorRepo repo = mock(ActorRepo.class);
+        ActorStore repo = mock(ActorStore.class);
         when(repo.findById(anyString())).thenAnswer(inv -> actors.stream()
                 .filter(a -> a.getId().equals(inv.getArgument(0))).findFirst());
         when(repo.existsById(anyString())).thenAnswer(inv -> actors.stream()

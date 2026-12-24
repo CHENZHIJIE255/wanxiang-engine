@@ -1,14 +1,14 @@
 package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Arc;
 import com.wanxiang.engine.entity.Belief;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.TextBlock;
-import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.repo.ArcRepo;
 import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.repo.TextBlockRepo;
@@ -61,7 +61,7 @@ class ContextBuilderTest {
     @Autowired ContextBuilder contextBuilder;
     @Autowired KnowledgeBase knowledgeBase;
     @Autowired SaveStateStore saveRepo;
-    @Autowired ActorRepo actorRepo;
+    @Autowired ActorStore actorRepo;
     @Autowired ActorReader actorReader;
     @Autowired TextBlockRepo textBlockRepo;
     @Autowired ArcRepo arcRepo;

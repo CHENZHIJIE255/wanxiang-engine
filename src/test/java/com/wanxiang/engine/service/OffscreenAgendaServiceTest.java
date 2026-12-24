@@ -1,13 +1,13 @@
 package com.wanxiang.engine.service;
 
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.Event;
 import com.wanxiang.engine.entity.EventActor;
 import com.wanxiang.engine.entity.Memory;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.repo.EventActorRepo;
 import com.wanxiang.engine.repo.EventRepo;
 import com.wanxiang.engine.repo.MemoryRepo;
@@ -47,7 +47,7 @@ class OffscreenAgendaServiceTest {
     }
 
     private OffscreenAgendaService service(List<Actor> actors) {
-        ActorRepo actorRepo = mock(ActorRepo.class);
+        ActorStore actorRepo = mock(ActorStore.class);
         when(actorRepo.findByKind(ActorKind.INDIVIDUAL)).thenReturn(actors);
         when(actorRepo.findById(anyString())).thenAnswer(inv -> actors.stream()
                 .filter(a -> a.getId().equals(inv.getArgument(0))).findFirst());
@@ -59,13 +59,13 @@ class OffscreenAgendaServiceTest {
     @SuppressWarnings("unchecked")
     void offscreenAgendaAdvancesWithElapsedTimeAndCreatesHiddenEvents() {
         Actor a = actor("c_agenda", "AgendaActor", "first step", "second step");
-        ActorRepo actorRepo = mock(ActorRepo.class);
+        ActorStore actorRepo = mock(ActorStore.class);
         when(actorRepo.findByKind(ActorKind.INDIVIDUAL)).thenReturn(List.of(a));
         EventRepo eventRepo = mock(EventRepo.class);
-        EventActorRepo eventActorRepo = mock(EventActorRepo.class);
+        EventActorRepo eventActorStore = mock(EventActorRepo.class);
         MemoryRepo memoryRepo = mock(MemoryRepo.class);
         OffscreenAgendaService svc = new OffscreenAgendaService(new DefaultActorReader(actorRepo),
-                eventRepo, eventActorRepo, memoryRepo, new IdGen());
+                eventRepo, eventActorStore, memoryRepo, new IdGen());
         SaveState st = save();
 
         // 30 分钟未到 1 小时：只累计时间
@@ -74,13 +74,13 @@ class OffscreenAgendaServiceTest {
         Map<String, Object> p1 = (Map<String, Object>) progress.get("c_agenda");
         assertEquals(0, p1.get("step"));
         assertEquals(30, p1.get("minutes"));
-        verifyNoInteractions(eventRepo, eventActorRepo, memoryRepo);
+        verifyNoInteractions(eventRepo, eventActorStore, memoryRepo);
         assertTrue(((List<?>) st.getData().get("offscreenNotices")).isEmpty());
 
         // 再 30 分钟：推进第一步，写入只属于该角色的幕后事件/记忆/提醒
         assertEquals(1, svc.advance(st, 30, Set.of()));
         verify(eventRepo, times(1)).save(any(Event.class));
-        verify(eventActorRepo, times(1)).save(any(EventActor.class));
+        verify(eventActorStore, times(1)).save(any(EventActor.class));
         verify(memoryRepo, times(1)).save(any(Memory.class));
         List<String> notices = (List<String>) st.getData().get("offscreenNotices");
         assertEquals(1, notices.size());

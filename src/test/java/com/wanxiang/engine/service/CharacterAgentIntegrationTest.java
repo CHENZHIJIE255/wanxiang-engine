@@ -1,11 +1,11 @@
 package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.service.character.CharacterAgentService;
 import com.wanxiang.engine.service.character.CharacterInputBuilder;
@@ -88,7 +88,7 @@ class CharacterAgentIntegrationTest {
     @Autowired TurnPipeline pipeline;
     @Autowired ScriptedLlm scriptedLlm;
     @Autowired SaveStateStore saveRepo;
-    @Autowired ActorRepo actorRepo;
+    @Autowired ActorStore actorRepo;
     @Autowired ActorReader actorReader;
     @Autowired KnowledgeService knowledgeService;
     @Autowired SecretKnowledgeService secretKnowledgeService;

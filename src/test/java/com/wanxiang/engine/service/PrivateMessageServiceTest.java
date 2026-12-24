@@ -1,12 +1,12 @@
 package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.EventActor;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.repo.EventActorRepo;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.read.DefaultActorReader;
@@ -39,9 +39,9 @@ class PrivateMessageServiceTest {
     private Actor son;
     private Actor hero;
     private Actor locked;
-    private ActorRepo readerRepo;
+    private ActorStore readerRepo;
     private List<Actor> actors;
-    private EventActorRepo eventActorRepo;
+    private EventActorRepo eventActorStore;
     private ActorLocationService actorLocationService;
     private KnowledgeService knowledgeService;
     private ObserverTextSanitizer observerTextSanitizer;
@@ -57,7 +57,7 @@ class PrivateMessageServiceTest {
         locked = Actor.builder().id("c_locked").name("监狱的希特勒").kind(ActorKind.INDIVIDUAL).control(Control.AI)
                 .data(new HashMap<>(Map.of("known", true, "role", "在监狱服刑的政客"))).build();
         actors = new ArrayList<>(List.of(hero, mom, son, locked));
-        readerRepo = mock(ActorRepo.class);
+        readerRepo = mock(ActorStore.class);
         when(readerRepo.findById(anyString())).thenAnswer(inv -> actors.stream()
                 .filter(a -> a.getId().equals(inv.getArgument(0))).findFirst());
         when(readerRepo.findByName(anyString())).thenAnswer(inv -> actors.stream()
@@ -65,9 +65,9 @@ class PrivateMessageServiceTest {
         when(readerRepo.findAll()).thenAnswer(inv -> new ArrayList<>(actors));
         knowledgeValidator = mock(KnowledgeValidator.class);
         when(knowledgeValidator.checkPromptLeakView(any(), any(), any())).thenReturn(List.of());
-        eventActorRepo = mock(EventActorRepo.class);
-        when(eventActorRepo.findByActorId(anyString())).thenReturn(List.of());
-        when(eventActorRepo.findByEventId(anyString())).thenReturn(List.of());
+        eventActorStore = mock(EventActorRepo.class);
+        when(eventActorStore.findByActorId(anyString())).thenReturn(List.of());
+        when(eventActorStore.findByEventId(anyString())).thenReturn(List.of());
         actorLocationService = mock(ActorLocationService.class);
         when(actorLocationService.currentPlayerRegionId(any())).thenReturn("");
         when(actorLocationService.effectiveRegionIdView(any(), any())).thenReturn("");
@@ -78,7 +78,7 @@ class PrivateMessageServiceTest {
         });
         observerTextSanitizer = mock(ObserverTextSanitizer.class);
         when(observerTextSanitizer.sanitizeForObserverView(any(), any(), anyString())).thenAnswer(inv -> inv.getArgument(2));
-        service = new PrivateMessageService(om, new DefaultActorReader(readerRepo), knowledgeValidator, eventActorRepo, actorLocationService, knowledgeService, observerTextSanitizer);
+        service = new PrivateMessageService(om, new DefaultActorReader(readerRepo), knowledgeValidator, eventActorStore, actorLocationService, knowledgeService, observerTextSanitizer);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("turnNo", 0);
         data.put("npcStatus", new LinkedHashMap<>());
@@ -95,7 +95,7 @@ class PrivateMessageServiceTest {
     @Test
     @SuppressWarnings("unchecked")
     void privateMessagesAreDeliveredOnlyToTargetAndThreadCapsStopLoops() {
-        ActorRepo parserRepo = mock(ActorRepo.class);
+        ActorStore parserRepo = mock(ActorStore.class);
         when(parserRepo.findById("c_mom")).thenReturn(Optional.of(mom));
         AgentResponseParser parser = new AgentResponseParser(om, new DefaultActorReader(parserRepo));
         String raw = """
@@ -243,9 +243,9 @@ class PrivateMessageServiceTest {
         assertThrows(IllegalArgumentException.class, () -> service.sendPlayerMessage(st, "监狱的希特勒", "喂"));
 
         // 一旦与主角共同出现在事件中（见过/接触过），才成为可私聊对象
-        when(eventActorRepo.findByActorId(hero.getId())).thenReturn(List.of(
+        when(eventActorStore.findByActorId(hero.getId())).thenReturn(List.of(
                 EventActor.builder().eventId("e1").actorId(hero.getId()).role(com.wanxiang.engine.entity.EventRole.ACTOR).build()));
-        when(eventActorRepo.findByEventId("e1")).thenReturn(List.of(
+        when(eventActorStore.findByEventId("e1")).thenReturn(List.of(
                 EventActor.builder().eventId("e1").actorId(hero.getId()).role(com.wanxiang.engine.entity.EventRole.ACTOR).build(),
                 EventActor.builder().eventId("e1").actorId(locked.getId()).role(com.wanxiang.engine.entity.EventRole.WITNESS).build()));
         List<String> afterMeet = service.privateTargetsForPlayer(st).stream().map(m -> String.valueOf(m.get("name"))).toList();

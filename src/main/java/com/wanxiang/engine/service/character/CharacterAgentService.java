@@ -6,9 +6,9 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.wanxiang.engine.ai.LlmRuntimeConfig;
 import com.wanxiang.engine.ai.TokenCounter;
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.WanxiangTaskExecutor;
 import com.wanxiang.engine.service.LlmGateway;
 import com.wanxiang.engine.service.MemoryPrefetchService;
@@ -53,7 +53,7 @@ public class CharacterAgentService {
     private final CharacterInputBuilder inputBuilder;
     private final KnowledgeService knowledgeService;
     private final KnowledgeValidator knowledgeValidator;
-    private final ActorRepo actorRepo;
+    private final ActorStore actorStore;
     private final CharacterAgentSelector selector;
     private final AgentResponseParser responseParser;
     private final AgentOutputGate outputGate;
@@ -121,14 +121,14 @@ public class CharacterAgentService {
         List<String> selected = selector.selectActors(st, factRoot, baseFacts, playerInput);
         if (selected.isEmpty()) return new AgentStageResult(mergedFacts, List.of(), memoryNotes, List.of());
         String basePrompt = new String(readPrompt(), StandardCharsets.UTF_8);
-        Actor playerActor = st.getPlayerId() == null ? null : actorRepo.findById(st.getPlayerId()).orElse(null);
+        Actor playerActor = st.getPlayerId() == null ? null : actorStore.findById(st.getPlayerId()).orElse(null);
 
         List<Actor> actors = new ArrayList<>();
         List<String> systems = new ArrayList<>();
         List<String> userInputs = new ArrayList<>();
         int prefetchHits = 0;
         for (String id : selected) {
-            Actor a = actorRepo.findById(id).orElse(null);
+            Actor a = actorStore.findById(id).orElse(null);
             if (a == null) continue;
             String protagonistForObserver = playerActor == null ? "" : knowledgeService.displayNameFor(a.getId(), playerActor);
             String system = scenarioPromptService.append("character_agent", basePrompt, protagonistForObserver);
@@ -180,7 +180,7 @@ public class CharacterAgentService {
         List<AgentContribution> accepted = outputGate.validate(st, parsed, baseFacts, playerInput);
 
         for (AgentContribution c : accepted) {
-            Actor actor = actorRepo.findById(c.actorId()).orElse(null);
+            Actor actor = actorStore.findById(c.actorId()).orElse(null);
             if (actor == null) continue;
             if ((c.speech() != null && !c.speech().isBlank()) || (c.action() != null && !c.action().isBlank())) {
                 mergedFacts.add(agentFact(st, actor, c));

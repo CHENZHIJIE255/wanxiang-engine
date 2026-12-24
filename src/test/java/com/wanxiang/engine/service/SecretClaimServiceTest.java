@@ -2,11 +2,11 @@ package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
 import com.wanxiang.engine.service.secret.SecretClaimService;
 import com.wanxiang.engine.service.read.DefaultActorReader;
@@ -32,7 +32,7 @@ class SecretClaimServiceTest {
     private Actor hero;
     private Actor dealer;
     private Actor friend;
-    private ActorRepo actorRepo;
+    private ActorStore actorRepo;
     private KnowledgeService knowledge;
     private SecretClaimService service;
     private SaveState st;
@@ -43,7 +43,7 @@ class SecretClaimServiceTest {
         hero = Actor.builder().id("c_hero").name("沈砚").kind(ActorKind.INDIVIDUAL).control(Control.PLAYER).data(new HashMap<>()).build();
         dealer = Actor.builder().id("c_dealer").name("毒贩").kind(ActorKind.INDIVIDUAL).control(Control.AI).data(new HashMap<>()).build();
         friend = Actor.builder().id("c_friend").name("朋友").kind(ActorKind.INDIVIDUAL).control(Control.AI).data(new HashMap<>()).build();
-        actorRepo = mock(ActorRepo.class);
+        actorRepo = mock(ActorStore.class);
         when(actorRepo.findById(anyString())).thenAnswer(inv -> {
             String id = inv.getArgument(0);
             if (hero.getId().equals(id)) return java.util.Optional.of(hero);

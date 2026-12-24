@@ -2,11 +2,11 @@ package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.read.DefaultActorReader;
@@ -30,7 +30,7 @@ class SideQuestServiceTest {
 
     private final ObjectMapper om = new ObjectMapper();
 
-    private ActorReader reader(ActorRepo repo, Actor... actors) {
+    private ActorReader reader(ActorStore repo, Actor... actors) {
         List<Actor> all = List.of(actors);
         when(repo.findAll()).thenReturn(all);
         when(repo.findByKind(ActorKind.INDIVIDUAL)).thenReturn(all);
@@ -55,7 +55,7 @@ class SideQuestServiceTest {
     @Test
     void sideQuestIsEngineValidatedCompletedAndAppliesEffects() throws Exception {
         Actor npc = Actor.builder().id("c_npc").name("Maier").kind(ActorKind.INDIVIDUAL).control(Control.AI).data(new HashMap<>()).build();
-        ActorRepo repo = mock(ActorRepo.class);
+        ActorStore repo = mock(ActorStore.class);
         when(repo.findByKind(ActorKind.REGION)).thenReturn(List.of(Actor.builder().id("r_munich").name("Munich").kind(ActorKind.REGION).data(new HashMap<>()).build()));
         ActorReader actorReader = reader(repo, npc);
         SideQuestService svc = new SideQuestService(actorReader, new SideQuestConditionEvaluator(actorReader));
@@ -104,7 +104,7 @@ class SideQuestServiceTest {
     @Test
     void invalidQuestsAndDuplicateGatesAreRejectedAndGateOpensOnce() throws Exception {
         Actor npc = Actor.builder().id("c_npc").name("Maier").kind(ActorKind.INDIVIDUAL).control(Control.AI).data(new HashMap<>()).build();
-        ActorRepo repo = mock(ActorRepo.class);
+        ActorStore repo = mock(ActorStore.class);
         when(repo.findByKind(ActorKind.REGION)).thenReturn(List.of(Actor.builder().id("r_munich").name("Munich").kind(ActorKind.REGION).data(new HashMap<>()).build()));
         ActorReader actorReader = reader(repo, npc);
         SideQuestService svc = new SideQuestService(actorReader, new SideQuestConditionEvaluator(actorReader));

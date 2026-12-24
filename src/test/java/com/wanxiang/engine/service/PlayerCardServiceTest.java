@@ -2,11 +2,11 @@ package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.Belief;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.repo.BeliefRepo;
 import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.repo.TextBlockRepo;
@@ -74,7 +74,7 @@ class PlayerCardServiceTest {
     }
 
     @Autowired PlayerCardService service;
-    @Autowired ActorRepo actorRepo;
+    @Autowired ActorStore actorRepo;
     @Autowired TextBlockRepo textBlockRepo;
     @Autowired BeliefRepo beliefRepo;
     @Autowired SaveStateStore saveRepo;

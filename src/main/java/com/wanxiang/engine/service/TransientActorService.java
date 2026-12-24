@@ -1,12 +1,12 @@
 package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.Template;
-import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.repo.TemplateRepo;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
@@ -33,7 +33,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class TransientActorService {
 
-    private final ActorRepo actorRepo;
+    private final ActorStore actorStore;
     private final TemplateRepo templateRepo;
     private final IdGen idGen;
     private final ActorReader actorReader;
@@ -47,7 +47,7 @@ public class TransientActorService {
             if (name.isBlank()) continue;
             ActorView existingView = actorReader.find(name).orElse(null);
             if (existingView != null) {
-                Actor existing = actorRepo.findById(existingView.id()).orElse(null);
+                Actor existing = actorStore.findById(existingView.id()).orElse(null);
                 if (existing != null) mergeAliasIfNeeded(existing, name);
                 continue;
             }
@@ -67,7 +67,7 @@ public class TransientActorService {
                     .templates(templates)
                     .data(new LinkedHashMap<>()).build();
             TransientActorData.of(actor).initialize(role, turn, chosen == null ? null : chosen.getId());
-            actorRepo.save(actor);
+            actorStore.save(actor);
         }
     }
 
@@ -75,7 +75,7 @@ public class TransientActorService {
     private void mergeAliasIfNeeded(Actor existing, String alias) {
         if (existing == null || alias == null || alias.isBlank() || alias.equals(existing.getName())) return;
         if (!ActorData.of(existing).addAlias(alias)) return;
-        actorRepo.save(existing);
+        actorStore.save(existing);
         log.info("合并角色简称/别名：{} -> {}（{}）", alias, existing.getName(), existing.getId());
     }
 
@@ -193,7 +193,7 @@ public class TransientActorService {
     public void touchTransientActors(SaveState st, String narration) {
         if (narration == null || narration.isBlank()) return;
         int turn = SaveStateData.of(st).turnNo() + 1;
-        for (Actor a : actorRepo.findAll()) {
+        for (Actor a : actorStore.findAll()) {
             if (a.getKind() != ActorKind.INDIVIDUAL || a.getControl() != Control.AI || !isTransient(a)) continue;
             TransientActorData transientData = TransientActorData.of(a);
             List<String> names = new ArrayList<>();
@@ -201,7 +201,7 @@ public class TransientActorService {
             names.addAll(transientData.aliases());
             if (names.stream().anyMatch(narration::contains)) {
                 transientData.touchSeen(turn);
-                actorRepo.save(a);
+                actorStore.save(a);
             }
         }
     }
@@ -213,12 +213,12 @@ public class TransientActorService {
         Map<String, Object> status = data.npcStatus();
         Map<String, Object> psm = data.partyStatus();
         boolean changed = false;
-        for (Actor a : actorRepo.findAll()) {
+        for (Actor a : actorStore.findAll()) {
             if (a.getKind() != ActorKind.INDIVIDUAL || a.getControl() != Control.AI || !isTransient(a)) continue;
             if (isPlayerCover(st, a.getName()) || duplicatesRegisteredAlias(a)) {
                 status.remove(a.getName());
                 psm.remove(a.getName());
-                actorRepo.delete(a);
+                actorStore.delete(a);
                 changed = true;
                 continue;
             }
@@ -229,7 +229,7 @@ public class TransientActorService {
             if (turn - last >= 3) {
                 status.remove(a.getName());
                 psm.remove(a.getName());
-                actorRepo.delete(a);
+                actorStore.delete(a);
                 changed = true;
             }
         }

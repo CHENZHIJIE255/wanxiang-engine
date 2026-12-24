@@ -1,6 +1,6 @@
 package com.wanxiang.engine.service.character;
 
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.Event;
 import com.wanxiang.engine.entity.Memory;
 import com.wanxiang.engine.domain.state.SaveState;

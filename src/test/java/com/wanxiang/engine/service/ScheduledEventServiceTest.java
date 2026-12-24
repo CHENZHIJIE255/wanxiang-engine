@@ -1,12 +1,12 @@
 package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.EventActor;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.repo.EventActorRepo;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.DefaultActorReader;
@@ -39,7 +39,7 @@ class ScheduledEventServiceTest {
     private Actor hero;
     private ActorReader actorReader;
     private EventRepo eventRepo;
-    private EventActorRepo eventActorRepo;
+    private EventActorRepo eventActorStore;
     private TurnStateApplier turnStateApplier;
     private WorldIntentService worldIntentService;
     private ScheduledEventService service;
@@ -48,15 +48,15 @@ class ScheduledEventServiceTest {
     @BeforeEach
     void setUp() {
         hero = Actor.builder().id("c_hero").name("沈砚").kind(ActorKind.INDIVIDUAL).control(Control.PLAYER).data(new HashMap<>()).build();
-        ActorRepo actorRepo = mock(ActorRepo.class);
+        ActorStore actorRepo = mock(ActorStore.class);
         when(actorRepo.findById(hero.getId())).thenReturn(Optional.of(hero));
         when(actorRepo.findByName(hero.getName())).thenReturn(Optional.of(hero));
         actorReader = new DefaultActorReader(actorRepo);
         eventRepo = mock(EventRepo.class);
-        eventActorRepo = mock(EventActorRepo.class);
+        eventActorStore = mock(EventActorRepo.class);
         turnStateApplier = mock(TurnStateApplier.class);
         worldIntentService = mock(WorldIntentService.class);
-        service = new ScheduledEventService(om, new IdGen(), eventRepo, eventActorRepo, actorReader,
+        service = new ScheduledEventService(om, new IdGen(), eventRepo, eventActorStore, actorReader,
                 turnStateApplier, worldIntentService);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("turnNo", 0);
@@ -96,7 +96,7 @@ class ScheduledEventServiceTest {
         assertEquals(1, eventIds.size());
         verify(eventRepo, times(1)).save(any());
         ArgumentCaptor<EventActor> ea = ArgumentCaptor.forClass(EventActor.class);
-        verify(eventActorRepo).save(ea.capture());
+        verify(eventActorStore).save(ea.capture());
         assertEquals(hero.getId(), ea.getValue().getActorId());
         verify(turnStateApplier).applyFlags(eq(st), any());
         assertTrue(String.valueOf(st.getData().get("scheduledNotices")).contains("邮差送来密信"));
@@ -132,7 +132,7 @@ class ScheduledEventServiceTest {
         assertTrue(String.valueOf(fired.get(0).get("notice")).contains("时间锚点触发：马车经过监狱外土路（错过押送）"));
         assertEquals(1, eventIds.size());
         assertTrue(String.valueOf(st.getData().get("anchorNotices")).contains("马车经过监狱外土路"));
-        verify(eventActorRepo, times(1)).save(any());
+        verify(eventActorStore, times(1)).save(any());
 
         assertTrue(service.processDue(st, new ArrayList<>(), 3).isEmpty());
         verify(eventRepo, times(1)).save(any());
@@ -152,7 +152,7 @@ class ScheduledEventServiceTest {
         assertTrue(fired.isEmpty(), "visible=false 的暗处事件不应直接推送给主角");
         assertTrue(service.publicEvents(st).isEmpty(), "隐藏事件不应出现在玩家可见列表");
         verify(turnStateApplier).applyFlags(eq(st), any());
-        verify(eventActorRepo, never()).save(any());
+        verify(eventActorStore, never()).save(any());
         assertEquals(1, eventIds.size());
         assertTrue(String.valueOf(st.getData().get("scheduledNotices")).contains("敌人在暗处换岗"));
     }

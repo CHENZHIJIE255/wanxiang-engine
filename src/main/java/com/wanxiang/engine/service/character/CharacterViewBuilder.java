@@ -1,7 +1,7 @@
 package com.wanxiang.engine.service.character;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.ArcNode;
 import com.wanxiang.engine.entity.Control;

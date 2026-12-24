@@ -4,11 +4,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.OwnerType;
 import com.wanxiang.engine.entity.TextBlock;
-import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.repo.TextBlockRepo;
 import com.wanxiang.engine.service.IdGen;
 import com.wanxiang.engine.service.state.ActorData;
@@ -49,7 +49,7 @@ public class PlayerCardOverrideWriter {
 
     private final ObjectMapper om;
     private final ScenarioRuntimePaths runtimePaths;
-    private final ActorRepo actorRepo;
+    private final ActorStore actorStore;
     private final TextBlockRepo textBlockRepo;
     private final IdGen idGen;
     private final FileStore fileStore;
@@ -93,7 +93,7 @@ public class PlayerCardOverrideWriter {
             }
         }
         original.setControl(Control.AI);
-        actorRepo.save(original);
+        actorStore.save(original);
     }
 
     /** 旧剧本预设主角转为 AI 时，如缺少 agenda 则用其已有动机派生一个保守的幕后议程 */
@@ -132,7 +132,7 @@ public class PlayerCardOverrideWriter {
         for (int i = 0; i < 50; i++) {
             String id = idGen.next("c");
             if (id.length() > 16) continue;
-            if (actorRepo.existsById(id)) continue;
+            if (actorStore.existsById(id)) continue;
             if (fileStore.exists(characterOverrideDir(overrideRoot, id))) continue;
             return id;
         }
@@ -195,7 +195,7 @@ public class PlayerCardOverrideWriter {
                 fileStore.createDirectories(overrideRelFile.getParent());
                 fileStore.writeString(overrideRelFile, out.toString());
 
-                Actor other = actorRepo.findById(actorId).orElse(null);
+                Actor other = actorStore.findById(actorId).orElse(null);
                 if (other != null) {
                     Map<String, Object> d = ActorData.of(other).toMapCopy();
                     List<Map<String, Object>> curRels = d.get("relations") instanceof List<?> l
@@ -209,7 +209,7 @@ public class PlayerCardOverrideWriter {
                     }
                     d.put("impressions", CharacterDataSupport.buildImpressions(actorId, curRels, 0));
                     other.setData(d);
-                    actorRepo.save(other);
+                    actorStore.save(other);
                 }
             }
     }

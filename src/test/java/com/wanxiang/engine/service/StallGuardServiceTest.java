@@ -1,11 +1,11 @@
 package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.DefaultActorReader;
 import org.junit.jupiter.api.Test;
@@ -35,7 +35,7 @@ class StallGuardServiceTest {
     private ActorReader reader() {
         Actor hero = Actor.builder().id("c_hero").name("Hero").kind(ActorKind.INDIVIDUAL).control(Control.PLAYER).data(new LinkedHashMap<>()).build();
         Actor npc = Actor.builder().id("c_npc").name("Maier").kind(ActorKind.INDIVIDUAL).control(Control.AI).data(new LinkedHashMap<>()).build();
-        ActorRepo repo = mock(ActorRepo.class);
+        ActorStore repo = mock(ActorStore.class);
         when(repo.findById("c_hero")).thenReturn(Optional.of(hero));
         when(repo.findById("c_npc")).thenReturn(Optional.of(npc));
         return new DefaultActorReader(repo);

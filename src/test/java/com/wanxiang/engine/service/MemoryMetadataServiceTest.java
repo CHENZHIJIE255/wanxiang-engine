@@ -1,9 +1,9 @@
 package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.read.DefaultActorReader;
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
 import org.junit.jupiter.api.Test;
@@ -21,7 +21,7 @@ import static org.mockito.Mockito.when;
 class MemoryMetadataServiceTest {
 
     private final ObjectMapper om = new ObjectMapper();
-    private final ActorRepo repo = mock(ActorRepo.class);
+    private final ActorStore repo = mock(ActorStore.class);
     private final MemoryMetadataService service = new MemoryMetadataService(new DefaultActorReader(repo), new ActorMentionResolver());
 
     @Test

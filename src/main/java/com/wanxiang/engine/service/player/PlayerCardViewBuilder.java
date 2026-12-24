@@ -1,6 +1,6 @@
 package com.wanxiang.engine.service.player;
 
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.Belief;
 import com.wanxiang.engine.entity.TextBlock;
 import com.wanxiang.engine.repo.BeliefRepo;

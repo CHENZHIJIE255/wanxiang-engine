@@ -3,7 +3,7 @@ package com.wanxiang.engine.service.scenario;
 import com.wanxiang.engine.domain.state.SaveState;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.scenario.ScenarioManifest;
 import com.wanxiang.engine.scenario.ScenarioPackage;
 import com.wanxiang.engine.service.store.ActorStore;

@@ -1,11 +1,11 @@
 package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.character.AgentOutputGate;
 import com.wanxiang.engine.service.character.CharacterAgentService;
 import com.wanxiang.engine.service.character.CharacterGoalService;
@@ -44,7 +44,7 @@ class AgentOutputGateTest {
 
         KnowledgeService knowledge = mock(KnowledgeService.class);
         KnowledgeValidator validator = mock(KnowledgeValidator.class);
-        ActorRepo actorRepo = mock(ActorRepo.class);
+        ActorStore actorRepo = mock(ActorStore.class);
         CharacterGoalService goals = mock(CharacterGoalService.class);
         SecretClaimService claims = mock(SecretClaimService.class);
         PrivateMessageService privateMessages = mock(PrivateMessageService.class);

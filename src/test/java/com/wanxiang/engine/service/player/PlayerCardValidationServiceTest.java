@@ -1,9 +1,9 @@
 package com.wanxiang.engine.service.player;
 
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
-import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.DefaultActorReader;
 import org.junit.jupiter.api.Test;
@@ -21,7 +21,7 @@ class PlayerCardValidationServiceTest {
 
     @Test
     void relationSeedStoresCanonicalSubjectIdWhenInputUsesAlias() {
-        ActorRepo repo = mock(ActorRepo.class);
+        ActorStore repo = mock(ActorStore.class);
         Actor target = Actor.builder().id("c_target").kind(ActorKind.INDIVIDUAL).control(Control.AI)
                 .name("Target").templates(new ArrayList<>())
                 .data(new LinkedHashMap<>(Map.of("aliases", List.of("Alias")))).build();

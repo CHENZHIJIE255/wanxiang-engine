@@ -1,11 +1,11 @@
 package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.character.CharacterAgentSelector;
 import com.wanxiang.engine.service.character.CharacterGoalService;
 import com.wanxiang.engine.service.character.CharacterViewBuilder;
@@ -37,7 +37,7 @@ class CharacterAgentSelectorRegionTest {
                 .data(new HashMap<>(Map.of("known", true))).build();
         Actor far = Actor.builder().id("c_far").name("Far").kind(ActorKind.INDIVIDUAL).control(Control.AI)
                 .data(new HashMap<>(Map.of("known", true))).build();
-        ActorRepo repo = mock(ActorRepo.class);
+        ActorStore repo = mock(ActorStore.class);
         when(repo.findById(anyString())).thenAnswer(inv -> {
             String id = inv.getArgument(0);
             if ("c_hero".equals(id)) return java.util.Optional.of(hero);
@@ -76,7 +76,7 @@ class CharacterAgentSelectorRegionTest {
         Actor hero = Actor.builder().id("c_hero").name("Hero").kind(ActorKind.INDIVIDUAL).control(Control.PLAYER).data(new HashMap<>()).build();
         Actor sender = Actor.builder().id("c_sender").name("Sender").kind(ActorKind.INDIVIDUAL).control(Control.AI)
                 .data(new HashMap<>(Map.of("known", true))).build();
-        ActorRepo repo = mock(ActorRepo.class);
+        ActorStore repo = mock(ActorStore.class);
         when(repo.findById(anyString())).thenAnswer(inv -> {
             String id = inv.getArgument(0);
             if ("c_hero".equals(id)) return java.util.Optional.of(hero);
@@ -108,7 +108,7 @@ class CharacterAgentSelectorRegionTest {
         Actor hero = Actor.builder().id("c_hero").name("Hero").kind(ActorKind.INDIVIDUAL).control(Control.PLAYER).data(new HashMap<>()).build();
         Actor remote = Actor.builder().id("c_remote").name("Remote").kind(ActorKind.INDIVIDUAL).control(Control.AI)
                 .data(new HashMap<>(Map.of("known", true, "remote", true))).build();
-        ActorRepo repo = mock(ActorRepo.class);
+        ActorStore repo = mock(ActorStore.class);
         when(repo.findById(anyString())).thenAnswer(inv -> {
             String id = inv.getArgument(0);
             if ("c_hero".equals(id)) return java.util.Optional.of(hero);

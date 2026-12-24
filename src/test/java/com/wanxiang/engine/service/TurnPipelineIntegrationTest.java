@@ -1,7 +1,7 @@
 package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Arc;
 import com.wanxiang.engine.entity.ArcNode;
@@ -13,7 +13,7 @@ import com.wanxiang.engine.entity.Template;
 import com.wanxiang.engine.entity.TextBlock;
 import com.wanxiang.engine.entity.TruthValue;
 import com.wanxiang.engine.entity.WorldFact;
-import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.repo.ArcNodeRepo;
 import com.wanxiang.engine.repo.ArcRepo;
 import com.wanxiang.engine.repo.AttitudeRepo;
@@ -81,7 +81,7 @@ class TurnPipelineIntegrationTest {
     @Autowired TurnPipeline pipeline;
     @Autowired ScriptedLlm scriptedLlm;
     @Autowired SaveStateStore saveRepo;
-    @Autowired ActorRepo actorRepo;
+    @Autowired ActorStore actorRepo;
     @Autowired ArcNodeRepo arcNodeRepo;
     @Autowired ArcRepo arcRepo;
     @Autowired TemplateRepo templateRepo;
@@ -89,7 +89,7 @@ class TurnPipelineIntegrationTest {
     @Autowired AttitudeRepo attitudeRepo;
     @Autowired ActorReader actorReader;
     @Autowired EventRepo eventRepo;
-    @Autowired EventActorRepo eventActorRepo;
+    @Autowired EventActorRepo eventActorStore;
     @Autowired MemoryRepo memoryRepo;
     @Autowired CodexController codexController;
     @Autowired PlayerReadController playerReadController;
@@ -795,11 +795,11 @@ class TurnPipelineIntegrationTest {
 
         List<String> publicEventIds = (List<String>) result.get("events");
         assertTrue(publicEventIds.isEmpty(), "玩家未目击的事件不应出现在公开 turn 响应的 events 中");
-        String eventId = eventActorRepo.findByActorId(ally.getId()).stream()
+        String eventId = eventActorStore.findByActorId(ally.getId()).stream()
                 .filter(e -> eventRepo.findById(e.getEventId()).map(ev -> summary.equals(ev.getSummary())).orElse(false))
                 .map(e -> e.getEventId()).findFirst().orElseThrow();
-        assertTrue(eventActorRepo.findByActorId(ally.getId()).stream().anyMatch(e -> eventId.equals(e.getEventId())));
-        assertTrue(eventActorRepo.findByActorId(playerId).stream().noneMatch(e -> eventId.equals(e.getEventId())),
+        assertTrue(eventActorStore.findByActorId(ally.getId()).stream().anyMatch(e -> eventId.equals(e.getEventId())));
+        assertTrue(eventActorStore.findByActorId(playerId).stream().noneMatch(e -> eventId.equals(e.getEventId())),
                 "玩家没被列为目击者时不能自动成为事件参与者");
         assertTrue(memoryRepo.findByActorIdOrderBySalienceDesc(playerId).stream()
                 .noneMatch(m -> summary.equals(m.getNote()) || String.valueOf(m.getNote()).contains(summary)));

@@ -1,6 +1,6 @@
 package com.wanxiang.engine.service.store;
 
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 
 import java.util.List;
@@ -11,6 +11,8 @@ public interface ActorStore {
 
     Optional<Actor> findById(String id);
 
+    Optional<Actor> findByName(String name);
+
     List<Actor> findByKind(ActorKind kind);
 
     List<Actor> findAll();
@@ -20,6 +22,8 @@ public interface ActorStore {
     List<Actor> saveAll(List<Actor> actors);
 
     void delete(Actor actor);
+
+    void deleteById(String id);
 
     boolean existsById(String id);
 

@@ -1,9 +1,9 @@
 package com.wanxiang.engine.service.knowledge;
 
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.read.DefaultActorReader;
 import com.wanxiang.engine.repo.ArcNodeRepo;
@@ -51,7 +51,7 @@ class KnowledgeLeakPolicyTest {
         List<Map<String, Object>> secrets = List.of(authorizedSecret, unauthorizedSecret);
 
         KnowledgeService ks = mock(KnowledgeService.class);
-        ActorRepo repo = mock(ActorRepo.class);
+        ActorStore repo = mock(ActorStore.class);
         ArcNodeRepo arcNodeRepo = mock(ArcNodeRepo.class);
         WorldFactRepo worldFactRepo = mock(WorldFactRepo.class);
         when(repo.findByKind(ActorKind.INDIVIDUAL)).thenReturn(List.of(observer, aliasActor, owner, hidden));

@@ -1,11 +1,11 @@
 package com.wanxiang.engine.service;
 
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.Memory;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.repo.MemoryRepo;
 import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.service.character.CharacterInputBuilder;
@@ -49,7 +49,7 @@ class MemoryPrefetchServiceTest {
     @Autowired CharacterInputBuilder characterInputBuilder;
     @Autowired MemoryRepo memoryRepo;
     @Autowired SaveStateStore saveRepo;
-    @Autowired ActorRepo actorRepo;
+    @Autowired ActorStore actorRepo;
     @Autowired KnowledgeService knowledgeService;
 
     @Test

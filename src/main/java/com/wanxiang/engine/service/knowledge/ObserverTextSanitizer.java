@@ -1,6 +1,6 @@
 package com.wanxiang.engine.service.knowledge;
 
-import com.wanxiang.engine.entity.Actor;
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.ArcNode;
 import com.wanxiang.engine.domain.state.SaveState;
