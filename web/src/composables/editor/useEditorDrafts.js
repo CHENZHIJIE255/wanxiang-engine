@@ -2,7 +2,7 @@ import { computed } from 'vue'
 import { api, postJson } from '../../api'
 
 /** 编辑器草稿区：草稿列表/新建/删除、校验、发布与草稿试玩。 */
-export function useEditorDrafts({ draftId, state, hooks, t, message, dialog, emit, agent }) {
+export function useEditorDrafts({ draftId, state, hooks, t, message, dialog, emit, agent, locale }) {
   const errorCount = computed(() => state.validation.value?.errorCount ?? state.draft.value?.lastValidation?.errorCount ?? 0)
   const warningCount = computed(() => state.validation.value?.warningCount ?? state.draft.value?.lastValidation?.warningCount ?? 0)
   const hasErrors = computed(() => errorCount.value > 0)
@@ -96,7 +96,8 @@ export function useEditorDrafts({ draftId, state, hooks, t, message, dialog, emi
   }
 
   function openCreateModal() {
-    state.createForm.value = { mode: 'blank', sourceId: null, name: '', language: 'zh-CN' }
+    const defaultLanguage = locale?.value === 'en' ? 'en' : 'zh-CN'
+    state.createForm.value = { mode: 'blank', sourceId: null, name: '', language: defaultLanguage }
     if (!state.libraryScenarios.value.length) {
       api('/api/scenarios').then(list => { state.libraryScenarios.value = (list || []).filter(s => s.playable !== false) }).catch(() => {})
     }

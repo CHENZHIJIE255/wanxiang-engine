@@ -68,7 +68,7 @@ export function useEditorWorkspace({ emit, draftId, agent }) {
   const revisions = useEditorRevisions({ draftId, state, hooks, t, message, dialog })
   const references = useEditorReferences({ draftId, state, hooks, t, message, dialog })
   const scaffold = useEditorScaffold({ draftId, state, hooks, t, message })
-  const drafts = useEditorDrafts({ draftId, state, hooks, t, message, dialog, emit, agent })
+  const drafts = useEditorDrafts({ draftId, state, hooks, t, message, dialog, emit, agent, locale })
 
   Object.assign(hooks, {
     refreshDraftMeta: drafts.refreshDraftMeta,
