@@ -2,7 +2,7 @@ package com.wanxiang.engine.service.turn;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.entity.Memory;
+import com.wanxiang.engine.domain.event.Memory;
 
 import java.nio.file.Files;
 import java.nio.file.Path;

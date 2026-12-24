@@ -1,9 +1,12 @@
 package com.wanxiang.engine.service.scenario;
 
+import com.wanxiang.engine.domain.event.Memory;
+
 import com.wanxiang.engine.domain.actor.Actor;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.entity.*;
+import com.wanxiang.engine.domain.event.EventActor;
 import com.wanxiang.engine.scenario.CharacterDef;
 import com.wanxiang.engine.scenario.ScenarioFileLimits;
 import com.wanxiang.engine.scenario.ScenarioPackage;

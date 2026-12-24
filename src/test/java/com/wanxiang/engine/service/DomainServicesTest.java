@@ -6,13 +6,13 @@ import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Arc;
 import com.wanxiang.engine.entity.Control;
-import com.wanxiang.engine.entity.Event;
+import com.wanxiang.engine.domain.event.Event;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.Template;
 import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.repo.ArcNodeRepo;
 import com.wanxiang.engine.repo.ArcRepo;
-import com.wanxiang.engine.repo.EventRepo;
+import com.wanxiang.engine.service.store.EventStore;
 import com.wanxiang.engine.repo.TemplateRepo;
 import com.wanxiang.engine.repo.WorldFactRepo;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
@@ -694,7 +694,7 @@ class DomainServicesTest {
         ArcRepo arcRepo = mock(ArcRepo.class);
         when(arcRepo.findById(arc.getId())).thenReturn(Optional.of(arc));
         when(arcRepo.save(any(Arc.class))).thenAnswer(inv -> inv.getArgument(0));
-        EventRepo eventRepo = mock(EventRepo.class);
+        EventStore eventRepo = mock(EventStore.class);
         when(eventRepo.save(any(Event.class))).thenAnswer(inv -> {
             Event e = inv.getArgument(0);
             saved.add(e);

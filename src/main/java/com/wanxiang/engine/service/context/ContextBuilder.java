@@ -1,5 +1,7 @@
 package com.wanxiang.engine.service.context;
 
+import com.wanxiang.engine.domain.event.Memory;
+
 import com.wanxiang.engine.domain.actor.Actor;
 
 import com.wanxiang.engine.domain.state.SaveState;
@@ -16,6 +18,7 @@ import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.state.SaveStateData;
+import com.wanxiang.engine.service.store.MemoryStore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -31,7 +34,7 @@ public class ContextBuilder {
     private final ArcNodeRepo arcNodeRepo;
     private final BeliefRepo beliefRepo;
     private final ActorReader actorReader;
-    private final MemoryRepo memoryRepo;
+    private final MemoryStore memoryStore;
     private final ArcClueRepo arcClueRepo;
     private final ObjectMapper om;
     private final KnowledgeBase knowledgeBase;
@@ -154,7 +157,7 @@ public class ContextBuilder {
         }
         String summary = data.summary();
         if (!summary.isBlank()) sb.append(PromptLabels.get("context_builder.026")).append(summary).append("\n");
-        List<Memory> mems = memoryRepo.findByActorIdOrderBySalienceDesc(playerId);
+        List<Memory> mems = memoryStore.findByActorIdOrderBySalienceDesc(playerId);
         if (!mems.isEmpty()) {
             sb.append(PromptLabels.get("context_builder.027"));
             for (Memory m : mems.stream().limit(4).toList()) sb.append("- ").append(m.getNote()).append("\n");
@@ -264,7 +267,7 @@ public class ContextBuilder {
             int from = Math.max(0, parts.size() - 20);
             sb.append(PromptLabels.get("context_builder.023")).append(String.join(PromptLabels.get("context_builder.024"), parts.subList(from, parts.size()))).append("\n");
         }
-        List<Memory> mems = memoryRepo.findByActorIdOrderBySalienceDesc(st.getPlayerId() == null ? "" : st.getPlayerId());
+        List<Memory> mems = memoryStore.findByActorIdOrderBySalienceDesc(st.getPlayerId() == null ? "" : st.getPlayerId());
         if (!mems.isEmpty()) {
             sb.append(PromptLabels.get("context_builder.058"));
             for (Memory m : mems.stream().limit(6).toList()) sb.append("- ").append(m.getNote()).append("\n");

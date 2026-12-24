@@ -4,13 +4,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
-import com.wanxiang.engine.entity.EventActor;
+import com.wanxiang.engine.domain.event.EventActor;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.repo.EventActorRepo;
 import com.wanxiang.engine.service.character.CharacterAgentService;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
 import com.wanxiang.engine.service.knowledge.KnowledgeValidator;
 import com.wanxiang.engine.service.knowledge.ObserverTextSanitizer;
+import com.wanxiang.engine.service.store.EventStore;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
@@ -54,7 +54,7 @@ public class PrivateMessageService {
     private final ObjectMapper om;
     private final ActorReader actorReader;
     private final KnowledgeValidator knowledgeValidator;
-    private final EventActorRepo eventActorRepo;
+    private final EventStore eventStore;
     private final ActorLocationService actorLocationService;
     private final KnowledgeService knowledgeService;
     private final ObserverTextSanitizer observerTextSanitizer;
@@ -355,9 +355,9 @@ public class PrivateMessageService {
         }
         // 5) 与主角共同出现在同一条事件里（见过/接触过）
         try {
-            for (EventActor mine : eventActorRepo.findByActorId(playerId)) {
+            for (EventActor mine : eventStore.findEventActorsByActorId(playerId)) {
                 if (mine == null || mine.getEventId() == null) continue;
-                for (EventActor ea : eventActorRepo.findByEventId(mine.getEventId())) {
+                for (EventActor ea : eventStore.findEventActorsByEventId(mine.getEventId())) {
                     if (ea == null || ea.getActorId() == null || playerId.equals(ea.getActorId())) continue;
                     ActorView a = actorReader.find(ea.getActorId()).orElse(null);
                     if (a != null) ids.add(a.id());

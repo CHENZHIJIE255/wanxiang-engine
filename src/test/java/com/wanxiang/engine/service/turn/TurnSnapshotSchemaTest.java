@@ -1,7 +1,7 @@
 package com.wanxiang.engine.service.turn;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.entity.Memory;
+import com.wanxiang.engine.domain.event.Memory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

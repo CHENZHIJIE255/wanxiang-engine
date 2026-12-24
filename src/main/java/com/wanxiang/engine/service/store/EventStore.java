@@ -1,9 +1,10 @@
 package com.wanxiang.engine.service.store;
 
-import com.wanxiang.engine.entity.Event;
-import com.wanxiang.engine.entity.EventActor;
+import com.wanxiang.engine.domain.event.Event;
+import com.wanxiang.engine.domain.event.EventActor;
 
 import java.util.List;
+import java.util.Optional;
 
 /** 事件与事件参与者写路径端口。 */
 public interface EventStore {
@@ -16,6 +17,14 @@ public interface EventStore {
 
     List<Event> findAllByOrderByDayDescHourDescMinuteDesc();
 
+    Optional<Event> findById(String id);
+
+    boolean existsById(String id);
+
+    long count();
+
+    void deleteById(String id);
+
     void deleteAll();
 
     EventActor saveEventActor(EventActor eventActor);
@@ -25,6 +34,8 @@ public interface EventStore {
     List<EventActor> findAllEventActors();
 
     List<EventActor> findEventActorsByActorId(String actorId);
+
+    List<EventActor> findEventActorsByEventId(String eventId);
 
     void deleteEventActor(EventActor eventActor);
 

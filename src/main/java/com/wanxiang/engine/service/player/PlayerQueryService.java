@@ -7,14 +7,13 @@ import com.wanxiang.engine.entity.Arc;
 import com.wanxiang.engine.entity.ArcClue;
 import com.wanxiang.engine.entity.ArcNode;
 import com.wanxiang.engine.entity.Control;
-import com.wanxiang.engine.entity.Memory;
+import com.wanxiang.engine.domain.event.Memory;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.repo.ArcClueRepo;
 import com.wanxiang.engine.repo.ArcNodeRepo;
 import com.wanxiang.engine.repo.ArcRepo;
-import com.wanxiang.engine.repo.EventActorRepo;
-import com.wanxiang.engine.repo.EventRepo;
-import com.wanxiang.engine.repo.MemoryRepo;
+import com.wanxiang.engine.service.store.EventStore;
+import com.wanxiang.engine.service.store.MemoryStore;
 import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.service.PrivateMessageService;
 import com.wanxiang.engine.service.SideQuestService;
@@ -45,9 +44,8 @@ public class PlayerQueryService {
 
     private final SaveStateStore saveStateStore;
     private final ActorReader actorReader;
-    private final EventRepo eventRepo;
-    private final EventActorRepo eventActorRepo;
-    private final MemoryRepo memoryRepo;
+    private final EventStore eventStore;
+    private final MemoryStore memoryStore;
     private final ArcNodeRepo arcNodeRepo;
     private final ArcClueRepo arcClueRepo;
     private final ArcRepo arcRepo;
@@ -72,8 +70,8 @@ public class PlayerQueryService {
             m.putAll(privateMessageService.publicPlayerState(st));
         }
         m.put("actors", actorReader.count());
-        m.put("events", eventRepo.count());
-        m.put("memories", memoryRepo.count());
+        m.put("events", eventStore.count());
+        m.put("memories", memoryStore.count());
         return m;
     }
 
@@ -246,7 +244,7 @@ public class PlayerQueryService {
         if (actorId != null && !actorId.isBlank() && !actorId.equals(playerId) && !actorId.equals(playerName)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only view the protagonist's own memories");
         }
-        List<Memory> list = memoryRepo.findByActorIdOrderBySalienceDesc(playerId);
+        List<Memory> list = memoryStore.findByActorIdOrderBySalienceDesc(playerId);
         return memoryResponseAssembler.toViews(list);
     }
 
@@ -255,9 +253,9 @@ public class PlayerQueryService {
         String playerId = st == null ? null : st.getPlayerId();
         Set<String> visible = new HashSet<>();
         if (playerId != null && !playerId.isBlank()) {
-            for (var ea : eventActorRepo.findByActorId(playerId)) visible.add(ea.getEventId());
+            for (var ea : eventStore.findEventActorsByActorId(playerId)) visible.add(ea.getEventId());
         }
-        return eventRepo.findAllByOrderByDayDescHourDescMinuteDesc().stream()
+        return eventStore.findAllByOrderByDayDescHourDescMinuteDesc().stream()
                 .filter(e -> visible.contains(e.getId()))
                 .map(e -> Map.<String, Object>of("id", e.getId(), "day", e.getDay(), "hour", e.getHour(),
                         "minute", e.getMinute(), "summary", e.getSummary()))

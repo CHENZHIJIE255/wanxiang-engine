@@ -2,13 +2,12 @@ package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.entity.Event;
-import com.wanxiang.engine.entity.EventActor;
+import com.wanxiang.engine.domain.event.Event;
+import com.wanxiang.engine.domain.event.EventActor;
 import com.wanxiang.engine.entity.EventRole;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.Scope;
-import com.wanxiang.engine.repo.EventActorRepo;
-import com.wanxiang.engine.repo.EventRepo;
+import com.wanxiang.engine.service.store.EventStore;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
@@ -46,8 +45,7 @@ public class ScheduledEventService {
 
     private final ObjectMapper om;
     private final IdGen idGen;
-    private final EventRepo eventRepo;
-    private final EventActorRepo eventActorRepo;
+    private final EventStore eventStore;
     private final ActorReader actorReader;
     private final TurnStateApplier turnStateApplier;
     private final WorldIntentService worldIntentService;
@@ -238,10 +236,10 @@ public class ScheduledEventService {
                 .regionId(st.getLocationId()).summary(summary)
                 .importance("anchor".equals(kind) ? 0.8 : 0.7)
                 .scope(Scope.REGIONAL).turnNo(turn).build();
-        eventRepo.save(e);
+        eventStore.save(e);
         if (eventIds != null) eventIds.add(e.getId());
         for (String actorId : witnesses) {
-            eventActorRepo.save(EventActor.builder().eventId(e.getId()).actorId(actorId)
+            eventStore.saveEventActor(EventActor.builder().eventId(e.getId()).actorId(actorId)
                     .role(actorId.equals(playerId) ? EventRole.ACTOR : EventRole.WITNESS).build());
         }
         applyEffects(st, effects, text);

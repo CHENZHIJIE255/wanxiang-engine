@@ -5,15 +5,14 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
-import com.wanxiang.engine.entity.Event;
-import com.wanxiang.engine.entity.EventActor;
+import com.wanxiang.engine.domain.event.Event;
+import com.wanxiang.engine.domain.event.EventActor;
 import com.wanxiang.engine.entity.EventRole;
-import com.wanxiang.engine.entity.Memory;
+import com.wanxiang.engine.domain.event.Memory;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.repo.EventActorRepo;
-import com.wanxiang.engine.repo.EventRepo;
+import com.wanxiang.engine.service.store.EventStore;
 import com.wanxiang.engine.service.store.ActorStore;
-import com.wanxiang.engine.repo.MemoryRepo;
+import com.wanxiang.engine.service.store.MemoryStore;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.DefaultActorReader;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,9 +33,8 @@ import static org.mockito.Mockito.when;
 class GameToolServiceTest {
 
     private final ObjectMapper om = new ObjectMapper();
-    private EventRepo eventRepo;
-    private EventActorRepo eventActorStore;
-    private MemoryRepo memoryRepo;
+    private EventStore eventRepo;
+    private MemoryStore memoryRepo;
     private ActorReader actorReader;
     private GameToolService service;
     private SaveState st;
@@ -45,9 +43,8 @@ class GameToolServiceTest {
     @BeforeEach
     void setUp() {
         hero = Actor.builder().id("c_hero").name("沈砚").kind(ActorKind.INDIVIDUAL).control(Control.PLAYER).data(new HashMap<>()).build();
-        eventRepo = mock(EventRepo.class);
-        eventActorStore = mock(EventActorRepo.class);
-        memoryRepo = mock(MemoryRepo.class);
+        eventRepo = mock(EventStore.class);
+        memoryRepo = mock(MemoryStore.class);
         Actor npc = Actor.builder().id("c_6m3x9q2t").name("周铎").kind(ActorKind.INDIVIDUAL).control(Control.AI).data(new HashMap<>()).build();
         ActorStore actorRepo = mock(ActorStore.class);
         when(actorRepo.findById("c_hero")).thenReturn(Optional.of(hero));
@@ -58,7 +55,7 @@ class GameToolServiceTest {
         when(eventRepo.findAllByOrderByDayDescHourDescMinuteDesc()).thenReturn(List.of(
                 Event.builder().id("e2").day(1).hour(9).minute(5).summary("火车站发现时间残留").importance(0.5).build(),
                 Event.builder().id("e1").day(1).hour(8).minute(10).summary("报摊扫描").importance(0.5).build()));
-        when(eventActorStore.findByActorId("c_hero")).thenReturn(List.of(EventActor.builder().eventId("e1").actorId("c_hero").role(EventRole.ACTOR).build()));
+        when(eventRepo.findEventActorsByActorId("c_hero")).thenReturn(List.of(EventActor.builder().eventId("e1").actorId("c_hero").role(EventRole.ACTOR).build()));
         when(memoryRepo.findByActorIdOrderBySalienceDesc("c_6m3x9q2t")).thenReturn(List.of(
                 Memory.builder().id("m1").actorId("c_6m3x9q2t").day(1).hour(8).minute(30).salience(0.8).emotion("警惕")
                         .note("红围巾女人问过支线车次").subjectIds(",c_hero,").keywords("红围巾,车次").build(),
@@ -77,7 +74,7 @@ class GameToolServiceTest {
         props.put("prop_1", p1); props.put("prop_2", p2);
         data.put("pendingProposals", props);
         st = SaveState.builder().slot("slot1").day(1).hour(9).minute(0).playerId("c_hero").data(data).build();
-        service = new GameToolService(eventRepo, eventActorStore, memoryRepo, actorReader);
+        service = new GameToolService(eventRepo, memoryRepo, actorReader);
     }
 
     @Test

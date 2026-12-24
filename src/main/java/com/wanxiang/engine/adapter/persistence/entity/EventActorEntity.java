@@ -1,14 +1,19 @@
-package com.wanxiang.engine.entity;
+package com.wanxiang.engine.adapter.persistence.entity;
 
+import com.wanxiang.engine.entity.EventRole;
 import jakarta.persistence.*;
 import lombok.*;
 
-/** 事件与角色的关系：决定“谁记得这件事” */
+/** event_actors 表的 JPA 实体；领域模型为 domain.event.EventActor。 */
 @Entity
 @Table(name = "event_actors", indexes = @Index(name = "idx_ea_actor", columnList = "actorId"))
-@Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 @IdClass(EventActorId.class)
-public class EventActor {
+public class EventActorEntity {
 
     @Id
     @Column(length = 16)

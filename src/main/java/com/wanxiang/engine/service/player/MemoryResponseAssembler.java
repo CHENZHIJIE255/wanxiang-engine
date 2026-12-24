@@ -1,6 +1,6 @@
 package com.wanxiang.engine.service.player;
 
-import com.wanxiang.engine.entity.Memory;
+import com.wanxiang.engine.domain.event.Memory;
 import com.wanxiang.engine.service.MemoryMetadataService;
 import com.wanxiang.engine.service.read.ActorReader;
 import lombok.RequiredArgsConstructor;

@@ -1,10 +1,10 @@
 package com.wanxiang.engine.service.character;
 
 import com.wanxiang.engine.domain.actor.Actor;
-import com.wanxiang.engine.entity.Event;
-import com.wanxiang.engine.entity.Memory;
+import com.wanxiang.engine.domain.event.Event;
+import com.wanxiang.engine.domain.event.Memory;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.repo.MemoryRepo;
+import com.wanxiang.engine.service.store.MemoryStore;
 import com.wanxiang.engine.service.ActorDisplayNameResolver;
 import com.wanxiang.engine.service.ActorImpressionResolver;
 import com.wanxiang.engine.service.MemoryMetadataService;
@@ -39,7 +39,7 @@ public class CharacterMemoryViewBuilder {
     private static final int SUBJECT_MEMORY_LIMIT = 6;
     private static final int QUERY_FACT_CHARS = 600;
 
-    private final MemoryRepo memoryRepo;
+    private final MemoryStore memoryStore;
     private final ActorReader actorReader;
     private final KnowledgeService knowledgeService;
     private final ObserverTextSanitizer observerTextSanitizer;
@@ -84,7 +84,7 @@ public class CharacterMemoryViewBuilder {
         List<String> subjectMemories = new ArrayList<>();
         if (subjectActorId != null && !subjectActorId.isBlank() && !subjectActorId.equals(observerId)) {
             String token = MemoryMetadataService.subjectToken(subjectActorId);
-            for (Memory m : memoryRepo.findByActorIdAndSubjectIdsContainingOrderBySalienceDesc(observerId, token)) {
+            for (Memory m : memoryStore.findByActorIdAndSubjectIdsContainingOrderBySalienceDesc(observerId, token)) {
                 String note = sanitizeMemoryNote(st, observerId, sanitizer, m);
                 if (note == null || subjectMemories.contains(note)) continue;
                 subjectMemories.add(note);
@@ -96,7 +96,7 @@ public class CharacterMemoryViewBuilder {
         List<MemoryCandidate> candidates = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         int order = 0;
-        for (Memory m : memoryRepo.findByActorIdOrderBySalienceDesc(observerId)) {
+        for (Memory m : memoryStore.findByActorIdOrderBySalienceDesc(observerId)) {
             String note = sanitizeMemoryNote(st, observerId, sanitizer, m);
             if (note == null || subjectMemories.contains(note) || !seen.add(note)) continue;
             double score = m.getSalience() * 1.5 + (m.isImportant() ? 0.6 : 0.0);

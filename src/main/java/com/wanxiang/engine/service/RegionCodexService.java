@@ -9,7 +9,7 @@ import com.wanxiang.engine.entity.TextBlock;
 import com.wanxiang.engine.repo.ArcClueRepo;
 import com.wanxiang.engine.repo.BeliefRepo;
 import com.wanxiang.engine.repo.MembershipRepo;
-import com.wanxiang.engine.repo.MemoryRepo;
+import com.wanxiang.engine.service.store.MemoryStore;
 import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.repo.TextBlockRepo;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
@@ -45,7 +45,7 @@ public class RegionCodexService {
     private final MembershipRepo membershipRepo;
     private final BeliefRepo beliefRepo;
     private final ArcClueRepo arcClueRepo;
-    private final MemoryRepo memoryRepo;
+    private final MemoryStore memoryStore;
     private final TextBlockRepo textBlockRepo;
     private final ActorLocationService actorLocationService;
     private final KnowledgeService knowledgeService;
@@ -246,7 +246,7 @@ public class RegionCodexService {
             for (Belief b : beliefRepo.findByHolderId(playerId)) {
                 if (b.getText() != null) texts.add(b.getText());
             }
-            memoryRepo.findByActorIdOrderBySalienceDesc(playerId).forEach(m -> {
+            memoryStore.findByActorIdOrderBySalienceDesc(playerId).forEach(m -> {
                 if (m.getNote() != null) texts.add(m.getNote());
             });
         }

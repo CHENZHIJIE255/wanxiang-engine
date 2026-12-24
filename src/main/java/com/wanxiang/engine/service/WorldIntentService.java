@@ -2,11 +2,11 @@ package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.wanxiang.engine.entity.Arc;
-import com.wanxiang.engine.entity.Event;
+import com.wanxiang.engine.domain.event.Event;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.Scope;
 import com.wanxiang.engine.repo.ArcRepo;
-import com.wanxiang.engine.repo.EventRepo;
+import com.wanxiang.engine.service.store.EventStore;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
@@ -34,7 +34,7 @@ public class WorldIntentService {
     private static final int MAX_ACTIVE_INTENTS = 5;
 
     private final ArcRepo arcRepo;
-    private final EventRepo eventRepo;
+    private final EventStore eventStore;
     private final IdGen idGen;
     private final ActorReader actorReader;
 
@@ -70,7 +70,7 @@ public class WorldIntentService {
                 if (step < steps.size()) {
                     String txt = PromptLabels.get("world_intent.001") + name + PromptLabels.get("world_intent.002") + steps.get(step) + PromptLabels.get("world_intent.003");
                     notices.add(txt);
-                    eventRepo.save(Event.builder().id(idGen.next("e")).day(st.getDay()).hour(st.getHour()).minute(st.getMinute())
+                    eventStore.save(Event.builder().id(idGen.next("e")).day(st.getDay()).hour(st.getHour()).minute(st.getMinute())
                             .regionId(st.getLocationId()).summary(PromptLabels.get("world_intent.004") + name + PromptLabels.get("world_intent.005") + steps.get(step)).importance(0.7)
                             .scope(Scope.LOCAL).turnNo(stateData.turnNo()).build());
                 }
@@ -82,7 +82,7 @@ public class WorldIntentService {
                 String fail = m.get("failOutcome") != null ? String.valueOf(m.get("failOutcome")) : "e1";
                 stateData.ending(fail);
                 arcRepo.findById(arcId).ifPresent(a -> { a.setStatus("DONE"); arcRepo.save(a); });
-                eventRepo.save(Event.builder().id(idGen.next("e")).day(st.getDay()).hour(st.getHour()).minute(st.getMinute())
+                eventStore.save(Event.builder().id(idGen.next("e")).day(st.getDay()).hour(st.getHour()).minute(st.getMinute())
                         .regionId(st.getLocationId()).summary(PromptLabels.get("world_intent.006") + name + PromptLabels.get("world_intent.007") + steps.get(steps.size() - 1))
                         .importance(1.0).scope(Scope.GLOBAL).turnNo(stateData.turnNo()).build());
                 // 一旦触发失败结局就停止推进，避免同一回合多个威胁完成时互相覆盖结局
@@ -181,13 +181,13 @@ public class WorldIntentService {
                 if (step < steps.size()) {
                     String txt = PromptLabels.get("world_intent.010") + ownerName + PromptLabels.get("world_intent.011") + im.get("goal") + PromptLabels.get("world_intent.012") + steps.get(step - 1) + PromptLabels.get("world_intent.003");
                     notices.add(txt);
-                    eventRepo.save(Event.builder().id(idGen.next("e")).day(st.getDay()).hour(st.getHour()).minute(st.getMinute())
+                    eventStore.save(Event.builder().id(idGen.next("e")).day(st.getDay()).hour(st.getHour()).minute(st.getMinute())
                             .regionId(st.getLocationId()).summary(PromptLabels.get("world_intent.013") + ownerName + PromptLabels.get("world_intent.005") + steps.get(step - 1))
                             .importance(0.5).scope(Scope.LOCAL).turnNo(stateData.turnNo()).build());
                 } else {
                     String txt = PromptLabels.get("world_intent.014") + ownerName + PromptLabels.get("world_intent.015") + im.get("goal") + PromptLabels.get("world_intent.003");
                     notices.add(txt);
-                    eventRepo.save(Event.builder().id(idGen.next("e")).day(st.getDay()).hour(st.getHour()).minute(st.getMinute())
+                    eventStore.save(Event.builder().id(idGen.next("e")).day(st.getDay()).hour(st.getHour()).minute(st.getMinute())
                             .regionId(st.getLocationId()).summary(PromptLabels.get("world_intent.016") + ownerName + PromptLabels.get("world_intent.005") + im.get("goal"))
                             .importance(0.6).scope(Scope.LOCAL).turnNo(stateData.turnNo()).build());
                 }

@@ -5,9 +5,9 @@ import com.wanxiang.engine.entity.Arc;
 import com.wanxiang.engine.entity.ArcClue;
 import com.wanxiang.engine.entity.Attitude;
 import com.wanxiang.engine.entity.Belief;
-import com.wanxiang.engine.entity.Event;
-import com.wanxiang.engine.entity.EventActor;
-import com.wanxiang.engine.entity.Memory;
+import com.wanxiang.engine.domain.event.Event;
+import com.wanxiang.engine.domain.event.EventActor;
+import com.wanxiang.engine.domain.event.Memory;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.ThreadItem;
 

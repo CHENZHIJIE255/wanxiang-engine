@@ -5,16 +5,15 @@ import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Belief;
 import com.wanxiang.engine.entity.Control;
-import com.wanxiang.engine.entity.Event;
-import com.wanxiang.engine.entity.EventActor;
+import com.wanxiang.engine.domain.event.Event;
+import com.wanxiang.engine.domain.event.EventActor;
 import com.wanxiang.engine.entity.Membership;
 import com.wanxiang.engine.entity.OrgKnowledge;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.WorldFact;
 import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.repo.BeliefRepo;
-import com.wanxiang.engine.repo.EventActorRepo;
-import com.wanxiang.engine.repo.EventRepo;
+import com.wanxiang.engine.service.store.EventStore;
 import com.wanxiang.engine.repo.MembershipRepo;
 import com.wanxiang.engine.repo.OrgKnowledgeRepo;
 import com.wanxiang.engine.repo.WorldFactRepo;
@@ -54,9 +53,8 @@ public class KnowledgeService {
     private final BeliefRepo beliefRepo;
     private final MembershipRepo membershipRepo;
     private final OrgKnowledgeRepo orgKnowledgeRepo;
-    private final EventActorRepo eventActorRepo;
     private final WorldFactRepo worldFactRepo;
-    private final EventRepo eventRepo;
+    private final EventStore eventStore;
     private final ActorStore actorStore;
     private final ActorReader actorReader;
     private final ObjectMapper om;
@@ -83,7 +81,7 @@ public class KnowledgeService {
     /** 这个角色参与或目击过的事件 id */
     public Set<String> visibleEventIds(String actorId) {
         Set<String> out = new HashSet<>();
-        for (EventActor ea : eventActorRepo.findByActorId(actorId)) {
+        for (EventActor ea : eventStore.findEventActorsByActorId(actorId)) {
             out.add(ea.getEventId());
         }
         return out;
@@ -92,7 +90,7 @@ public class KnowledgeService {
     /** 这个角色亲历的最近事件（按时间升序） */
     public List<Event> visibleEvents(String actorId, int limit) {
         List<Event> events = new ArrayList<>();
-        for (String id : visibleEventIds(actorId)) eventRepo.findById(id).ifPresent(events::add);
+        for (String id : visibleEventIds(actorId)) eventStore.findById(id).ifPresent(events::add);
         events.sort(Comparator.comparingInt(Event::getDay).thenComparingInt(Event::getHour).thenComparingInt(Event::getMinute));
         if (limit > 0 && events.size() > limit) return new ArrayList<>(events.subList(events.size() - limit, events.size()));
         return events;

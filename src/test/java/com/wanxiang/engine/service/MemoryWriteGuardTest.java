@@ -5,12 +5,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
-import com.wanxiang.engine.entity.Memory;
+import com.wanxiang.engine.domain.event.Memory;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.store.ActorStore;
-import com.wanxiang.engine.repo.EventActorRepo;
-import com.wanxiang.engine.repo.EventRepo;
-import com.wanxiang.engine.repo.MemoryRepo;
+import com.wanxiang.engine.service.store.EventStore;
+import com.wanxiang.engine.service.store.MemoryStore;
 import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.service.turn.TurnPipeline;
 import com.wanxiang.engine.service.turn.TurnStateApplier;
@@ -50,9 +49,8 @@ class MemoryWriteGuardTest {
     @Autowired SaveStateStore saveRepo;
     @Autowired ActorStore actorRepo;
     @Autowired ObjectMapper om;
-    @Autowired MemoryRepo memoryRepo;
-    @Autowired EventRepo eventRepo;
-    @Autowired EventActorRepo eventActorStore;
+    @Autowired MemoryStore memoryRepo;
+    @Autowired EventStore eventRepo;
 
     @Test
     void deduplicatesMemoryNotesCapsNewMemoriesPerActorAndKeepsStandaloneNotes() throws Exception {
@@ -120,7 +118,7 @@ class MemoryWriteGuardTest {
             assertEquals("note", saved.getKind());
         } finally {
             for (String eventId : eventIds) {
-                eventActorStore.deleteAll(eventActorStore.findByEventId(eventId));
+                eventRepo.findEventActorsByEventId(eventId).forEach(eventRepo::deleteEventActor);
                 if (eventRepo.existsById(eventId)) eventRepo.deleteById(eventId);
             }
             for (Memory m : memoriesFor(actor.getId())) {
@@ -131,7 +129,7 @@ class MemoryWriteGuardTest {
             eventRepo.findAll().stream()
                     .filter(e -> e.getSummary() != null && e.getSummary().startsWith("重复事件 "))
                     .forEach(e -> {
-                        eventActorStore.deleteAll(eventActorStore.findByEventId(e.getId()));
+                        eventRepo.findEventActorsByEventId(e.getId()).forEach(eventRepo::deleteEventActor);
                         eventRepo.deleteById(e.getId());
                     });
         }

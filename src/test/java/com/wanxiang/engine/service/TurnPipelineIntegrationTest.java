@@ -18,10 +18,9 @@ import com.wanxiang.engine.repo.ArcNodeRepo;
 import com.wanxiang.engine.repo.ArcRepo;
 import com.wanxiang.engine.repo.AttitudeRepo;
 import com.wanxiang.engine.repo.BeliefRepo;
-import com.wanxiang.engine.repo.EventActorRepo;
-import com.wanxiang.engine.repo.EventRepo;
+import com.wanxiang.engine.service.store.EventStore;
 import com.wanxiang.engine.repo.MembershipRepo;
-import com.wanxiang.engine.repo.MemoryRepo;
+import com.wanxiang.engine.service.store.MemoryStore;
 import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.repo.TemplateRepo;
 import com.wanxiang.engine.repo.TextBlockRepo;
@@ -88,9 +87,8 @@ class TurnPipelineIntegrationTest {
     @Autowired BeliefRepo beliefRepo;
     @Autowired AttitudeRepo attitudeRepo;
     @Autowired ActorReader actorReader;
-    @Autowired EventRepo eventRepo;
-    @Autowired EventActorRepo eventActorStore;
-    @Autowired MemoryRepo memoryRepo;
+    @Autowired EventStore eventRepo;
+    @Autowired MemoryStore memoryRepo;
     @Autowired CodexController codexController;
     @Autowired PlayerReadController playerReadController;
     @Autowired ScenarioRuntimePaths runtimePaths;
@@ -795,11 +793,11 @@ class TurnPipelineIntegrationTest {
 
         List<String> publicEventIds = (List<String>) result.get("events");
         assertTrue(publicEventIds.isEmpty(), "玩家未目击的事件不应出现在公开 turn 响应的 events 中");
-        String eventId = eventActorStore.findByActorId(ally.getId()).stream()
+        String eventId = eventRepo.findEventActorsByActorId(ally.getId()).stream()
                 .filter(e -> eventRepo.findById(e.getEventId()).map(ev -> summary.equals(ev.getSummary())).orElse(false))
                 .map(e -> e.getEventId()).findFirst().orElseThrow();
-        assertTrue(eventActorStore.findByActorId(ally.getId()).stream().anyMatch(e -> eventId.equals(e.getEventId())));
-        assertTrue(eventActorStore.findByActorId(playerId).stream().noneMatch(e -> eventId.equals(e.getEventId())),
+        assertTrue(eventRepo.findEventActorsByActorId(ally.getId()).stream().anyMatch(e -> eventId.equals(e.getEventId())));
+        assertTrue(eventRepo.findEventActorsByActorId(playerId).stream().noneMatch(e -> eventId.equals(e.getEventId())),
                 "玩家没被列为目击者时不能自动成为事件参与者");
         assertTrue(memoryRepo.findByActorIdOrderBySalienceDesc(playerId).stream()
                 .noneMatch(m -> summary.equals(m.getNote()) || String.valueOf(m.getNote()).contains(summary)));
@@ -1130,7 +1128,7 @@ class TurnPipelineIntegrationTest {
 
     @Test
     void factsGmCanUseReadonlyToolsBeforeFinalJson() throws Exception {
-        eventRepo.save(com.wanxiang.engine.entity.Event.builder().id("e_tool_test").day(1).hour(8).minute(0)
+        eventRepo.save(com.wanxiang.engine.domain.event.Event.builder().id("e_tool_test").day(1).hour(8).minute(0)
                 .summary("工具检索测试：站后街发现时间脚印").importance(0.5)
                 .scope(com.wanxiang.engine.entity.Scope.LOCAL).turnNo(0).build());
         Map<String, Object> deltas = new LinkedHashMap<>();

@@ -2,15 +2,14 @@ package com.wanxiang.engine.service;
 
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
-import com.wanxiang.engine.entity.Event;
-import com.wanxiang.engine.entity.EventActor;
+import com.wanxiang.engine.domain.event.Event;
+import com.wanxiang.engine.domain.event.EventActor;
 import com.wanxiang.engine.entity.EventRole;
-import com.wanxiang.engine.entity.Memory;
+import com.wanxiang.engine.domain.event.Memory;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.Scope;
-import com.wanxiang.engine.repo.EventActorRepo;
-import com.wanxiang.engine.repo.EventRepo;
-import com.wanxiang.engine.repo.MemoryRepo;
+import com.wanxiang.engine.service.store.EventStore;
+import com.wanxiang.engine.service.store.MemoryStore;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
@@ -40,9 +39,8 @@ import java.util.Set;
 public class OffscreenAgendaService {
 
     private final ActorReader actorReader;
-    private final EventRepo eventRepo;
-    private final EventActorRepo eventActorRepo;
-    private final MemoryRepo memoryRepo;
+    private final EventStore eventStore;
+    private final MemoryStore memoryStore;
     private final IdGen idGen;
 
     private static final int MAX_NOTICES = 12;
@@ -89,10 +87,10 @@ public class OffscreenAgendaService {
                         .day(st.getDay()).hour(st.getHour()).minute(st.getMinute())
                         .summary(eventSummary).importance(0.55).scope(Scope.LOCAL)
                         .turnNo(stateData.turnNo() + 1).build();
-                eventRepo.save(event);
-                eventActorRepo.save(EventActor.builder().eventId(event.getId()).actorId(actor.id())
+                eventStore.save(event);
+                eventStore.saveEventActor(EventActor.builder().eventId(event.getId()).actorId(actor.id())
                         .role(EventRole.ACTOR).build());
-                memoryRepo.save(Memory.builder().id(idGen.next("m")).actorId(actor.id()).eventId(event.getId())
+                memoryStore.save(Memory.builder().id(idGen.next("m")).actorId(actor.id()).eventId(event.getId())
                         .note(PromptLabels.get("offscreen_agenda.003") + summary).emotion(PromptLabels.get("offscreen_agenda.004")).salience(0.55)
                         .day(st.getDay()).hour(st.getHour()).minute(st.getMinute()).important(false)
                         .kind("offscreen").turnNo(stateData.turnNo() + 1).build());

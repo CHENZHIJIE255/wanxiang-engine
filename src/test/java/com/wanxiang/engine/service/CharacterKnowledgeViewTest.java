@@ -5,10 +5,10 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
-import com.wanxiang.engine.entity.Memory;
+import com.wanxiang.engine.domain.event.Memory;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.store.ActorStore;
-import com.wanxiang.engine.repo.MemoryRepo;
+import com.wanxiang.engine.service.store.MemoryStore;
 import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.service.character.CharacterInputBuilder;
 import com.wanxiang.engine.service.character.CharacterMemorySlice;
@@ -62,7 +62,7 @@ class CharacterKnowledgeViewTest {
     @Autowired CharacterMemoryViewBuilder memoryViewBuilder;
     @Autowired ContextBuilder contextBuilder;
     @Autowired KnowledgeBase knowledgeBase;
-    @Autowired MemoryRepo memoryRepo;
+    @Autowired MemoryStore memoryRepo;
     @Autowired ObjectMapper om;
 
     @Value("${wanxiang.scenario-dir}")

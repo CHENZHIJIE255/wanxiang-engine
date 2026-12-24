@@ -4,10 +4,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
-import com.wanxiang.engine.entity.EventActor;
+import com.wanxiang.engine.domain.event.EventActor;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.store.ActorStore;
-import com.wanxiang.engine.repo.EventActorRepo;
+import com.wanxiang.engine.service.store.EventStore;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.read.DefaultActorReader;
 import com.wanxiang.engine.service.character.AgentResponseParser;
@@ -41,7 +41,7 @@ class PrivateMessageServiceTest {
     private Actor locked;
     private ActorStore readerRepo;
     private List<Actor> actors;
-    private EventActorRepo eventActorStore;
+    private EventStore eventActorStore;
     private ActorLocationService actorLocationService;
     private KnowledgeService knowledgeService;
     private ObserverTextSanitizer observerTextSanitizer;
@@ -65,9 +65,9 @@ class PrivateMessageServiceTest {
         when(readerRepo.findAll()).thenAnswer(inv -> new ArrayList<>(actors));
         knowledgeValidator = mock(KnowledgeValidator.class);
         when(knowledgeValidator.checkPromptLeakView(any(), any(), any())).thenReturn(List.of());
-        eventActorStore = mock(EventActorRepo.class);
-        when(eventActorStore.findByActorId(anyString())).thenReturn(List.of());
-        when(eventActorStore.findByEventId(anyString())).thenReturn(List.of());
+        eventActorStore = mock(EventStore.class);
+        when(eventActorStore.findEventActorsByActorId(anyString())).thenReturn(List.of());
+        when(eventActorStore.findEventActorsByEventId(anyString())).thenReturn(List.of());
         actorLocationService = mock(ActorLocationService.class);
         when(actorLocationService.currentPlayerRegionId(any())).thenReturn("");
         when(actorLocationService.effectiveRegionIdView(any(), any())).thenReturn("");
@@ -243,9 +243,9 @@ class PrivateMessageServiceTest {
         assertThrows(IllegalArgumentException.class, () -> service.sendPlayerMessage(st, "监狱的希特勒", "喂"));
 
         // 一旦与主角共同出现在事件中（见过/接触过），才成为可私聊对象
-        when(eventActorStore.findByActorId(hero.getId())).thenReturn(List.of(
+        when(eventActorStore.findEventActorsByActorId(hero.getId())).thenReturn(List.of(
                 EventActor.builder().eventId("e1").actorId(hero.getId()).role(com.wanxiang.engine.entity.EventRole.ACTOR).build()));
-        when(eventActorStore.findByEventId("e1")).thenReturn(List.of(
+        when(eventActorStore.findEventActorsByEventId("e1")).thenReturn(List.of(
                 EventActor.builder().eventId("e1").actorId(hero.getId()).role(com.wanxiang.engine.entity.EventRole.ACTOR).build(),
                 EventActor.builder().eventId("e1").actorId(locked.getId()).role(com.wanxiang.engine.entity.EventRole.WITNESS).build()));
         List<String> afterMeet = service.privateTargetsForPlayer(st).stream().map(m -> String.valueOf(m.get("name"))).toList();

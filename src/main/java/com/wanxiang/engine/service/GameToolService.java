@@ -1,12 +1,11 @@
 package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.wanxiang.engine.entity.Event;
-import com.wanxiang.engine.entity.Memory;
+import com.wanxiang.engine.domain.event.Event;
+import com.wanxiang.engine.domain.event.Memory;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.repo.EventActorRepo;
-import com.wanxiang.engine.repo.EventRepo;
-import com.wanxiang.engine.repo.MemoryRepo;
+import com.wanxiang.engine.service.store.EventStore;
+import com.wanxiang.engine.service.store.MemoryStore;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
@@ -32,9 +31,8 @@ import java.util.Set;
 public class GameToolService {
 
     private static final int MAX_RESULT_CHARS = 1500;
-    private final EventRepo eventRepo;
-    private final EventActorRepo eventActorRepo;
-    private final MemoryRepo memoryRepo;
+    private final EventStore eventStore;
+    private final MemoryStore memoryStore;
     private final ActorReader actorReader;
 
     public String execute(SaveState st, String name, JsonNode args) {
@@ -60,7 +58,7 @@ public class GameToolService {
             ActorView actor = actorReader.find(actorRaw).orElse(null);
             if (actor == null) return PromptLabels.get("game_tool.012");
             actorEventIds = new LinkedHashSet<>();
-            for (var ea : eventActorRepo.findByActorId(actor.id())) {
+            for (var ea : eventStore.findEventActorsByActorId(actor.id())) {
                 if (ea != null && ea.getEventId() != null) actorEventIds.add(ea.getEventId());
             }
         }
@@ -69,7 +67,7 @@ public class GameToolService {
         }
         List<Event> matches = new ArrayList<>();
         String needle = query.toLowerCase(Locale.ROOT);
-        for (Event e : eventRepo.findAllByOrderByDayDescHourDescMinuteDesc()) {
+        for (Event e : eventStore.findAllByOrderByDayDescHourDescMinuteDesc()) {
             if (e == null) continue;
             if (actorEventIds != null && !actorEventIds.contains(e.getId())) continue;
             String summary = e.getSummary() == null ? "" : e.getSummary();
@@ -106,7 +104,7 @@ public class GameToolService {
         }
         int limit = clampLimit(args, 3);
         List<Memory> matches = new ArrayList<>();
-        for (Memory m : memoryRepo.findByActorIdOrderBySalienceDesc(actor.id())) {
+        for (Memory m : memoryStore.findByActorIdOrderBySalienceDesc(actor.id())) {
             if (m == null || m.getNote() == null || m.getNote().isBlank()) continue;
             if (!subjectToken.isBlank() && (m.getSubjectIds() == null || !m.getSubjectIds().contains(subjectToken))) continue;
             String haystack = m.getNote() + " " + (m.getKeywords() == null ? "" : m.getKeywords());
