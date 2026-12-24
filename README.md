@@ -71,6 +71,11 @@ scripts\run.bat     # Windows CMD
 scripts\run.ps1     # Windows PowerShell
 ```
 
+> `scripts/run.sh` 在未指定 `WANXIANG_RUN_JAR` 时，会自动在 `target/` 的本地构建产物与 `deploy.sh` 复制出的 `runtime/` 稳定副本之间选择较新的 jar：
+> - 本地 `mvn package` 后直接运行，使用最新 `target/` jar；
+> - `scripts/deploy.sh` 会把 jar 复制到 `runtime/` 并让线上服务从该副本启动，这样其他终端执行 `mvn clean` 不会删除正在运行的 jar；
+> - 如需固定 jar，使用 `WANXIANG_RUN_JAR=target/wanxiang-engine-0.1.0.jar scripts/run.sh`。
+
 ### 配置模型
 
 首次启动后进入页面右上角「API 设置」：

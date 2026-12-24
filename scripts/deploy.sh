@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# 安全部署：备份 -> 停服务 -> 构建前端（可选 BUILD_WEB=0 跳过）-> 打包 -> 启动 -> 健康检查；失败时恢复旧 jar 与 data 备份。
+# 安全部署：备份 -> 停服务 -> 构建前端（可选 BUILD_WEB=0 跳过）-> 打包 -> 复制 jar 到 runtime/ -> 启动 -> 健康检查；
+# 失败时恢复旧 jar 与 data 备份。服务从 runtime/ 稳定副本启动，避免工作区 mvn clean 删除正在运行的 jar。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

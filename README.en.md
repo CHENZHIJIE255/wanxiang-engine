@@ -71,6 +71,11 @@ scripts\run.bat     # Windows CMD
 scripts\run.ps1     # Windows PowerShell
 ```
 
+> Unless `WANXIANG_RUN_JAR` is set, `scripts/run.sh` picks the newer jar between the local build in `target/` and the stable copy in `runtime/` written by `scripts/deploy.sh`:
+> - after a local `mvn package`, it runs the fresh `target/` jar;
+> - `scripts/deploy.sh` copies the jar to `runtime/` and starts the live service from that copy so `mvn clean` in the workspace cannot delete the jar of a running process;
+> - set `WANXIANG_RUN_JAR=target/wanxiang-engine-0.1.0.jar scripts/run.sh` to force a specific jar.
+
 ### Configure a model
 
 Open **API Settings** from the top-right corner of the portal:
