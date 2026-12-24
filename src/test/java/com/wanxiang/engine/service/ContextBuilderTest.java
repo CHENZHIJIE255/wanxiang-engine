@@ -2,10 +2,10 @@ package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.domain.actor.Actor;
-import com.wanxiang.engine.entity.ActorKind;
+import com.wanxiang.engine.domain.shared.ActorKind;
 import com.wanxiang.engine.domain.arc.Arc;
 import com.wanxiang.engine.domain.actor.Belief;
-import com.wanxiang.engine.entity.Control;
+import com.wanxiang.engine.domain.shared.Control;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.domain.content.TextBlock;
 import com.wanxiang.engine.service.store.ActorStore;
@@ -88,7 +88,7 @@ class ContextBuilderTest {
         Actor local = party.stream().filter(a -> !ActorData.of(a).remote()).findFirst().orElseThrow();
         Actor remote = party.stream().filter(actor -> ActorData.of(actor).remote()).findFirst().orElseThrow();
         Actor tmp = Actor.builder().id("c_temp_test").name("TempFollower")
-                .kind(com.wanxiang.engine.entity.ActorKind.INDIVIDUAL).control(Control.AI)
+                .kind(com.wanxiang.engine.domain.shared.ActorKind.INDIVIDUAL).control(Control.AI)
                 .templates(new java.util.ArrayList<>())
                 .data(new java.util.HashMap<>(Map.of("transient", true))).build();
         actorRepo.save(tmp);
@@ -128,7 +128,7 @@ class ContextBuilderTest {
                 "模板的 default 标记应在 JavaBean → Map 转换后保留");
 
         Actor tmp = Actor.builder().id("c_tpl_us_test").name("TemplateTester")
-                .kind(com.wanxiang.engine.entity.ActorKind.INDIVIDUAL).control(Control.AI)
+                .kind(com.wanxiang.engine.domain.shared.ActorKind.INDIVIDUAL).control(Control.AI)
                 .templates(new java.util.ArrayList<>(List.of("t_passerby_us")))
                 .data(new java.util.HashMap<>(Map.of("transient", true, "template", "t_passerby_us", "role", "美国商人")))
                 .build();
@@ -298,9 +298,9 @@ class ContextBuilderTest {
 
     @Test void metaEndpointExposesRegionParentsForPlayerBreadcrumb() {
         Actor parent = Actor.builder().id("r_meta_parent").name("Meta Province")
-                .kind(com.wanxiang.engine.entity.ActorKind.REGION).data(new java.util.HashMap<>()).build();
+                .kind(com.wanxiang.engine.domain.shared.ActorKind.REGION).data(new java.util.HashMap<>()).build();
         Actor child = Actor.builder().id("r_meta_child").name("Meta District")
-                .kind(com.wanxiang.engine.entity.ActorKind.REGION)
+                .kind(com.wanxiang.engine.domain.shared.ActorKind.REGION)
                 .data(new java.util.HashMap<>(Map.of("parentId", "r_meta_parent"))).build();
         actorRepo.saveAll(List.of(parent, child));
         try {
@@ -319,7 +319,7 @@ class ContextBuilderTest {
     @Test void contextsIncludeKnowledgeBoundariesAndActiveIntents() throws Exception {
         SaveState st = save();
         Actor holder = actorRepo.findAll().stream()
-                .filter(a -> a.getKind() == com.wanxiang.engine.entity.ActorKind.INDIVIDUAL)
+                .filter(a -> a.getKind() == com.wanxiang.engine.domain.shared.ActorKind.INDIVIDUAL)
                 .filter(a -> a.getControl() != Control.PLAYER)
                 .filter(a -> !knowledgeService.visibleBeliefs(a.getId()).isEmpty())
                 .findFirst().orElseThrow();
@@ -383,7 +383,7 @@ class ContextBuilderTest {
         String playerId = st.getPlayerId();
         String playerName = actorReader.find(playerId).map(ActorView::name).orElse(playerId);
         List<Actor> informed = actorRepo.findAll().stream()
-                .filter(a -> a.getKind() == com.wanxiang.engine.entity.ActorKind.INDIVIDUAL)
+                .filter(a -> a.getKind() == com.wanxiang.engine.domain.shared.ActorKind.INDIVIDUAL)
                 .filter(a -> a.getControl() == Control.AI)
                 .filter(a -> !knowledgeService.visibleBeliefs(a.getId()).isEmpty())
                 .toList();
@@ -479,7 +479,7 @@ class ContextBuilderTest {
         java.util.Set<String> partyIds = new java.util.HashSet<>();
         for (Actor a : party) partyIds.add(a.getId());
         Actor target = actorRepo.findAll().stream()
-                .filter(a -> a.getKind() == com.wanxiang.engine.entity.ActorKind.INDIVIDUAL)
+                .filter(a -> a.getKind() == com.wanxiang.engine.domain.shared.ActorKind.INDIVIDUAL)
                 .filter(a -> a.getControl() == Control.AI && !partyIds.contains(a.getId()))
                 .findFirst().orElseThrow();
 

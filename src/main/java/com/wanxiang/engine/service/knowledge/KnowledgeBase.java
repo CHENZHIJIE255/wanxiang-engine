@@ -1,8 +1,8 @@
 package com.wanxiang.engine.service.knowledge;
 
-import com.wanxiang.engine.entity.ActorKind;
+import com.wanxiang.engine.domain.shared.ActorKind;
 import com.wanxiang.engine.domain.actor.Belief;
-import com.wanxiang.engine.entity.Control;
+import com.wanxiang.engine.domain.shared.Control;
 import com.wanxiang.engine.domain.content.TextBlock;
 import com.wanxiang.engine.domain.content.WorldFact;
 import com.wanxiang.engine.service.store.BeliefStore;

@@ -5,7 +5,7 @@ import com.wanxiang.engine.adapter.persistence.entity.EventActorId;
 import com.wanxiang.engine.adapter.persistence.entity.EventEntity;
 import com.wanxiang.engine.domain.event.Event;
 import com.wanxiang.engine.domain.event.EventActor;
-import com.wanxiang.engine.entity.EventRole;
+import com.wanxiang.engine.domain.shared.EventRole;
 import com.wanxiang.engine.repo.EventActorRepo;
 import com.wanxiang.engine.repo.EventRepo;
 import org.junit.jupiter.api.Test;

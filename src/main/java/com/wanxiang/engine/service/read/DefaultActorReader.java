@@ -1,7 +1,7 @@
 package com.wanxiang.engine.service.read;
 
 import com.wanxiang.engine.domain.actor.Actor;
-import com.wanxiang.engine.entity.ActorKind;
+import com.wanxiang.engine.domain.shared.ActorKind;
 import com.wanxiang.engine.service.ActorMentionResolver;
 import com.wanxiang.engine.service.state.ActorData;
 import com.wanxiang.engine.service.store.ActorStore;

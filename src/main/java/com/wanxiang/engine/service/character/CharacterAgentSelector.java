@@ -1,8 +1,8 @@
 package com.wanxiang.engine.service.character;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.wanxiang.engine.entity.ActorKind;
-import com.wanxiang.engine.entity.Control;
+import com.wanxiang.engine.domain.shared.ActorKind;
+import com.wanxiang.engine.domain.shared.Control;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.ActorLocationService;
 import com.wanxiang.engine.service.PrivateMessageService;

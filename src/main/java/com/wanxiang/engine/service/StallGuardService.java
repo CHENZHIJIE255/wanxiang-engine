@@ -1,7 +1,7 @@
 package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.wanxiang.engine.entity.Control;
+import com.wanxiang.engine.domain.shared.Control;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.read.ActorReader;

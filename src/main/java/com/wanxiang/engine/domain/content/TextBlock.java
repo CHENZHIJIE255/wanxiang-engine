@@ -1,6 +1,6 @@
 package com.wanxiang.engine.domain.content;
 
-import com.wanxiang.engine.entity.OwnerType;
+import com.wanxiang.engine.domain.shared.OwnerType;
 import lombok.*;
 
 /** 长文本领域模型：人物散文、例子、支线起因/真相/场景。 */

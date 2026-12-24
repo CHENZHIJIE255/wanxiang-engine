@@ -1,7 +1,7 @@
 package com.wanxiang.engine.service.store;
 
 import com.wanxiang.engine.domain.actor.Actor;
-import com.wanxiang.engine.entity.ActorKind;
+import com.wanxiang.engine.domain.shared.ActorKind;
 
 import java.util.List;
 import java.util.Optional;

@@ -1,7 +1,7 @@
 package com.wanxiang.engine.service;
 
 import com.wanxiang.engine.domain.actor.Actor;
-import com.wanxiang.engine.entity.ActorKind;
+import com.wanxiang.engine.domain.shared.ActorKind;
 import com.wanxiang.engine.domain.state.SaveState;
 import org.junit.jupiter.api.Test;
 

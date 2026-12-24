@@ -2,16 +2,16 @@ package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.domain.actor.Actor;
-import com.wanxiang.engine.entity.ActorKind;
+import com.wanxiang.engine.domain.shared.ActorKind;
 import com.wanxiang.engine.domain.arc.Arc;
 import com.wanxiang.engine.domain.arc.ArcNode;
 import com.wanxiang.engine.domain.actor.Belief;
 import com.wanxiang.engine.domain.content.Membership;
-import com.wanxiang.engine.entity.OwnerType;
+import com.wanxiang.engine.domain.shared.OwnerType;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.domain.content.Template;
 import com.wanxiang.engine.domain.content.TextBlock;
-import com.wanxiang.engine.entity.TruthValue;
+import com.wanxiang.engine.domain.shared.TruthValue;
 import com.wanxiang.engine.domain.content.WorldFact;
 import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.store.AttitudeStore;
@@ -1123,7 +1123,7 @@ class TurnPipelineIntegrationTest {
     void factsGmCanUseReadonlyToolsBeforeFinalJson() throws Exception {
         eventRepo.save(com.wanxiang.engine.domain.event.Event.builder().id("e_tool_test").day(1).hour(8).minute(0)
                 .summary("工具检索测试：站后街发现时间脚印").importance(0.5)
-                .scope(com.wanxiang.engine.entity.Scope.LOCAL).turnNo(0).build());
+                .scope(com.wanxiang.engine.domain.shared.Scope.LOCAL).turnNo(0).build());
         Map<String, Object> deltas = new LinkedHashMap<>();
         deltas.put("time", "+10m");
         deltas.put("flags", Map.of("tool_test_flag", true));

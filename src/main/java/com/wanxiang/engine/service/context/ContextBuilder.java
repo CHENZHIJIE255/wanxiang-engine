@@ -8,7 +8,7 @@ import com.wanxiang.engine.domain.state.SaveState;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.entity.*;
+import com.wanxiang.engine.domain.shared.*;
 import com.wanxiang.engine.domain.actor.Belief;
 import com.wanxiang.engine.domain.arc.ArcNode;
 import com.wanxiang.engine.domain.arc.ArcClue;

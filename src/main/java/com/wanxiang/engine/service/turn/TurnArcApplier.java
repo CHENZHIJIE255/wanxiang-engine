@@ -2,7 +2,7 @@ package com.wanxiang.engine.service.turn;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.wanxiang.engine.domain.actor.Actor;
-import com.wanxiang.engine.entity.ActorKind;
+import com.wanxiang.engine.domain.shared.ActorKind;
 import com.wanxiang.engine.domain.arc.ArcClue;
 import com.wanxiang.engine.domain.arc.ArcNode;
 import com.wanxiang.engine.domain.state.SaveState;

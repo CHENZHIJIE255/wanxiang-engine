@@ -2,9 +2,9 @@ package com.wanxiang.engine.service.knowledge;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.domain.actor.Actor;
-import com.wanxiang.engine.entity.ActorKind;
+import com.wanxiang.engine.domain.shared.ActorKind;
 import com.wanxiang.engine.domain.actor.Belief;
-import com.wanxiang.engine.entity.Control;
+import com.wanxiang.engine.domain.shared.Control;
 import com.wanxiang.engine.domain.event.Event;
 import com.wanxiang.engine.domain.event.EventActor;
 import com.wanxiang.engine.domain.content.Membership;

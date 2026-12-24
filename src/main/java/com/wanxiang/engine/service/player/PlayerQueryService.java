@@ -2,11 +2,11 @@ package com.wanxiang.engine.service.player;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.entity.ActorKind;
+import com.wanxiang.engine.domain.shared.ActorKind;
 import com.wanxiang.engine.domain.arc.Arc;
 import com.wanxiang.engine.domain.arc.ArcClue;
 import com.wanxiang.engine.domain.arc.ArcNode;
-import com.wanxiang.engine.entity.Control;
+import com.wanxiang.engine.domain.shared.Control;
 import com.wanxiang.engine.domain.event.Memory;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.store.ArcStore;

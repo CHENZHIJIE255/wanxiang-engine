@@ -2,7 +2,7 @@ package com.wanxiang.engine.adapter.persistence;
 
 import com.wanxiang.engine.adapter.persistence.entity.EventEntity;
 import com.wanxiang.engine.domain.event.Event;
-import com.wanxiang.engine.entity.Scope;
+import com.wanxiang.engine.domain.shared.Scope;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;

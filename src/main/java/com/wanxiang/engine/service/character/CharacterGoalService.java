@@ -1,7 +1,7 @@
 package com.wanxiang.engine.service.character;
 
 import com.wanxiang.engine.domain.actor.Actor;
-import com.wanxiang.engine.entity.ActorKind;
+import com.wanxiang.engine.domain.shared.ActorKind;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.PrivateMessageService;
 import com.wanxiang.engine.service.StateData;
@@ -459,7 +459,7 @@ public class CharacterGoalService {
             throw new IllegalArgumentException("Target character not found: " + targetRaw);
         }
         if (target.id().equals(playerId)) throw new IllegalArgumentException("Cannot send a proposal to yourself");
-        if (target.control() != com.wanxiang.engine.entity.Control.AI) {
+        if (target.control() != com.wanxiang.engine.domain.shared.Control.AI) {
             throw new IllegalArgumentException("Proposal target must be an AI character: " + target.name());
         }
         String statusVal = str(stateData.npcStatus().get(target.name()));

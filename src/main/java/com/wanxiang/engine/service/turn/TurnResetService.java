@@ -1,13 +1,13 @@
 package com.wanxiang.engine.service.turn;
 
 import com.wanxiang.engine.domain.actor.Actor;
-import com.wanxiang.engine.entity.ActorKind;
+import com.wanxiang.engine.domain.shared.ActorKind;
 import com.wanxiang.engine.domain.arc.ArcClue;
 import com.wanxiang.engine.domain.actor.Belief;
-import com.wanxiang.engine.entity.BeliefLayer;
-import com.wanxiang.engine.entity.Control;
+import com.wanxiang.engine.domain.shared.BeliefLayer;
+import com.wanxiang.engine.domain.shared.Control;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.entity.TruthValue;
+import com.wanxiang.engine.domain.shared.TruthValue;
 import com.wanxiang.engine.service.IdGen;
 import com.wanxiang.engine.service.TransientActorService;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;

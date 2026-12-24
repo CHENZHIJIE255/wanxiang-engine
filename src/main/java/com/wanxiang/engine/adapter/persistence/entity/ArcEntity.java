@@ -1,7 +1,7 @@
 package com.wanxiang.engine.adapter.persistence.entity;
 
 import com.wanxiang.engine.convert.JsonMapConverter;
-import com.wanxiang.engine.entity.ArcKind;
+import com.wanxiang.engine.domain.shared.ArcKind;
 import jakarta.persistence.*;
 import lombok.*;
 

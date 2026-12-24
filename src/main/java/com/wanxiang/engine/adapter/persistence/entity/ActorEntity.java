@@ -1,8 +1,8 @@
 package com.wanxiang.engine.adapter.persistence.entity;
 
 import com.wanxiang.engine.convert.JsonMapConverter;
-import com.wanxiang.engine.entity.ActorKind;
-import com.wanxiang.engine.entity.Control;
+import com.wanxiang.engine.domain.shared.ActorKind;
+import com.wanxiang.engine.domain.shared.Control;
 import jakarta.persistence.*;
 import lombok.*;
 

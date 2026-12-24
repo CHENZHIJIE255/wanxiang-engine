@@ -2,7 +2,7 @@ package com.wanxiang.engine.adapter.persistence;
 
 import com.wanxiang.engine.adapter.persistence.entity.ActorEntity;
 import com.wanxiang.engine.domain.actor.Actor;
-import com.wanxiang.engine.entity.ActorKind;
+import com.wanxiang.engine.domain.shared.ActorKind;
 import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.service.store.ActorStore;
 import lombok.RequiredArgsConstructor;

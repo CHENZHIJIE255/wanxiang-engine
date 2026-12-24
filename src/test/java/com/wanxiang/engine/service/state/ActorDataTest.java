@@ -1,7 +1,7 @@
 package com.wanxiang.engine.service.state;
 
 import com.wanxiang.engine.domain.actor.Actor;
-import com.wanxiang.engine.entity.ActorKind;
+import com.wanxiang.engine.domain.shared.ActorKind;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

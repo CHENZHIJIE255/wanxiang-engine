@@ -3,7 +3,7 @@ package com.wanxiang.engine.service.scenario;
 import com.wanxiang.engine.domain.actor.Actor;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.entity.*;
+import com.wanxiang.engine.domain.shared.*;
 import com.wanxiang.engine.domain.content.Template;
 import com.wanxiang.engine.domain.content.Membership;
 import com.wanxiang.engine.domain.content.OrgKnowledge;

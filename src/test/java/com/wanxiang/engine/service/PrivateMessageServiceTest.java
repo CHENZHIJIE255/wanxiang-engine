@@ -2,8 +2,8 @@ package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.domain.actor.Actor;
-import com.wanxiang.engine.entity.ActorKind;
-import com.wanxiang.engine.entity.Control;
+import com.wanxiang.engine.domain.shared.ActorKind;
+import com.wanxiang.engine.domain.shared.Control;
 import com.wanxiang.engine.domain.event.EventActor;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.store.ActorStore;
@@ -244,10 +244,10 @@ class PrivateMessageServiceTest {
 
         // 一旦与主角共同出现在事件中（见过/接触过），才成为可私聊对象
         when(eventActorStore.findEventActorsByActorId(hero.getId())).thenReturn(List.of(
-                EventActor.builder().eventId("e1").actorId(hero.getId()).role(com.wanxiang.engine.entity.EventRole.ACTOR).build()));
+                EventActor.builder().eventId("e1").actorId(hero.getId()).role(com.wanxiang.engine.domain.shared.EventRole.ACTOR).build()));
         when(eventActorStore.findEventActorsByEventId("e1")).thenReturn(List.of(
-                EventActor.builder().eventId("e1").actorId(hero.getId()).role(com.wanxiang.engine.entity.EventRole.ACTOR).build(),
-                EventActor.builder().eventId("e1").actorId(locked.getId()).role(com.wanxiang.engine.entity.EventRole.WITNESS).build()));
+                EventActor.builder().eventId("e1").actorId(hero.getId()).role(com.wanxiang.engine.domain.shared.EventRole.ACTOR).build(),
+                EventActor.builder().eventId("e1").actorId(locked.getId()).role(com.wanxiang.engine.domain.shared.EventRole.WITNESS).build()));
         List<String> afterMeet = service.privateTargetsForPlayer(st).stream().map(m -> String.valueOf(m.get("name"))).toList();
         assertTrue(afterMeet.contains("监狱的希特勒"));
         assertEquals(true, service.sendPlayerMessage(st, "监狱的希特勒", "现在可以联系了").get("sent"));

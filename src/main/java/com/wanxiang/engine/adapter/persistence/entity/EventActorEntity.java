@@ -1,6 +1,6 @@
 package com.wanxiang.engine.adapter.persistence.entity;
 
-import com.wanxiang.engine.entity.EventRole;
+import com.wanxiang.engine.domain.shared.EventRole;
 import jakarta.persistence.*;
 import lombok.*;
 

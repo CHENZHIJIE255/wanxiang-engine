@@ -1,7 +1,7 @@
 package com.wanxiang.engine.repo;
 
 import com.wanxiang.engine.adapter.persistence.entity.ActorEntity;
-import com.wanxiang.engine.entity.ActorKind;
+import com.wanxiang.engine.domain.shared.ActorKind;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;

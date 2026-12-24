@@ -1,7 +1,7 @@
 package com.wanxiang.engine.domain.actor;
 
-import com.wanxiang.engine.entity.ActorKind;
-import com.wanxiang.engine.entity.Control;
+import com.wanxiang.engine.domain.shared.ActorKind;
+import com.wanxiang.engine.domain.shared.Control;
 import lombok.*;
 
 import java.util.ArrayList;

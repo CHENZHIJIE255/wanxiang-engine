@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.domain.actor.Belief;
-import com.wanxiang.engine.entity.Control;
+import com.wanxiang.engine.domain.shared.Control;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.store.BeliefStore;
@@ -166,7 +166,7 @@ class PlayerCardServiceTest {
         // 其他角色对主角的初始认知同步改名：知情人看到新真名，不知情者看到新公开化名
         int checkedKnown = 0, checkedUnknown = 0;
         for (Actor other : actorRepo.findAll()) {
-            if (other.getId().equals(playerId) || other.getControl() != com.wanxiang.engine.entity.Control.AI) continue;
+            if (other.getId().equals(playerId) || other.getControl() != com.wanxiang.engine.domain.shared.Control.AI) continue;
             Map<String, Object> imp = knowledgeService.impressionFor(other.getId(), playerId);
             if (imp == null) continue;
             if (Boolean.TRUE.equals(imp.get("knowsIdentity"))) {

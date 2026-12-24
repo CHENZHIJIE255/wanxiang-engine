@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.wanxiang.engine.domain.arc.Arc;
 import com.wanxiang.engine.domain.event.Event;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.entity.Scope;
+import com.wanxiang.engine.domain.shared.Scope;
 import com.wanxiang.engine.service.store.ArcStore;
 import com.wanxiang.engine.service.store.EventStore;
 import com.wanxiang.engine.service.prompt.PromptLabels;

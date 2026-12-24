@@ -1,8 +1,8 @@
 package com.wanxiang.engine.service;
 
 import com.wanxiang.engine.domain.actor.Actor;
-import com.wanxiang.engine.entity.ActorKind;
-import com.wanxiang.engine.entity.Control;
+import com.wanxiang.engine.domain.shared.ActorKind;
+import com.wanxiang.engine.domain.shared.Control;
 import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.read.DefaultActorReader;
 import org.junit.jupiter.api.Test;

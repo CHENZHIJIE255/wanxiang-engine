@@ -6,7 +6,7 @@ import com.wanxiang.engine.adapter.persistence.entity.ArcNodeEntity;
 import com.wanxiang.engine.domain.arc.Arc;
 import com.wanxiang.engine.domain.arc.ArcClue;
 import com.wanxiang.engine.domain.arc.ArcNode;
-import com.wanxiang.engine.entity.ArcKind;
+import com.wanxiang.engine.domain.shared.ArcKind;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

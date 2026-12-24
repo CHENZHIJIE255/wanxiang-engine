@@ -6,8 +6,8 @@ import com.wanxiang.engine.adapter.persistence.entity.ThreadItemEntity;
 import com.wanxiang.engine.domain.actor.Attitude;
 import com.wanxiang.engine.domain.actor.Belief;
 import com.wanxiang.engine.domain.thread.ThreadItem;
-import com.wanxiang.engine.entity.BeliefLayer;
-import com.wanxiang.engine.entity.TruthValue;
+import com.wanxiang.engine.domain.shared.BeliefLayer;
+import com.wanxiang.engine.domain.shared.TruthValue;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;

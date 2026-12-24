@@ -1,6 +1,6 @@
 package com.wanxiang.engine.domain.event;
 
-import com.wanxiang.engine.entity.EventRole;
+import com.wanxiang.engine.domain.shared.EventRole;
 import lombok.*;
 
 /** 事件参与者领域模型：不依赖 JPA，持久化由 EventActorEntity + EventActorMapper 负责。 */

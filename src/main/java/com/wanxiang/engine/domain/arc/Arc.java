@@ -1,6 +1,6 @@
 package com.wanxiang.engine.domain.arc;
 
-import com.wanxiang.engine.entity.ArcKind;
+import com.wanxiang.engine.domain.shared.ArcKind;
 import lombok.*;
 
 import java.util.HashMap;

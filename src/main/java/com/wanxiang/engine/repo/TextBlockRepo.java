@@ -1,7 +1,7 @@
 package com.wanxiang.engine.repo;
 
 import com.wanxiang.engine.adapter.persistence.entity.TextBlockEntity;
-import com.wanxiang.engine.entity.OwnerType;
+import com.wanxiang.engine.domain.shared.OwnerType;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;

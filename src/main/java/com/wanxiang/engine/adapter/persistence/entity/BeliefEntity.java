@@ -1,7 +1,7 @@
 package com.wanxiang.engine.adapter.persistence.entity;
 
-import com.wanxiang.engine.entity.BeliefLayer;
-import com.wanxiang.engine.entity.TruthValue;
+import com.wanxiang.engine.domain.shared.BeliefLayer;
+import com.wanxiang.engine.domain.shared.TruthValue;
 import jakarta.persistence.*;
 import lombok.*;
 

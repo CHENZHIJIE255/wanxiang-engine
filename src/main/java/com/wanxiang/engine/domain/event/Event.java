@@ -1,6 +1,6 @@
 package com.wanxiang.engine.domain.event;
 
-import com.wanxiang.engine.entity.Scope;
+import com.wanxiang.engine.domain.shared.Scope;
 import lombok.*;
 
 /** 事件日志领域模型：不依赖 JPA，持久化由 EventEntity + EventMapper 负责。 */

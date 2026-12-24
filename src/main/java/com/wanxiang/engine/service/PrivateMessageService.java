@@ -2,8 +2,8 @@ package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.domain.actor.Actor;
-import com.wanxiang.engine.entity.ActorKind;
-import com.wanxiang.engine.entity.Control;
+import com.wanxiang.engine.domain.shared.ActorKind;
+import com.wanxiang.engine.domain.shared.Control;
 import com.wanxiang.engine.domain.event.EventActor;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.character.CharacterAgentService;

@@ -1,6 +1,6 @@
 package com.wanxiang.engine.service.secret;
 
-import com.wanxiang.engine.entity.ActorKind;
+import com.wanxiang.engine.domain.shared.ActorKind;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.StateData;
 import com.wanxiang.engine.service.state.SaveStateData;

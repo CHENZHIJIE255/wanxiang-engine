@@ -10,7 +10,7 @@ import com.wanxiang.engine.domain.content.OrgKnowledge;
 import com.wanxiang.engine.domain.content.Template;
 import com.wanxiang.engine.domain.content.TextBlock;
 import com.wanxiang.engine.domain.content.WorldFact;
-import com.wanxiang.engine.entity.OwnerType;
+import com.wanxiang.engine.domain.shared.OwnerType;
 import com.wanxiang.engine.repo.MembershipRepo;
 import com.wanxiang.engine.repo.OrgKnowledgeRepo;
 import com.wanxiang.engine.repo.TemplateRepo;

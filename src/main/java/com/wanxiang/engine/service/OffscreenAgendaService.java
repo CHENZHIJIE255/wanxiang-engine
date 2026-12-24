@@ -1,13 +1,13 @@
 package com.wanxiang.engine.service;
 
-import com.wanxiang.engine.entity.ActorKind;
-import com.wanxiang.engine.entity.Control;
+import com.wanxiang.engine.domain.shared.ActorKind;
+import com.wanxiang.engine.domain.shared.Control;
 import com.wanxiang.engine.domain.event.Event;
 import com.wanxiang.engine.domain.event.EventActor;
-import com.wanxiang.engine.entity.EventRole;
+import com.wanxiang.engine.domain.shared.EventRole;
 import com.wanxiang.engine.domain.event.Memory;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.entity.Scope;
+import com.wanxiang.engine.domain.shared.Scope;
 import com.wanxiang.engine.service.store.EventStore;
 import com.wanxiang.engine.service.store.MemoryStore;
 import com.wanxiang.engine.service.prompt.PromptLabels;

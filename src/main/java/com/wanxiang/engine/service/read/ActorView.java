@@ -1,7 +1,7 @@
 package com.wanxiang.engine.service.read;
 
-import com.wanxiang.engine.entity.ActorKind;
-import com.wanxiang.engine.entity.Control;
+import com.wanxiang.engine.domain.shared.ActorKind;
+import com.wanxiang.engine.domain.shared.Control;
 import com.wanxiang.engine.service.state.ActorData;
 
 import java.util.List;

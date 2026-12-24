@@ -1,7 +1,7 @@
 package com.wanxiang.engine.service.scenario;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.entity.*;
+import com.wanxiang.engine.domain.shared.*;
 import com.wanxiang.engine.domain.arc.Arc;
 import com.wanxiang.engine.domain.arc.ArcNode;
 import com.wanxiang.engine.domain.arc.ArcClue;

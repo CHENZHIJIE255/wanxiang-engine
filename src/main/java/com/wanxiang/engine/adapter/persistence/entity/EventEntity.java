@@ -1,6 +1,6 @@
 package com.wanxiang.engine.adapter.persistence.entity;
 
-import com.wanxiang.engine.entity.Scope;
+import com.wanxiang.engine.domain.shared.Scope;
 import jakarta.persistence.*;
 import lombok.*;
 
