@@ -9,12 +9,16 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import static org.hamcrest.Matchers.*;
@@ -58,6 +62,8 @@ class ApiContractIntegrationTest {
 
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper om;
+    @Autowired ApiInfoService apiInfoService;
+    @Autowired RequestMappingHandlerMapping handlerMapping;
 
     @Test
     void healthStateAndSceneEndpointsExposeStableContractsWithRequestId() throws Exception {
@@ -137,4 +143,25 @@ class ApiContractIntegrationTest {
         assertTrue(body.contains(requestId), body);
         assertFalse(body.contains(secret), body);
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void apiIndexIsDerivedFromActualRoutesAndAllDescriptionsExist() {
+        Map<String, Object> info = apiInfoService.apiInfo();
+        Map<String, String> endpoints = (Map<String, String>) info.get("endpoints");
+        Set<String> actual = new LinkedHashSet<>();
+        handlerMapping.getHandlerMethods().keySet().forEach(requestInfo -> {
+            var methods = requestInfo.getMethodsCondition().getMethods();
+            for (String pattern : requestInfo.getPatternValues()) {
+                if (!pattern.equals("/api") && !pattern.startsWith("/api/")) continue;
+                if (pattern.equals("/api/debug") || pattern.startsWith("/api/debug/")) continue;
+                if (methods.isEmpty()) actual.add("GET " + pattern);
+                else for (RequestMethod method : methods) actual.add(method.name() + " " + pattern);
+            }
+        });
+        assertEquals(actual, endpoints.keySet(), "apiInfo endpoint index drifted from real Spring mappings");
+        assertEquals(actual, ApiInfoService.documentedKeys(), "every mapped route must have a description and no stale descriptions may remain");
+        assertTrue(endpoints.values().stream().noneMatch(String::isBlank));
+    }
+
 }
