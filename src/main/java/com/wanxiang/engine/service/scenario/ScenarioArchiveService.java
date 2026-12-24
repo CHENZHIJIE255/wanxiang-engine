@@ -11,21 +11,11 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Stream;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
-import java.util.zip.ZipOutputStream;
 
 /**
  * 剧本压缩包导入/导出：
@@ -39,10 +29,9 @@ import java.util.zip.ZipOutputStream;
 public class ScenarioArchiveService {
 
     private static final long MAX_ARCHIVE_BYTES = 20L * 1024 * 1024;
-    private static final long MAX_UNCOMPRESSED_BYTES = 100L * 1024 * 1024;
-    private static final int MAX_ENTRIES = 2000;
 
     private final ObjectMapper om;
+    private final ScenarioPackageStore packageStore;
     private final ScenarioLoader scenarioLoader;
     private final ScenarioPromptService scenarioPromptService;
     private final TurnPipeline turnPipeline;
@@ -79,8 +68,8 @@ public class ScenarioArchiveService {
 
     private byte[] exportZip(Path root) throws Exception {
         Path abs = root.toAbsolutePath().normalize();
-        if (!Files.isDirectory(abs)) throw new IllegalArgumentException("Scenario directory does not exist: " + abs);
-        return zipDirectory(abs);
+        if (!packageStore.isDirectory(abs)) throw new IllegalArgumentException("Scenario directory does not exist: " + abs);
+        return packageStore.zipDirectory(abs);
     }
 
     private Path resolveExportDir(String id) {
@@ -95,34 +84,13 @@ public class ScenarioArchiveService {
             dir = runtimePaths.scenarioDir(id);
         }
         Path abs = dir.toAbsolutePath().normalize();
-        if (!Files.isRegularFile(abs.resolve("scenario.json"))) throw new IllegalArgumentException("Scenario does not exist: " + id);
+        if (!packageStore.isRegularFile(abs.resolve("scenario.json"))) throw new IllegalArgumentException("Scenario does not exist: " + id);
         return abs;
     }
 
     /** 把剧本目录打包成 zip（相对路径，UTF-8 文件名） */
     static byte[] zipDirectory(Path root) throws Exception {
-        Path base = root.toAbsolutePath().normalize();
-        List<Path> files;
-        try (Stream<Path> walk = Files.walk(base)) {
-            files = walk.filter(Files::isRegularFile)
-                    .filter(p -> {
-                        String rel = base.relativize(p).toString().replace('\\', '/');
-                        for (String part : rel.split("/")) if (part.startsWith(".")) return false;
-                        return true;
-                    })
-                    .sorted(Comparator.comparing(p -> base.relativize(p).toString()))
-                    .toList();
-        }
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        try (ZipOutputStream zos = new ZipOutputStream(out, StandardCharsets.UTF_8)) {
-            for (Path f : files) {
-                String name = base.relativize(f).toString().replace('\\', '/');
-                zos.putNextEntry(new ZipEntry(name));
-                Files.copy(f, zos);
-                zos.closeEntry();
-            }
-        }
-        return out.toByteArray();
+        return FileScenarioPackageStore.zipDirectoryStatic(root);
     }
 
     /**
@@ -133,12 +101,12 @@ public class ScenarioArchiveService {
         if (bytes == null || bytes.length == 0) throw new IllegalArgumentException("Uploaded zip is empty");
         if (bytes.length > MAX_ARCHIVE_BYTES) throw new IllegalArgumentException("Zip exceeds the 20MB limit");
         Path libraryRoot = runtimePaths.scenariosRoot();
-        Files.createDirectories(libraryRoot);
+        packageStore.createDirectories(libraryRoot);
         Path temp = libraryRoot.resolve(".import-" + UUID.randomUUID());
-        Files.createDirectories(temp);
+        packageStore.createDirectories(temp);
         try {
-            extractZip(bytes, temp);
-            Path root = findScenarioRoot(temp);
+            packageStore.extractZip(bytes, temp);
+            Path root = packageStore.findScenarioRoot(temp);
             String name = validateScenario(root, om);
             ScenarioManifest manifest = ScenarioPackage.readManifest(root, om);
             String rawId = manifest.getScenarioId() == null ? "" : manifest.getScenarioId();
@@ -148,11 +116,11 @@ public class ScenarioArchiveService {
             return turnPipeline.withTurnLock(() -> {
                 String id = baseId;
                 int suffix = 2;
-                while (Files.exists(runtimePaths.scenarioDir(id)) || Files.exists(runtimePaths.perScenarioDir(id))) {
+                while (packageStore.exists(runtimePaths.scenarioDir(id)) || packageStore.exists(runtimePaths.perScenarioDir(id))) {
                     id = baseId + "-" + suffix++;
                 }
                 Path target = runtimePaths.scenarioDir(id);
-                Files.move(root, target);
+                packageStore.move(root, target);
                 Map<String, Object> res = new LinkedHashMap<>();
                 res.put("imported", true);
                 res.put("mode", "new");
@@ -162,7 +130,7 @@ public class ScenarioArchiveService {
                 return res;
             });
         } finally {
-            deleteTree(temp);
+            packageStore.deleteTree(temp);
         }
     }
 
@@ -176,20 +144,20 @@ public class ScenarioArchiveService {
         String activeId = runtimePaths.activeScenarioId();
         Path current = runtimePaths.activeScenarioDir();
         Path parent = current.getParent();
-        Files.createDirectories(parent);
+        packageStore.createDirectories(parent);
         Path temp = parent.resolve(".import-" + UUID.randomUUID());
-        Files.createDirectories(temp);
+        packageStore.createDirectories(temp);
         try {
-            extractZip(bytes, temp);
-            Path root = findScenarioRoot(temp);
+            packageStore.extractZip(bytes, temp);
+            Path root = packageStore.findScenarioRoot(temp);
             String scenarioName = validateScenario(root, om);
 
             return turnPipeline.withTurnLock(() -> {
                 Path backup = parent.resolve("." + current.getFileName() + "-backup-" + System.currentTimeMillis());
-                boolean hadCurrent = Files.exists(current);
-                if (hadCurrent) Files.move(current, backup);
+                boolean hadCurrent = packageStore.exists(current);
+                if (hadCurrent) packageStore.move(current, backup);
                 try {
-                    Files.move(root, current);
+                    packageStore.move(root, current);
                     scenarioLoader.reloadFrom(current);
                     runtimePaths.setActive(activeId, current);
                     scenarioPromptService.reload();
@@ -197,7 +165,7 @@ public class ScenarioArchiveService {
                     turnPipeline.resetRuntimeArtifacts();
                     turnPipeline.resetSnapshotsAndCaptureCurrent();
                     turnSnapshotService.exportPlayState(runtimePaths.playStateDir());
-                    if (hadCurrent) deleteTree(backup);
+                    if (hadCurrent) packageStore.deleteTree(backup);
                     Map<String, Object> res = new LinkedHashMap<>();
                     res.put("imported", true);
                     res.put("mode", "replace");
@@ -209,8 +177,8 @@ public class ScenarioArchiveService {
                     return res;
                 } catch (Exception e) {
                     try {
-                        if (Files.exists(current)) deleteTree(current);
-                        if (hadCurrent && Files.exists(backup)) Files.move(backup, current);
+                        if (packageStore.exists(current)) packageStore.deleteTree(current);
+                        if (hadCurrent && packageStore.exists(backup)) packageStore.move(backup, current);
                     } catch (Exception restoreErr) {
                         log.error("恢复导入前剧本目录失败：{}", restoreErr.getMessage());
                     }
@@ -218,58 +186,18 @@ public class ScenarioArchiveService {
                 }
             });
         } finally {
-            deleteTree(temp);
+            packageStore.deleteTree(temp);
         }
     }
 
     /** 安全解压：拒绝 ../、绝对路径、盘符路径、超大文件与过多条目 */
     static void extractZip(byte[] bytes, Path target) throws Exception {
-        Path base = target.toAbsolutePath().normalize();
-        Files.createDirectories(base);
-        int entries = 0;
-        long total = 0;
-        byte[] buf = new byte[8192];
-        try (ZipInputStream zis = new ZipInputStream(new ByteArrayInputStream(bytes), StandardCharsets.UTF_8)) {
-            ZipEntry entry;
-            while ((entry = zis.getNextEntry()) != null) {
-                if (++entries > MAX_ENTRIES) throw new IllegalArgumentException("Zip contains too many entries (limit " + MAX_ENTRIES + ")");
-                String raw = entry.getName().replace('\\', '/');
-                if (raw.isBlank() || raw.startsWith("__MACOSX/") || raw.endsWith("/.DS_Store") || raw.equals(".DS_Store")) continue;
-                if (raw.startsWith("/") || raw.matches("^[A-Za-z]:.*") || raw.equals("..") || raw.startsWith("../")
-                        || raw.contains("/../") || raw.contains("/..")) {
-                    throw new IllegalArgumentException("Zip contains an invalid path: " + entry.getName());
-                }
-                Path out = base.resolve(raw).normalize();
-                if (!out.startsWith(base)) throw new IllegalArgumentException("Zip contains an out-of-bounds path: " + entry.getName());
-                if (entry.isDirectory()) {
-                    Files.createDirectories(out);
-                    continue;
-                }
-                Files.createDirectories(out.getParent());
-                if (entry.getSize() > MAX_UNCOMPRESSED_BYTES) throw new IllegalArgumentException("Zip entry is too large: " + entry.getName());
-                try (java.io.OutputStream os = Files.newOutputStream(out)) {
-                    int n;
-                    while ((n = zis.read(buf)) > 0) {
-                        total += n;
-                        if (total > MAX_UNCOMPRESSED_BYTES) throw new IllegalArgumentException("Uncompressed zip exceeds the 100MB limit");
-                        os.write(buf, 0, n);
-                    }
-                }
-            }
-        }
+        FileScenarioPackageStore.extractZipStatic(bytes, target);
     }
 
     /** 支持 scenario.json 在 zip 根目录，或包在唯一一层顶级目录中 */
     static Path findScenarioRoot(Path temp) throws Exception {
-        if (Files.exists(temp.resolve("scenario.json"))) return temp;
-        List<Path> dirs = new ArrayList<>();
-        try (Stream<Path> list = Files.list(temp)) {
-            list.filter(Files::isDirectory)
-                    .filter(p -> !p.getFileName().toString().equals("__MACOSX"))
-                    .forEach(dirs::add);
-        }
-        if (dirs.size() == 1 && Files.exists(dirs.get(0).resolve("scenario.json"))) return dirs.get(0);
-        throw new IllegalArgumentException("scenario.json not found in zip (root or single top-level folder is supported)");
+        return FileScenarioPackageStore.findScenarioRootStatic(temp);
     }
 
     /** 导入前完整性校验：使用统一的 ScenarioValidator（入口/引用/ID 唯一性/字段长度/路径） */
@@ -281,14 +209,5 @@ public class ScenarioArchiveService {
         ScenarioManifest manifest = ScenarioPackage.readManifest(root, om);
         String name = manifest.getName() == null ? "" : manifest.getName();
         return name.isBlank() ? "未命名剧本" : name;
-    }
-
-    private static void deleteTree(Path path) {
-        if (path == null || !Files.exists(path)) return;
-        try (Stream<Path> walk = Files.walk(path)) {
-            walk.sorted(Comparator.reverseOrder()).forEach(p -> {
-                try { Files.deleteIfExists(p); } catch (Exception ignored) { }
-            });
-        } catch (Exception ignored) { }
     }
 }

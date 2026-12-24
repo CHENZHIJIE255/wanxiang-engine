@@ -10,14 +10,12 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Stream;
 
 /**
  * 剧本门户列表：只读取各剧本 manifest、支线结构和存档摘要，不加载完整剧本文本到内存。
@@ -28,6 +26,7 @@ import java.util.stream.Stream;
 public class ScenarioLibraryService {
 
     private final ScenarioRuntimePaths runtimePaths;
+    private final ScenarioPackageStore packageStore;
     private final ObjectMapper om;
     private final SaveStateReader saveStateReader;
 
@@ -35,7 +34,7 @@ public class ScenarioLibraryService {
         LinkedHashSet<String> ids = new LinkedHashSet<>(runtimePaths.listLibraryIds());
         String activeId = runtimePaths.activeScenarioId();
         Path activeDir = runtimePaths.activeScenarioDirOrNull();
-        if (activeId != null && activeDir != null && Files.isRegularFile(activeDir.resolve("scenario.json"))) {
+        if (activeId != null && activeDir != null && packageStore.isRegularFile(activeDir.resolve("scenario.json"))) {
             ids.add(activeId); // 兼容 wanxiang.scenario-dir 指向剧本库外部的单测/旧配置
         }
         List<Map<String, Object>> out = new ArrayList<>();
@@ -53,7 +52,7 @@ public class ScenarioLibraryService {
         Map<String, Object> item = new LinkedHashMap<>();
         item.put("id", id);
         Path dir = resolveDir(id);
-        if (dir == null || !Files.isRegularFile(dir.resolve("scenario.json"))) {
+        if (dir == null || !packageStore.isRegularFile(dir.resolve("scenario.json"))) {
             item.put("name", id);
             item.put("description", "");
             item.put("playable", false);
@@ -125,9 +124,9 @@ public class ScenarioLibraryService {
 
     private Map<String, Object> readSaveMeta(String id) {
         Path meta = runtimePaths.playStateDir(id).resolve("meta.json");
-        if (!Files.isRegularFile(meta)) return null;
+        if (!packageStore.isRegularFile(meta)) return null;
         try {
-            Map<?, ?> j = om.readValue(meta.toFile(), Map.class);
+            Map<?, ?> j = packageStore.readJsonMap(meta);
             Map<String, Object> save = new LinkedHashMap<>();
             save.put("turnNo", num(j.get("turnNo"), 0));
             save.put("day", num(j.get("day"), 1));
@@ -157,20 +156,20 @@ public class ScenarioLibraryService {
     private int[] countStructure(Path root) {
         int characters = 0, arcs = 0, nodes = 0, endings = 0;
         Path charsDir = root.resolve("characters");
-        if (Files.isDirectory(charsDir)) {
-            try (Stream<Path> dirs = Files.list(charsDir)) {
-                for (Path d : dirs.filter(Files::isDirectory).toList()) {
+        if (packageStore.isDirectory(charsDir)) {
+            try {
+                for (Path d : packageStore.listDirectories(charsDir)) {
                     String name = d.getFileName().toString();
                     if (name.startsWith(".")) continue;
-                    if (Files.isRegularFile(d.resolve("public.json")) || Files.isRegularFile(d.resolve("card.json"))) characters++;
+                    if (packageStore.isRegularFile(d.resolve("public.json")) || packageStore.isRegularFile(d.resolve("card.json"))) characters++;
                 }
             } catch (Exception ignored) { }
         }
         Path arcsDir = root.resolve("arcs");
-        if (Files.isDirectory(arcsDir)) {
-            try (Stream<Path> dirs = Files.list(arcsDir)) {
-                for (Path d : dirs.filter(Files::isDirectory).toList()) {
-                    if (!Files.isRegularFile(d.resolve("arc.json"))) continue;
+        if (packageStore.isDirectory(arcsDir)) {
+            try {
+                for (Path d : packageStore.listDirectories(arcsDir)) {
+                    if (!packageStore.isRegularFile(d.resolve("arc.json"))) continue;
                     arcs++;
                     try {
                         ArcDef arc = ScenarioPackage.readArc(d, om);
