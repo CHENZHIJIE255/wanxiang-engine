@@ -2,7 +2,7 @@ package com.wanxiang.engine.service;
 
 import com.wanxiang.engine.entity.Arc;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.repo.ArcRepo;
+import com.wanxiang.engine.service.store.ArcStore;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
@@ -42,9 +42,9 @@ class EndingRulesTest {
                         Map.of("npc", "ThreatB", "in", List.of("captured", "dead"))))));
         Arc arc = Arc.builder().id(ARC_ID).title("Test").cause("cause").truth("truth")
                 .status("ACTIVE").data(data).build();
-        ArcRepo arcRepo = mock(ArcRepo.class);
-        when(arcRepo.findById(ARC_ID)).thenReturn(Optional.of(arc));
-        return new EndingResolver(arcRepo);
+        ArcStore arcStore = mock(ArcStore.class);
+        when(arcStore.findArcById(ARC_ID)).thenReturn(Optional.of(arc));
+        return new EndingResolver(arcStore);
     }
 
     private SaveState st(Map<String, Object> data) {
@@ -103,9 +103,9 @@ class EndingRulesTest {
                         "evidenceAll", List.of(List.of("brief", "box"), List.of("deliver", "hand")))))));
         Arc arc = Arc.builder().id("arc_ev").title("Test").cause("cause").truth("truth")
                 .status("ACTIVE").data(data).build();
-        ArcRepo arcRepo = mock(ArcRepo.class);
-        when(arcRepo.findById("arc_ev")).thenReturn(Optional.of(arc));
-        EndingResolver r = new EndingResolver(arcRepo);
+        ArcStore arcStore = mock(ArcStore.class);
+        when(arcStore.findArcById("arc_ev")).thenReturn(Optional.of(arc));
+        EndingResolver r = new EndingResolver(arcStore);
         assertTrue(r.supportedFlags("arc_ev", List.of("flag_ev"), "player took the brief and handed it over").contains("flag_ev"));
         assertFalse(r.supportedFlags("arc_ev", List.of("flag_ev"), "player filled out paperwork").contains("flag_ev"));
         assertTrue(r.supportedFlags("arc_ev", List.of("other_flag"), "").contains("other_flag"));

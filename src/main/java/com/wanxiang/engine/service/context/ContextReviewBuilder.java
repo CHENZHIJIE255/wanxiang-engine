@@ -7,7 +7,7 @@ import com.wanxiang.engine.domain.state.SaveState;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.entity.*;
-import com.wanxiang.engine.repo.ArcNodeRepo;
+import com.wanxiang.engine.service.store.ArcStore;
 import com.wanxiang.engine.service.PartyStateService;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
 import com.wanxiang.engine.service.prompt.PromptLabels;
@@ -28,7 +28,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class ContextReviewBuilder {
 
-    private final ArcNodeRepo arcNodeRepo;
+    private final ArcStore arcStore;
     private final ActorReader actorReader;
     private final ObjectMapper om;
     private final PartyStateService partyStateService;
@@ -40,7 +40,7 @@ public class ContextReviewBuilder {
         String protagonist = blockBuilder.nameOf(st.getPlayerId());
         String arcId = data.activeArc();
         int ord = data.nodeOrd();
-        List<ArcNode> nodes = arcNodeRepo.findByArcIdOrderByOrdAsc(arcId);
+        List<ArcNode> nodes = arcStore.findNodesByArcIdOrderByOrdAsc(arcId);
         StringBuilder sb = new StringBuilder();
         sb.append(PromptLabels.get("context_builder.008")).append(protagonist).append(PromptLabels.get("context_builder.041")).append(playerInput).append("\n");
         sb.append(PromptLabels.get("context_builder.073")).append(narration).append(PromptLabels.get("context_builder.074"));
@@ -143,7 +143,7 @@ public class ContextReviewBuilder {
         String protagonist = blockBuilder.nameOf(st.getPlayerId());
         String arcId = data.activeArc();
         int ord = data.nodeOrd();
-        List<ArcNode> nodes = arcNodeRepo.findByArcIdOrderByOrdAsc(arcId);
+        List<ArcNode> nodes = arcStore.findNodesByArcIdOrderByOrdAsc(arcId);
         StringBuilder sb = new StringBuilder();
         appendReviewActionAndGmOutput(sb, protagonist, playerInput, narration, options);
         if (facts != null && facts.isArray()) {

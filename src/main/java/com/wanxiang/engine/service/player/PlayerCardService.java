@@ -13,9 +13,9 @@ import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.TextBlock;
 import com.wanxiang.engine.entity.TruthValue;
 import com.wanxiang.engine.service.store.ActorStore;
-import com.wanxiang.engine.repo.BeliefRepo;
+import com.wanxiang.engine.service.store.BeliefStore;
 import com.wanxiang.engine.service.store.SaveStateStore;
-import com.wanxiang.engine.repo.TextBlockRepo;
+import com.wanxiang.engine.service.store.ScenarioContentStore;
 import com.wanxiang.engine.service.IdGen;
 import com.wanxiang.engine.service.character.CharacterDataSupport;
 import com.wanxiang.engine.service.coordination.ApplicationCoordinator;
@@ -45,8 +45,8 @@ public class PlayerCardService {
 
     private final ObjectMapper om;
     private final ActorStore actorStore;
-    private final TextBlockRepo textBlockRepo;
-    private final BeliefRepo beliefRepo;
+    private final ScenarioContentStore contentStore;
+    private final BeliefStore beliefStore;
     private final SaveStateStore saveStateStore;
     private final IdGen idGen;
     private final TurnSnapshotService turnSnapshotService;
@@ -128,7 +128,7 @@ public class PlayerCardService {
 
         String persona = PlayerCardValidationService.str(req, "persona", "");
         if (persona.isBlank()) {
-            TextBlock oldPersona = textBlockRepo.findByOwnerIdAndField(playerId, "persona").orElse(null);
+            TextBlock oldPersona = contentStore.findTextBlockByOwnerIdAndField(playerId, "persona").orElse(null);
             persona = oldPersona == null ? "" : oldPersona.getContent();
             if (persona.isBlank()) persona = "# " + name + "\n\n" + role + "\n";
         }
@@ -550,9 +550,9 @@ public class PlayerCardService {
     }
 
     private void saveBeliefs(String holderId, List<Map<String, Object>> beliefs) {
-        for (Belief old : beliefRepo.findByHolderId(holderId)) beliefRepo.delete(old);
+        for (Belief old : beliefStore.findByHolderId(holderId)) beliefStore.delete(old);
         for (Map<String, Object> b : beliefs) {
-            beliefRepo.save(Belief.builder().id(idGen.next("b")).holderId(holderId)
+            beliefStore.save(Belief.builder().id(idGen.next("b")).holderId(holderId)
                     .text(String.valueOf(b.get("text")))
                     .layer(BeliefLayer.valueOf(String.valueOf(b.get("layer"))))
                     .certainty(((Number) b.get("certainty")).doubleValue())
@@ -595,9 +595,9 @@ public class PlayerCardService {
 
         if (!customId.isBlank()) {
             for (String field : List.of("persona", "examples", "secrets")) {
-                textBlockRepo.findByOwnerIdAndField(customId, field).ifPresent(textBlockRepo::delete);
+                contentStore.findTextBlockByOwnerIdAndField(customId, field).ifPresent(contentStore::deleteTextBlock);
             }
-            for (Belief b : beliefRepo.findByHolderId(customId)) beliefRepo.delete(b);
+            for (Belief b : beliefStore.findByHolderId(customId)) beliefStore.delete(b);
             actorStore.findById(customId).ifPresent(actorStore::delete);
             overrideWriter.deleteTree(PlayerCardOverrideWriter.characterOverrideDir(overrideRoot, customId));
         }

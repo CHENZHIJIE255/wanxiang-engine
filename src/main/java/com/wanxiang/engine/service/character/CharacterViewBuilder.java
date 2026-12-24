@@ -9,10 +9,9 @@ import com.wanxiang.engine.domain.event.Memory;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.Template;
 import com.wanxiang.engine.entity.TextBlock;
-import com.wanxiang.engine.repo.ArcNodeRepo;
+import com.wanxiang.engine.service.store.ArcStore;
 import com.wanxiang.engine.service.store.MemoryStore;
-import com.wanxiang.engine.repo.TemplateRepo;
-import com.wanxiang.engine.repo.TextBlockRepo;
+import com.wanxiang.engine.service.store.ScenarioContentStore;
 import com.wanxiang.engine.service.PrivateMessageService;
 import com.wanxiang.engine.service.StateData;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
@@ -49,9 +48,8 @@ public class CharacterViewBuilder {
     private final ObserverTextSanitizer observerTextSanitizer;
     private final CharacterMemoryViewBuilder memoryViewBuilder;
     private final ActorReader actorReader;
-    private final TextBlockRepo textBlockRepo;
-    private final ArcNodeRepo arcNodeRepo;
-    private final TemplateRepo templateRepo;
+    private final ArcStore arcStore;
+    private final ScenarioContentStore contentStore;
     private final CharacterGoalService characterGoalService;
     private final SecretClaimService secretClaimService;
     private final PrivateMessageService privateMessageService;
@@ -145,9 +143,9 @@ public class CharacterViewBuilder {
         // 自己的私密设定（来自 secret.json → Actor.data / TextBlock）
         ActorData observerData = ActorData.of(observer);
         view.put("persona", sanitizeForObserver(st, observer,
-                textBlockRepo.findByOwnerIdAndField(observerId, "persona").map(TextBlock::getContent).orElse("")));
+                contentStore.findTextBlockByOwnerIdAndField(observerId, "persona").map(TextBlock::getContent).orElse("")));
         view.put("examples", sanitizeForObserver(st, observer,
-                textBlockRepo.findByOwnerIdAndField(observerId, "examples").map(TextBlock::getContent).orElse("")));
+                contentStore.findTextBlockByOwnerIdAndField(observerId, "examples").map(TextBlock::getContent).orElse("")));
         view.putAll(observerData.cardFields());
         // 角色绑定的文化/出身模板（路人卡多模板：美国人/德国人/英国人等由剧本 templates 数据决定）
         List<Map<String, Object>> templates = templatesFor(st, observer);
@@ -381,7 +379,7 @@ public class CharacterViewBuilder {
         if (!last.isBlank()) return last;
         String arcId = data.activeArc();
         int ord = data.nodeOrd();
-        List<ArcNode> nodes = arcNodeRepo.findByArcIdOrderByOrdAsc(arcId);
+        List<ArcNode> nodes = arcStore.findNodesByArcIdOrderByOrdAsc(arcId);
         if (ord < nodes.size()) return nodes.get(ord).getScene();
         return "";
     }
@@ -441,7 +439,7 @@ public class CharacterViewBuilder {
         }
         List<Map<String, Object>> out = new ArrayList<>();
         for (String id : ids) {
-            Template t = templateRepo.findById(id).orElse(null);
+            Template t = contentStore.findTemplateById(id).orElse(null);
             if (t == null) continue;
             Map<String, Object> data = t.getData() == null ? Map.of() : t.getData();
             Map<String, Object> item = new LinkedHashMap<>();

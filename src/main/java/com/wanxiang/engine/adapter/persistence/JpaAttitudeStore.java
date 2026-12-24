@@ -26,6 +26,17 @@ public class JpaAttitudeStore implements AttitudeStore {
     }
 
     @Override
+    public List<Attitude> findByObserverIdAndTargetId(String observerId, String targetId) {
+        if (observerId == null || observerId.isBlank() || targetId == null || targetId.isBlank()) return List.of();
+        return attitudeRepo.findByObserverIdAndTargetId(observerId, targetId);
+    }
+
+    @Override
+    public Attitude save(Attitude attitude) {
+        return attitudeRepo.save(attitude);
+    }
+
+    @Override
     public void delete(Attitude attitude) {
         attitudeRepo.delete(attitude);
     }

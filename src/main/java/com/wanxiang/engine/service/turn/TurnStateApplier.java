@@ -12,8 +12,8 @@ import com.wanxiang.engine.domain.event.Memory;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.Scope;
 import com.wanxiang.engine.entity.TruthValue;
-import com.wanxiang.engine.repo.AttitudeRepo;
-import com.wanxiang.engine.repo.BeliefRepo;
+import com.wanxiang.engine.service.store.AttitudeStore;
+import com.wanxiang.engine.service.store.BeliefStore;
 import com.wanxiang.engine.service.FactTextPolicy;
 import com.wanxiang.engine.service.IdGen;
 import com.wanxiang.engine.service.MemoryMetadataService;
@@ -44,8 +44,8 @@ public class TurnStateApplier {
 
     private final EventStore eventStore;
     private final MemoryStore memoryStore;
-    private final AttitudeRepo attitudeRepo;
-    private final BeliefRepo beliefRepo;
+    private final AttitudeStore attitudeStore;
+    private final BeliefStore beliefStore;
     private final IdGen idGen;
     private final ActorReader actorReader;
     private final MemoryMetadataService memoryMetadataService;
@@ -213,7 +213,7 @@ public class TurnStateApplier {
             String id = actorReader.find(en.getKey()).map(ActorView::id).orElse(null);
             double dv = en.getValue().asDouble(0);
             if (id != null && dv != 0) {
-                attitudeRepo.save(Attitude.builder().id(idGen.next("a"))
+                attitudeStore.save(Attitude.builder().id(idGen.next("a"))
                         .observerId(id).targetId(st.getPlayerId()).deed(deed)
                         .sentiment(dv).confidence(1.0).source(PromptLabels.get("turn_state_applier.004")).day(st.getDay()).build());
             }
@@ -325,19 +325,19 @@ public class TurnStateApplier {
             if (holder == null) holder = st.getPlayerId();
             String text = u.path("text").asText("");
             if (text.isBlank()) continue;
-            List<Belief> exist = beliefRepo.findByHolderId(holder);
+            List<Belief> exist = beliefStore.findByHolderId(holder);
             Belief found = exist.stream().filter(b -> b.getText().equals(text)).findFirst().orElse(null);
             double cert = u.path("certainty").asDouble(0.8);
             if (found != null) {
                 found.setCertainty(cert);
                 String tv = u.path("truth").asText("");
                 if (tv.equals("TRUE") || tv.equals("FALSE") || tv.equals("UNKNOWN")) found.setTruthValue(TruthValue.valueOf(tv));
-                beliefRepo.save(found);
+                beliefStore.save(found);
             } else {
                 TruthValue tv = TruthValue.UNKNOWN;
                 String t = u.path("truth").asText("");
                 if (t.equals("TRUE") || t.equals("FALSE")) tv = TruthValue.valueOf(t);
-                beliefRepo.save(Belief.builder().id(idGen.next("b")).holderId(holder).text(text)
+                beliefStore.save(Belief.builder().id(idGen.next("b")).holderId(holder).text(text)
                         .layer(BeliefLayer.CURRENT).certainty(cert).truthValue(tv).source(PromptLabels.get("turn_state_applier.004")).falsifiable(true).build());
             }
         }

@@ -22,9 +22,13 @@ public interface ScenarioContentStore {
 
     void deleteAllTemplates();
 
+    List<Membership> findMembershipsByActorId(String actorId);
+
     Membership saveMembership(Membership membership);
 
     void deleteAllMemberships();
+
+    List<OrgKnowledge> findOrgKnowledgeByOrgIdAndMinClearanceLessThanEqual(String orgId, int clearance);
 
     OrgKnowledge saveOrgKnowledge(OrgKnowledge knowledge);
 

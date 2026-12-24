@@ -55,6 +55,12 @@ public class JpaScenarioContentStore implements ScenarioContentStore {
     }
 
     @Override
+    public List<Membership> findMembershipsByActorId(String actorId) {
+        if (actorId == null || actorId.isBlank()) return List.of();
+        return membershipRepo.findByActorId(actorId);
+    }
+
+    @Override
     public Membership saveMembership(Membership membership) {
         return membershipRepo.save(membership);
     }
@@ -62,6 +68,12 @@ public class JpaScenarioContentStore implements ScenarioContentStore {
     @Override
     public void deleteAllMemberships() {
         membershipRepo.deleteAll();
+    }
+
+    @Override
+    public List<OrgKnowledge> findOrgKnowledgeByOrgIdAndMinClearanceLessThanEqual(String orgId, int clearance) {
+        if (orgId == null || orgId.isBlank()) return List.of();
+        return orgKnowledgeRepo.findByOrgIdAndMinClearanceLessThanEqual(orgId, clearance);
     }
 
     @Override

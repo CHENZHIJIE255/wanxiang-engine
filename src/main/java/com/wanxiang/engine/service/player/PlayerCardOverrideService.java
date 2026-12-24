@@ -13,9 +13,9 @@ import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.TextBlock;
 import com.wanxiang.engine.entity.TruthValue;
 import com.wanxiang.engine.service.store.ActorStore;
-import com.wanxiang.engine.repo.BeliefRepo;
+import com.wanxiang.engine.service.store.BeliefStore;
 import com.wanxiang.engine.service.store.SaveStateStore;
-import com.wanxiang.engine.repo.TextBlockRepo;
+import com.wanxiang.engine.service.store.ScenarioContentStore;
 import com.wanxiang.engine.scenario.CharacterDef;
 import com.wanxiang.engine.service.IdGen;
 import com.wanxiang.engine.service.character.CharacterDataSupport;
@@ -51,8 +51,8 @@ public class PlayerCardOverrideService {
     private final ObjectMapper om;
     private final ScenarioRuntimePaths runtimePaths;
     private final ActorStore actorStore;
-    private final BeliefRepo beliefRepo;
-    private final TextBlockRepo textBlockRepo;
+    private final BeliefStore beliefStore;
+    private final ScenarioContentStore contentStore;
     private final SaveStateStore saveStateStore;
     private final IdGen idGen;
     private final FileStore fileStore;
@@ -140,10 +140,10 @@ public class PlayerCardOverrideService {
             upsertTextBlock(actorId, "examples", str(secData.get("examples")), false);
             upsertTextBlock(actorId, "secrets", joinedSecrets(sec.getData()), true);
             if (rebuiltOverrideActor && sec.getBeliefs() != null && !sec.getBeliefs().isEmpty()
-                    && beliefRepo.findByHolderId(actorId).isEmpty()) {
+                    && beliefStore.findByHolderId(actorId).isEmpty()) {
                 for (CharacterDef.BeliefDef b : sec.getBeliefs()) {
                     if (b == null || b.getText() == null || b.getText().isBlank()) continue;
-                    beliefRepo.save(Belief.builder().id(idGen.next("b")).holderId(actorId)
+                    beliefStore.save(Belief.builder().id(idGen.next("b")).holderId(actorId)
                             .text(b.getText())
                             .layer(BeliefLayer.valueOf(b.getLayer() == null || b.getLayer().isBlank() ? "CURRENT" : b.getLayer()))
                             .certainty(b.getCertainty())
@@ -292,18 +292,18 @@ public class PlayerCardOverrideService {
     }
 
     private void upsertTextBlock(String ownerId, String field, String content, boolean gmOnly) {
-        TextBlock tb = textBlockRepo.findByOwnerIdAndField(ownerId, field).orElse(null);
+        TextBlock tb = contentStore.findTextBlockByOwnerIdAndField(ownerId, field).orElse(null);
         if (content == null || content.isBlank()) {
-            if (tb != null) textBlockRepo.delete(tb);
+            if (tb != null) contentStore.deleteTextBlock(tb);
             return;
         }
         if (tb == null) {
-            textBlockRepo.save(TextBlock.builder().id(idGen.next("tb")).ownerType(OwnerType.ACTOR)
+            contentStore.saveTextBlock(TextBlock.builder().id(idGen.next("tb")).ownerType(OwnerType.ACTOR)
                     .ownerId(ownerId).field(field).content(content).gmOnly(gmOnly).build());
         } else if (!content.equals(tb.getContent()) || tb.isGmOnly() != gmOnly) {
             tb.setContent(content);
             tb.setGmOnly(gmOnly);
-            textBlockRepo.save(tb);
+            contentStore.saveTextBlock(tb);
         }
     }
 

@@ -6,12 +6,11 @@ import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.Membership;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.TextBlock;
-import com.wanxiang.engine.repo.ArcClueRepo;
-import com.wanxiang.engine.repo.BeliefRepo;
-import com.wanxiang.engine.repo.MembershipRepo;
+import com.wanxiang.engine.service.store.ArcStore;
+import com.wanxiang.engine.service.store.BeliefStore;
 import com.wanxiang.engine.service.store.MemoryStore;
+import com.wanxiang.engine.service.store.ScenarioContentStore;
 import com.wanxiang.engine.service.store.SaveStateStore;
-import com.wanxiang.engine.repo.TextBlockRepo;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
@@ -42,11 +41,10 @@ public class RegionCodexService {
 
     private final ActorReader actorReader;
     private final SaveStateStore saveStateStore;
-    private final MembershipRepo membershipRepo;
-    private final BeliefRepo beliefRepo;
-    private final ArcClueRepo arcClueRepo;
+    private final ScenarioContentStore contentStore;
+    private final BeliefStore beliefStore;
+    private final ArcStore arcStore;
     private final MemoryStore memoryStore;
-    private final TextBlockRepo textBlockRepo;
     private final ActorLocationService actorLocationService;
     private final KnowledgeService knowledgeService;
 
@@ -123,7 +121,7 @@ public class RegionCodexService {
         String playerId = st == null || st.getPlayerId() == null ? "" : st.getPlayerId();
         Map<String, String> ownRoles = new LinkedHashMap<>();
         if (!playerId.isBlank()) {
-            for (Membership m : membershipRepo.findByActorId(playerId)) {
+            for (Membership m : contentStore.findMembershipsByActorId(playerId)) {
                 if (m.getOrgId() != null && !m.getOrgId().isBlank()) {
                     ownRoles.put(m.getOrgId(), m.getRole() == null ? "" : m.getRole());
                 }
@@ -174,7 +172,7 @@ public class RegionCodexService {
             String worldItem = widObj == null ? "" : String.valueOf(widObj).trim();
             if (!worldItem.isEmpty()) {
                 rec.put("worldItem", worldItem);
-                String doc = textBlockRepo.findByOwnerIdAndField("i_" + worldItem, "lore")
+                String doc = contentStore.findTextBlockByOwnerIdAndField("i_" + worldItem, "lore")
                         .map(TextBlock::getContent).orElse("");
                 if (!doc.isBlank()) {
                     String text = doc.replaceAll("\\r", "").trim();
@@ -238,12 +236,12 @@ public class RegionCodexService {
         texts.addAll(data.facts());
         String arcId = data.activeArc();
         if (!arcId.isBlank()) {
-            arcClueRepo.findByArcId(arcId).stream().filter(c -> c.isUnlocked()).forEach(c -> {
+            arcStore.findCluesByArcId(arcId).stream().filter(c -> c.isUnlocked()).forEach(c -> {
                 if (c.getContent() != null) texts.add(c.getContent());
             });
         }
         if (!playerId.isBlank()) {
-            for (Belief b : beliefRepo.findByHolderId(playerId)) {
+            for (Belief b : beliefStore.findByHolderId(playerId)) {
                 if (b.getText() != null) texts.add(b.getText());
             }
             memoryStore.findByActorIdOrderBySalienceDesc(playerId).forEach(m -> {

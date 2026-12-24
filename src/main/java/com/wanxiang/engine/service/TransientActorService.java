@@ -7,7 +7,7 @@ import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.Template;
 import com.wanxiang.engine.service.store.ActorStore;
-import com.wanxiang.engine.repo.TemplateRepo;
+import com.wanxiang.engine.service.store.ScenarioContentStore;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.state.ActorData;
@@ -34,7 +34,7 @@ import java.util.Set;
 public class TransientActorService {
 
     private final ActorStore actorStore;
-    private final TemplateRepo templateRepo;
+    private final ScenarioContentStore contentStore;
     private final IdGen idGen;
     private final ActorReader actorReader;
 
@@ -113,7 +113,7 @@ public class TransientActorService {
     /** 所有可用作临时角色的基类模板（由剧本模板数据里的 transientBase=true 标记，不写死 id），按 id 排序保证确定性 */
     public List<Template> transientTemplates() {
         List<Template> list = new ArrayList<>();
-        for (Template t : templateRepo.findAll()) {
+        for (Template t : contentStore.findAllTemplates()) {
             if (isTransientBase(t)) list.add(t);
         }
         list.sort(Comparator.comparing(t -> t.getId() == null ? "" : t.getId()));

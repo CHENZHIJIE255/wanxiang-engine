@@ -6,10 +6,8 @@ import com.wanxiang.engine.domain.state.SaveState;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.wanxiang.engine.entity.*;
-import com.wanxiang.engine.repo.ArcNodeRepo;
-import com.wanxiang.engine.repo.ArcRepo;
-import com.wanxiang.engine.repo.TextBlockRepo;
-import com.wanxiang.engine.repo.WorldFactRepo;
+import com.wanxiang.engine.service.store.ArcStore;
+import com.wanxiang.engine.service.store.ScenarioContentStore;
 import com.wanxiang.engine.service.FactTextPolicy;
 import com.wanxiang.engine.service.NpcStatusService;
 import com.wanxiang.engine.service.RegionHierarchy;
@@ -38,11 +36,9 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class ContextBlockBuilder {
 
-    private final ArcNodeRepo arcNodeRepo;
-    private final ArcRepo arcRepo;
-    private final WorldFactRepo worldFactRepo;
+    private final ArcStore arcStore;
+    private final ScenarioContentStore contentStore;
     private final ActorReader actorReader;
-    private final TextBlockRepo textBlockRepo;
     private final KnowledgeService knowledgeService;
     private final NpcStatusService npcStatusService;
     private final TransientActorService transientActorService;
@@ -83,7 +79,7 @@ public class ContextBlockBuilder {
     }
 
     String regionLore(ActorView region) {
-        var tb = textBlockRepo.findByOwnerIdAndField(region.id(), "lore");
+        var tb = contentStore.findTextBlockByOwnerIdAndField(region.id(), "lore");
         if (tb.isPresent() && tb.get().getContent() != null && !tb.get().getContent().isBlank()) {
             return tb.get().getContent();
         }
@@ -121,7 +117,7 @@ public class ContextBlockBuilder {
     /** 从结局规则表里抽出需要记录员登记的关键 flag 及其说明 */
     String flagHints(SaveState st) {
         String arcId = SaveStateData.of(st).activeArc();
-        Arc arc = arcRepo.findById(arcId).orElse(null);
+        Arc arc = arcStore.findArcById(arcId).orElse(null);
         if (arc == null) return "";
         List<Map<String, Object>> endings = ArcData.of(arc).endings();
         if (endings.isEmpty()) return "";
@@ -150,7 +146,7 @@ public class ContextBlockBuilder {
     String threatBlock(SaveState st, Map<?, ?> status) {
         SaveStateData data = SaveStateData.of(st);
         String arcId = data.activeArc();
-        Arc arc = arcRepo.findById(arcId).orElse(null);
+        Arc arc = arcStore.findArcById(arcId).orElse(null);
         if (arc == null) return "";
         List<Map<String, Object>> list = ArcData.of(arc).threats();
         if (list.isEmpty()) return "";
@@ -183,11 +179,11 @@ public class ContextBlockBuilder {
         SaveStateData data = SaveStateData.of(st);
         String arcId = data.activeArc();
         int ord = data.nodeOrd();
-        List<ArcNode> nodes = arcNodeRepo.findByArcIdOrderByOrdAsc(arcId);
+        List<ArcNode> nodes = arcStore.findNodesByArcIdOrderByOrdAsc(arcId);
         List<String> passedIds = new ArrayList<>();
         for (int i = 0; i < Math.min(ord + 1, nodes.size()); i++) passedIds.add(nodes.get(i).getId());
         StringBuilder locked = new StringBuilder();
-        for (WorldFact f : worldFactRepo.findAll()) {
+        for (WorldFact f : contentStore.findAllWorldFacts()) {
             String lk = f.getLockedUntil();
             if (lk != null && !passedIds.contains(lk)) locked.append("- ").append(f.getText()).append("\n");
         }
@@ -260,7 +256,7 @@ public class ContextBlockBuilder {
         if (!constraints.isEmpty()) {
             sb.append(PromptLabels.get("context_builder.113")).append(String.join(PromptLabels.get("context_builder.047"), constraints)).append("\n");
         }
-        textBlockRepo.findByOwnerIdAndField(p.id(), "persona").ifPresent(tb -> {
+        contentStore.findTextBlockByOwnerIdAndField(p.id(), "persona").ifPresent(tb -> {
             String t = tb.getContent().replaceAll("\\s+", " ").trim();
             if (t.length() > 300) t = t.substring(0, 300) + PromptLabels.get("context_builder.006");
             sb.append(PromptLabels.get("context_builder.114")).append(t).append("\n");

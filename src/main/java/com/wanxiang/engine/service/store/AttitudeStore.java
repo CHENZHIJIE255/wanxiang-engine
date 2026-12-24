@@ -9,6 +9,10 @@ public interface AttitudeStore {
 
     List<Attitude> findAll();
 
+    List<Attitude> findByObserverIdAndTargetId(String observerId, String targetId);
+
+    Attitude save(Attitude attitude);
+
     List<Attitude> saveAll(List<Attitude> attitudes);
 
     void delete(Attitude attitude);

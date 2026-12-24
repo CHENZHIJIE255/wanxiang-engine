@@ -1,7 +1,7 @@
 package com.wanxiang.engine.service;
 
 import com.wanxiang.engine.entity.Attitude;
-import com.wanxiang.engine.repo.AttitudeRepo;
+import com.wanxiang.engine.service.store.AttitudeStore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -12,10 +12,10 @@ import java.util.List;
 @RequiredArgsConstructor
 public class AttitudeService {
 
-    private final AttitudeRepo attitudeRepo;
+    private final AttitudeStore attitudeStore;
 
     public List<Attitude> entries(String observerId, String targetId) {
-        return attitudeRepo.findByObserverIdAndTargetId(observerId, targetId);
+        return attitudeStore.findByObserverIdAndTargetId(observerId, targetId);
     }
 
     /** 简化版总分，先用线性求和 */

@@ -9,7 +9,6 @@ import com.wanxiang.engine.domain.state.SaveState;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.entity.*;
-import com.wanxiang.engine.repo.*;
 import com.wanxiang.engine.service.RegionHierarchy;
 import com.wanxiang.engine.service.character.CharacterAgentService;
 import com.wanxiang.engine.service.knowledge.KnowledgeBase;
@@ -18,6 +17,8 @@ import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.state.SaveStateData;
+import com.wanxiang.engine.service.store.ArcStore;
+import com.wanxiang.engine.service.store.BeliefStore;
 import com.wanxiang.engine.service.store.MemoryStore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -31,11 +32,10 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class ContextBuilder {
 
-    private final ArcNodeRepo arcNodeRepo;
-    private final BeliefRepo beliefRepo;
+    private final ArcStore arcStore;
+    private final BeliefStore beliefStore;
     private final ActorReader actorReader;
     private final MemoryStore memoryStore;
-    private final ArcClueRepo arcClueRepo;
     private final ObjectMapper om;
     private final KnowledgeBase knowledgeBase;
     private final KnowledgeService knowledgeService;
@@ -46,7 +46,7 @@ public class ContextBuilder {
         SaveStateData data = SaveStateData.of(st);
         String arcId = data.activeArc();
         int ord = data.nodeOrd();
-        List<ArcNode> nodes = arcNodeRepo.findByArcIdOrderByOrdAsc(arcId);
+        List<ArcNode> nodes = arcStore.findNodesByArcIdOrderByOrdAsc(arcId);
         String playerId = st.getPlayerId() == null ? "" : st.getPlayerId();
         String playerName = nameOf(playerId);
         StringBuilder sb = new StringBuilder();
@@ -71,7 +71,7 @@ public class ContextBuilder {
         });
 
         // ---- 主角认知（事实层需要知道 playerName 知道什么）----
-        List<Belief> beliefs = beliefRepo.findByHolderId(playerId);
+        List<Belief> beliefs = beliefStore.findByHolderId(playerId);
         if (!beliefs.isEmpty()) {
             sb.append(PromptLabels.get("context_builder.008")).append(playerName).append(PromptLabels.get("context_builder.009"));
             for (Belief b : beliefs) sb.append("- ").append(b.getText()).append("\n");
@@ -189,7 +189,7 @@ public class ContextBuilder {
             }
             sb.append(PromptLabels.get("context_builder.035")).append(n.getId()).append(PromptLabels.get("context_builder.036")).append(ord + 1).append("/").append(nodes.size()).append(PromptLabels.get("context_builder.037"));
             List<String> clueTexts = new java.util.ArrayList<>();
-            for (ArcClue c : arcClueRepo.findByArcId(arcId)) if (c.isUnlocked()) clueTexts.add(c.getContent());
+            for (ArcClue c : arcStore.findCluesByArcId(arcId)) if (c.isUnlocked()) clueTexts.add(c.getContent());
             if (!clueTexts.isEmpty()) {
                 sb.append(PromptLabels.get("context_builder.038"));
                 for (String c : clueTexts) sb.append("- ").append(c).append("\n");
@@ -210,7 +210,7 @@ public class ContextBuilder {
         String protagonist = blockBuilder.nameOf(st.getPlayerId());
         String arcId = data.activeArc();
         int ord = data.nodeOrd();
-        List<ArcNode> nodes = arcNodeRepo.findByArcIdOrderByOrdAsc(arcId);
+        List<ArcNode> nodes = arcStore.findNodesByArcIdOrderByOrdAsc(arcId);
         StringBuilder sb = new StringBuilder();
         sb.append(PromptLabels.get("context_builder.048")).append(st.getDay()).append(PromptLabels.get("context_builder.002")).append(String.format("%02d:%02d", st.getHour(), st.getMinute())).append("\n");
         String locName = data.location();
@@ -302,7 +302,7 @@ public class ContextBuilder {
         String playerId = st.getPlayerId() == null ? "" : st.getPlayerId();
         String playerName = nameOf(playerId);
         sb.append(PromptLabels.get("context_builder.008")).append(playerName).append(PromptLabels.get("context_builder.009"));
-        List<Belief> beliefs = beliefRepo.findByHolderId(playerId);
+        List<Belief> beliefs = beliefStore.findByHolderId(playerId);
         if (beliefs.isEmpty()) sb.append(PromptLabels.get("context_builder.134"));
         for (Belief b : beliefs) sb.append("- ").append(b.getText()).append("\n");
 
@@ -356,7 +356,7 @@ public class ContextBuilder {
 
         String arcId = data.activeArc();
         int ord = data.nodeOrd();
-        List<ArcNode> nodes = arcNodeRepo.findByArcIdOrderByOrdAsc(arcId);
+        List<ArcNode> nodes = arcStore.findNodesByArcIdOrderByOrdAsc(arcId);
         if (ord < nodes.size()) {
             ArcNode n = nodes.get(ord);
             Object g = n.getTrigger() == null ? null : n.getTrigger().get("goal");

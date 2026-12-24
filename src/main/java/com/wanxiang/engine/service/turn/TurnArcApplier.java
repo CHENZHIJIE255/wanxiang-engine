@@ -6,13 +6,11 @@ import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.ArcClue;
 import com.wanxiang.engine.entity.ArcNode;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.repo.ArcClueRepo;
-import com.wanxiang.engine.repo.ArcNodeRepo;
-import com.wanxiang.engine.repo.ArcRepo;
 import com.wanxiang.engine.service.EndingResolver;
 import com.wanxiang.engine.service.RegionHierarchy;
 import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.store.ActorStore;
+import com.wanxiang.engine.service.store.ArcStore;
 import com.wanxiang.engine.service.WorldIntentService;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import lombok.RequiredArgsConstructor;
@@ -28,9 +26,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class TurnArcApplier {
 
-    private final ArcNodeRepo arcNodeRepo;
-    private final ArcClueRepo arcClueRepo;
-    private final ArcRepo arcRepo;
+    private final ArcStore arcStore;
     private final ActorStore actorStore;
     private final EndingResolver endingResolver;
     private final WorldIntentService worldIntentService;
@@ -39,7 +35,7 @@ public class TurnArcApplier {
         SaveStateData data = SaveStateData.of(st);
         String arcId = data.activeArc();
         int ord = data.nodeOrd();
-        List<ArcNode> nodes = arcNodeRepo.findByArcIdOrderByOrdAsc(arcId);
+        List<ArcNode> nodes = arcStore.findNodesByArcIdOrderByOrdAsc(arcId);
         // 结局只由引擎按状态推导（记录员只记账，不能直接判结局）
         String ending = endingResolver.deriveEnding(arcId, st);
         ArcNode curNode = ord < nodes.size() ? nodes.get(ord) : null;
@@ -50,7 +46,7 @@ public class TurnArcApplier {
         }
         boolean lastNode = ord + 1 >= nodes.size();
         if (ending != null) {
-            arcRepo.findById(arcId).ifPresent(a -> { a.setStatus("DONE"); arcRepo.save(a); });
+            arcStore.findArcById(arcId).ifPresent(a -> { a.setStatus("DONE"); arcStore.saveArc(a); });
             data.ending(ending);
             // 结局已出：节点进度同步到最后一节，避免状态/提示仍停在旧节点
             if (!nodes.isEmpty()) data.nodeOrd(Math.max(ord, nodes.size() - 1));
@@ -113,11 +109,11 @@ public class TurnArcApplier {
     /** 解锁当前主线节点关联的线索。 */
     public void unlockNodeClues(String arcId, SaveState st) {
         int ord = SaveStateData.of(st).nodeOrd();
-        List<ArcNode> nodes = arcNodeRepo.findByArcIdOrderByOrdAsc(arcId);
+        List<ArcNode> nodes = arcStore.findNodesByArcIdOrderByOrdAsc(arcId);
         if (ord >= nodes.size()) return;
         String nodeId = nodes.get(ord).getId();
-        for (ArcClue c : arcClueRepo.findByArcId(arcId)) {
-            if (!c.isUnlocked() && nodeId.equals(c.getNodeId())) { c.setUnlocked(true); arcClueRepo.save(c); }
+        for (ArcClue c : arcStore.findCluesByArcId(arcId)) {
+            if (!c.isUnlocked() && nodeId.equals(c.getNodeId())) { c.setUnlocked(true); arcStore.saveClue(c); }
         }
     }
 }

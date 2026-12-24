@@ -10,11 +10,9 @@ import com.wanxiang.engine.domain.event.Event;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.Template;
 import com.wanxiang.engine.service.store.ActorStore;
-import com.wanxiang.engine.repo.ArcNodeRepo;
-import com.wanxiang.engine.repo.ArcRepo;
+import com.wanxiang.engine.service.store.ArcStore;
+import com.wanxiang.engine.service.store.ScenarioContentStore;
 import com.wanxiang.engine.service.store.EventStore;
-import com.wanxiang.engine.repo.TemplateRepo;
-import com.wanxiang.engine.repo.WorldFactRepo;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
 import com.wanxiang.engine.service.knowledge.ObserverTextSanitizer;
 import com.wanxiang.engine.service.read.DefaultActorReader;
@@ -338,7 +336,7 @@ class DomainServicesTest {
         when(repo.findByKind(ActorKind.INDIVIDUAL)).thenReturn(List.of(other, observer));
         when(repo.findByKind(ActorKind.REGION)).thenReturn(List.of());
         ObserverTextSanitizer svc = new ObserverTextSanitizer(ks, new com.wanxiang.engine.service.read.DefaultActorReader(repo),
-                mock(ArcNodeRepo.class), mock(WorldFactRepo.class));
+                mock(ArcStore.class), mock(ScenarioContentStore.class));
         String out = svc.sanitizeForObserver(null, observer, "灰狼拎着旧皮箱");
         assertFalse(out.contains("灰狼"), "即使角色没有配置 secrets，未识破真名也必须替换为公开称呼");
         assertTrue(out.contains("拎旧皮箱的洋人"));
@@ -529,14 +527,14 @@ class DomainServicesTest {
     }
 
     private TransientActorService transientService(ActorStore repo) {
-        TemplateRepo templateRepo = mock(TemplateRepo.class);
+        ScenarioContentStore contentStore = mock(ScenarioContentStore.class);
         Template tpl = Template.builder().id("tpl_temp").name("Temp")
                 .data(new HashMap<>(Map.of("transientBase", true))).build();
-        when(templateRepo.findAll()).thenReturn(List.of(tpl));
+        when(contentStore.findAllTemplates()).thenReturn(List.of(tpl));
         IdGen idGen = mock(IdGen.class);
         AtomicInteger seq = new AtomicInteger();
         when(idGen.next(anyString())).thenAnswer(inv -> inv.getArgument(0) + "_" + seq.incrementAndGet());
-        return new TransientActorService(repo, templateRepo, idGen, new DefaultActorReader(repo));
+        return new TransientActorService(repo, contentStore, idGen, new DefaultActorReader(repo));
     }
 
     @Test void transientActorUsesMarkedTemplateAndExpiresAfterThreeTurns() throws Exception {
@@ -565,12 +563,12 @@ class DomainServicesTest {
     }
 
     private TransientActorService transientServiceWithTemplates(ActorStore repo, List<Template> templates) {
-        TemplateRepo templateRepo = mock(TemplateRepo.class);
-        when(templateRepo.findAll()).thenReturn(templates);
+        ScenarioContentStore contentStore = mock(ScenarioContentStore.class);
+        when(contentStore.findAllTemplates()).thenReturn(templates);
         IdGen idGen = mock(IdGen.class);
         AtomicInteger seq = new AtomicInteger();
         when(idGen.next(anyString())).thenAnswer(inv -> inv.getArgument(0) + "_" + seq.incrementAndGet());
-        return new TransientActorService(repo, templateRepo, idGen, new DefaultActorReader(repo));
+        return new TransientActorService(repo, contentStore, idGen, new DefaultActorReader(repo));
     }
 
     @Test void transientActorSelectsAmongMultipleTemplatesByExplicitTagAndDefault() throws Exception {
@@ -648,11 +646,11 @@ class DomainServicesTest {
         player.getData().put("cover", Map.of("name", "Viktor Maier (Reporter)"));
         store.add(player);
         ActorStore repo = mockActorStore(store);
-        TemplateRepo templateRepo = mock(TemplateRepo.class);
-        when(templateRepo.findAll()).thenReturn(List.of());
+        ScenarioContentStore contentStore = mock(ScenarioContentStore.class);
+        when(contentStore.findAllTemplates()).thenReturn(List.of());
         IdGen idGen = mock(IdGen.class);
         when(idGen.next(anyString())).thenReturn("c_temp1");
-        TransientActorService svc = new TransientActorService(repo, templateRepo, idGen, new DefaultActorReader(repo));
+        TransientActorService svc = new TransientActorService(repo, contentStore, idGen, new DefaultActorReader(repo));
         SaveState st = save();
         svc.registerNewActors(om.readTree("[{\"name\":\"Viktor Maier\",\"role\":\"reporter\"},{\"name\":\"Temp\",\"role\":\"guide\"}]"), st);
         assertTrue(actorRepoHasName(store, "Viktor Maier") == false);
@@ -665,11 +663,11 @@ class DomainServicesTest {
         existing.getData().put("transient", true);
         store.add(existing);
         ActorStore repo = mockActorStore(store);
-        TemplateRepo templateRepo = mock(TemplateRepo.class);
-        when(templateRepo.findAll()).thenReturn(List.of());
+        ScenarioContentStore contentStore = mock(ScenarioContentStore.class);
+        when(contentStore.findAllTemplates()).thenReturn(List.of());
         IdGen idGen = mock(IdGen.class);
         when(idGen.next(anyString())).thenReturn("c_should_not_exist");
-        TransientActorService svc = new TransientActorService(repo, templateRepo, idGen, new DefaultActorReader(repo));
+        TransientActorService svc = new TransientActorService(repo, contentStore, idGen, new DefaultActorReader(repo));
         svc.registerNewActors(om.readTree("[{\"name\":\"迈尔\",\"role\":\"调度员\"}]"), save());
         assertEquals(1, store.size(), "简称不应重复建卡");
         assertTrue(((List<?>) store.get(0).getData().get("aliases")).contains("迈尔"));
@@ -691,9 +689,9 @@ class DomainServicesTest {
     }
 
     private WorldIntentService worldIntent(Arc arc, List<Event> saved, Map<String, Actor> actors) {
-        ArcRepo arcRepo = mock(ArcRepo.class);
-        when(arcRepo.findById(arc.getId())).thenReturn(Optional.of(arc));
-        when(arcRepo.save(any(Arc.class))).thenAnswer(inv -> inv.getArgument(0));
+        ArcStore arcStore = mock(ArcStore.class);
+        when(arcStore.findArcById(arc.getId())).thenReturn(Optional.of(arc));
+        when(arcStore.saveArc(any(Arc.class))).thenAnswer(inv -> inv.getArgument(0));
         EventStore eventRepo = mock(EventStore.class);
         when(eventRepo.save(any(Event.class))).thenAnswer(inv -> {
             Event e = inv.getArgument(0);
@@ -707,7 +705,7 @@ class DomainServicesTest {
         when(actorRepo.findById(anyString())).thenAnswer(inv -> Optional.ofNullable(actors.get((String) inv.getArgument(0))));
         when(actorRepo.findByName(anyString())).thenAnswer(inv -> Optional.ofNullable(actors.get((String) inv.getArgument(0))));
         when(actorRepo.findAll()).thenReturn(new ArrayList<>(actors.values()));
-        return new WorldIntentService(arcRepo, eventRepo, idGen, new DefaultActorReader(actorRepo));
+        return new WorldIntentService(arcStore, eventRepo, idGen, new DefaultActorReader(actorRepo));
     }
 
     private WorldIntentService threatEngine(Arc arc, List<Event> saved) {

@@ -2,7 +2,7 @@ package com.wanxiang.engine.service;
 
 import com.wanxiang.engine.entity.Arc;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.repo.ArcRepo;
+import com.wanxiang.engine.service.store.ArcStore;
 import com.wanxiang.engine.service.state.ArcData;
 import com.wanxiang.engine.service.state.SaveStateData;
 import lombok.RequiredArgsConstructor;
@@ -16,10 +16,10 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class EndingResolver {
 
-    private final ArcRepo arcRepo;
+    private final ArcStore arcStore;
 
     public String deriveEnding(String arcId, SaveState st) {
-        Arc arc = arcRepo.findById(arcId).orElse(null);
+        Arc arc = arcStore.findArcById(arcId).orElse(null);
         if (arc == null) return null;
         ArcData arcData = ArcData.of(arc);
         List<Map<String, Object>> endings = arcData.endings();
@@ -53,7 +53,7 @@ public class EndingResolver {
     public java.util.Set<String> supportedFlags(String arcId, java.util.Collection<String> flagKeys, String evidenceText) {
         java.util.Set<String> wanted = new java.util.HashSet<>(flagKeys);
         java.util.Set<String> supported = new java.util.HashSet<>();
-        Arc arc = arcRepo.findById(arcId).orElse(null);
+        Arc arc = arcStore.findArcById(arcId).orElse(null);
         if (arc == null) {
             supported.addAll(wanted);
             return supported;

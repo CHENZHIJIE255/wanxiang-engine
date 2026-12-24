@@ -12,11 +12,9 @@ import com.wanxiang.engine.entity.OrgKnowledge;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.WorldFact;
 import com.wanxiang.engine.service.store.ActorStore;
-import com.wanxiang.engine.repo.BeliefRepo;
+import com.wanxiang.engine.service.store.BeliefStore;
+import com.wanxiang.engine.service.store.ScenarioContentStore;
 import com.wanxiang.engine.service.store.EventStore;
-import com.wanxiang.engine.repo.MembershipRepo;
-import com.wanxiang.engine.repo.OrgKnowledgeRepo;
-import com.wanxiang.engine.repo.WorldFactRepo;
 import com.wanxiang.engine.service.ActorDisplayNameResolver;
 import com.wanxiang.engine.service.ActorImpressionResolver;
 import com.wanxiang.engine.service.character.CharacterDataSupport;
@@ -50,10 +48,8 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class KnowledgeService {
 
-    private final BeliefRepo beliefRepo;
-    private final MembershipRepo membershipRepo;
-    private final OrgKnowledgeRepo orgKnowledgeRepo;
-    private final WorldFactRepo worldFactRepo;
+    private final BeliefStore beliefStore;
+    private final ScenarioContentStore contentStore;
     private final EventStore eventStore;
     private final ActorStore actorStore;
     private final ActorReader actorReader;
@@ -65,14 +61,14 @@ public class KnowledgeService {
 
     /** 这个角色现在“能引用”的信念文本 */
     public List<Belief> visibleBeliefs(String holderId) {
-        return beliefRepo.findByHolderId(holderId);
+        return beliefStore.findByHolderId(holderId);
     }
 
     /** 这个角色所属组织里，按密级可见的组织知识 */
     public Set<OrgKnowledge> visibleOrgKnowledge(String actorId) {
         Set<OrgKnowledge> out = new HashSet<>();
-        for (Membership m : membershipRepo.findByActorId(actorId)) {
-            out.addAll(orgKnowledgeRepo.findByOrgIdAndMinClearanceLessThanEqual(
+        for (Membership m : contentStore.findMembershipsByActorId(actorId)) {
+            out.addAll(contentStore.findOrgKnowledgeByOrgIdAndMinClearanceLessThanEqual(
                     m.getOrgId(), m.getClearance()));
         }
         return out;
@@ -101,7 +97,7 @@ public class KnowledgeService {
         List<String> out = new ArrayList<>();
         for (OrgKnowledge k : visibleOrgKnowledge(actorId)) {
             String txt = k.getFactId() == null ? null
-                    : worldFactRepo.findById(k.getFactId()).map(WorldFact::getText).orElse(null);
+                    : contentStore.findWorldFactById(k.getFactId()).map(WorldFact::getText).orElse(null);
             if (txt != null && !txt.isBlank()) out.add(txt);
         }
         return out;

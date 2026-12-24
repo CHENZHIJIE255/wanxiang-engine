@@ -6,8 +6,8 @@ import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.read.DefaultActorReader;
-import com.wanxiang.engine.repo.ArcNodeRepo;
-import com.wanxiang.engine.repo.WorldFactRepo;
+import com.wanxiang.engine.service.store.ArcStore;
+import com.wanxiang.engine.service.store.ScenarioContentStore;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
@@ -52,8 +52,8 @@ class KnowledgeLeakPolicyTest {
 
         KnowledgeService ks = mock(KnowledgeService.class);
         ActorStore repo = mock(ActorStore.class);
-        ArcNodeRepo arcNodeRepo = mock(ArcNodeRepo.class);
-        WorldFactRepo worldFactRepo = mock(WorldFactRepo.class);
+        ArcStore arcStore = mock(ArcStore.class);
+        ScenarioContentStore contentStore = mock(ScenarioContentStore.class);
         when(repo.findByKind(ActorKind.INDIVIDUAL)).thenReturn(List.of(observer, aliasActor, owner, hidden));
         when(repo.findByKind(ActorKind.REGION)).thenReturn(List.of());
         com.wanxiang.engine.service.read.ActorReader actorReader = new DefaultActorReader(repo);
@@ -92,10 +92,10 @@ class KnowledgeLeakPolicyTest {
             if ("c_owner".equals(subjectId)) return Map.of("knowsIdentity", true);
             return Map.of("knowsIdentity", false);
         });
-        when(arcNodeRepo.findByArcIdOrderByOrdAsc(anyString())).thenReturn(List.of());
-        when(worldFactRepo.findAll()).thenReturn(List.of());
-        ObserverTextSanitizer sanitizer = new ObserverTextSanitizer(ks, actorReader, arcNodeRepo, worldFactRepo);
-        KnowledgeValidator validator = new KnowledgeValidator(worldFactRepo, arcNodeRepo, actorReader, ks, sanitizer);
+        when(arcStore.findNodesByArcIdOrderByOrdAsc(anyString())).thenReturn(List.of());
+        when(contentStore.findAllWorldFacts()).thenReturn(List.of());
+        ObserverTextSanitizer sanitizer = new ObserverTextSanitizer(ks, actorReader, arcStore, contentStore);
+        KnowledgeValidator validator = new KnowledgeValidator(contentStore, arcStore, actorReader, ks, sanitizer);
         SaveState st = SaveState.builder().slot("slot1").playerId("c_obs").data(new LinkedHashMap<>()).build();
 
         String allowedText = "公开别名X、共词、账目、公开甲都在合法上下文里";

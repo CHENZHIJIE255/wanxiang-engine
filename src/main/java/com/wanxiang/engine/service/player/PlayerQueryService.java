@@ -9,9 +9,7 @@ import com.wanxiang.engine.entity.ArcNode;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.domain.event.Memory;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.repo.ArcClueRepo;
-import com.wanxiang.engine.repo.ArcNodeRepo;
-import com.wanxiang.engine.repo.ArcRepo;
+import com.wanxiang.engine.service.store.ArcStore;
 import com.wanxiang.engine.service.store.EventStore;
 import com.wanxiang.engine.service.store.MemoryStore;
 import com.wanxiang.engine.service.store.SaveStateStore;
@@ -46,9 +44,7 @@ public class PlayerQueryService {
     private final ActorReader actorReader;
     private final EventStore eventStore;
     private final MemoryStore memoryStore;
-    private final ArcNodeRepo arcNodeRepo;
-    private final ArcClueRepo arcClueRepo;
-    private final ArcRepo arcRepo;
+    private final ArcStore arcStore;
     private final ObjectMapper om;
     private final KnowledgeService knowledgeService;
     private final SideQuestService sideQuestService;
@@ -82,7 +78,7 @@ public class PlayerQueryService {
         SaveStateData data = st == null ? null : SaveStateData.of(st);
         String arcId = data == null ? "" : data.activeArc();
         m.put("name", data == null ? "" : data.scenarioName());
-        List<ArcNode> nodes = arcId.isBlank() ? List.of() : arcNodeRepo.findByArcIdOrderByOrdAsc(arcId);
+        List<ArcNode> nodes = arcId.isBlank() ? List.of() : arcStore.findNodesByArcIdOrderByOrdAsc(arcId);
         m.put("nodes", nodes.size());
         Map<String, String> locations = new LinkedHashMap<>();
         Map<String, String> regionParents = new LinkedHashMap<>();
@@ -96,7 +92,7 @@ public class PlayerQueryService {
         m.put("regionParents", regionParents);
         Map<String, String> endings = new LinkedHashMap<>();
         if (!arcId.isBlank()) {
-            arcRepo.findById(arcId).ifPresent(arc -> {
+            arcStore.findArcById(arcId).ifPresent(arc -> {
                 for (Map<String, Object> em : ArcData.of(arc).endings()) {
                     if (em.get("id") == null) continue;
                     String id = String.valueOf(em.get("id"));
@@ -118,7 +114,7 @@ public class PlayerQueryService {
         String arcId = data.activeArc();
         List<Map<String, Object>> clues = new ArrayList<>();
         if (!arcId.isBlank()) {
-            for (ArcClue c : arcClueRepo.findByArcId(arcId)) {
+            for (ArcClue c : arcStore.findCluesByArcId(arcId)) {
                 if (c.isUnlocked()) clues.add(Map.of("id", c.getId(), "content", c.getContent()));
             }
         }
@@ -147,7 +143,7 @@ public class PlayerQueryService {
 
         // 敌方动向
         List<Map<String, Object>> threats = new ArrayList<>();
-        Arc arc = arcId.isBlank() ? null : arcRepo.findById(arcId).orElse(null);
+        Arc arc = arcId.isBlank() ? null : arcStore.findArcById(arcId).orElse(null);
         Map<?, ?> prog = data.threatProgress();
         if (arc != null) {
             for (Map<String, Object> tm : ArcData.of(arc).threats()) {
@@ -194,7 +190,7 @@ public class PlayerQueryService {
         int ord = data.nodeOrd();
         int turnNo = data.turnNo();
         String ending = data.ending();
-        List<ArcNode> nodes = arcId.isBlank() ? List.of() : arcNodeRepo.findByArcIdOrderByOrdAsc(arcId);
+        List<ArcNode> nodes = arcId.isBlank() ? List.of() : arcStore.findNodesByArcIdOrderByOrdAsc(arcId);
         ArcNode n = ord >= 0 && ord < nodes.size() ? nodes.get(ord) : null;
 
         Map<String, Object> m = new LinkedHashMap<>();

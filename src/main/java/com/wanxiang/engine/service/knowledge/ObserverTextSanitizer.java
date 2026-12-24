@@ -5,8 +5,8 @@ import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.ArcNode;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.WorldFact;
-import com.wanxiang.engine.repo.ArcNodeRepo;
-import com.wanxiang.engine.repo.WorldFactRepo;
+import com.wanxiang.engine.service.store.ArcStore;
+import com.wanxiang.engine.service.store.ScenarioContentStore;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.secret.SecretMatcher;
@@ -32,8 +32,8 @@ public class ObserverTextSanitizer {
 
     private final KnowledgeService knowledgeService;
     private final ActorReader actorReader;
-    private final ArcNodeRepo arcNodeRepo;
-    private final WorldFactRepo worldFactRepo;
+    private final ArcStore arcStore;
+    private final ScenarioContentStore contentStore;
 
     public String sanitizeForObserver(SaveState st, Actor observer, String text) {
         if (text == null || text.isBlank() || observer == null) return text == null ? "" : text;
@@ -86,10 +86,10 @@ public class ObserverTextSanitizer {
             SaveStateData data = SaveStateData.of(st);
             String arcId = data.activeArc();
             int ord = data.nodeOrd();
-            List<ArcNode> nodes = arcNodeRepo.findByArcIdOrderByOrdAsc(arcId);
+            List<ArcNode> nodes = arcStore.findNodesByArcIdOrderByOrdAsc(arcId);
             Set<String> passed = new HashSet<>();
             for (int i = 0; i < Math.min(ord + 1, nodes.size()); i++) passed.add(nodes.get(i).getId());
-            for (WorldFact f : worldFactRepo.findAll()) {
+            for (WorldFact f : contentStore.findAllWorldFacts()) {
                 if (f.getLockedUntil() == null || passed.contains(f.getLockedUntil())) continue;
                 if (f.getKeywords() == null || f.getKeywords().isBlank()) continue;
                 for (String kw : f.getKeywords().split(",")) {

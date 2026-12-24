@@ -5,8 +5,8 @@ import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.ArcNode;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.WorldFact;
-import com.wanxiang.engine.repo.ArcNodeRepo;
-import com.wanxiang.engine.repo.WorldFactRepo;
+import com.wanxiang.engine.service.store.ArcStore;
+import com.wanxiang.engine.service.store.ScenarioContentStore;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.secret.SecretMatcher;
@@ -35,8 +35,8 @@ public class KnowledgeValidator {
             "我们", "你们", "他们", "她们", "它们", "这个", "那个", "因为", "所以", "然后", "但是",
             "一个", "什么", "没有", "已经", "自己", "就是", "不是", "可以", "这样", "那样");
 
-    private final WorldFactRepo worldFactRepo;
-    private final ArcNodeRepo arcNodeRepo;
+    private final ScenarioContentStore contentStore;
+    private final ArcStore arcStore;
     private final ActorReader actorReader;
     private final KnowledgeService knowledgeService;
     private final ObserverTextSanitizer observerTextSanitizer;
@@ -144,10 +144,10 @@ public class KnowledgeValidator {
             SaveStateData data = SaveStateData.of(st);
             String arcId = data.activeArc();
             int ord = data.nodeOrd();
-            List<ArcNode> nodes = arcNodeRepo.findByArcIdOrderByOrdAsc(arcId);
+            List<ArcNode> nodes = arcStore.findNodesByArcIdOrderByOrdAsc(arcId);
             Set<String> passed = new HashSet<>();
             for (int i = 0; i < Math.min(ord + 1, nodes.size()); i++) passed.add(nodes.get(i).getId());
-            for (WorldFact f : worldFactRepo.findAll()) {
+            for (WorldFact f : contentStore.findAllWorldFacts()) {
                 if (f.getLockedUntil() == null || passed.contains(f.getLockedUntil())) continue;
                 if (f.getKeywords() == null || f.getKeywords().isBlank()) continue;
                 for (String kw : f.getKeywords().split(",")) {

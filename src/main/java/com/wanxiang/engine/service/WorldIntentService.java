@@ -5,7 +5,7 @@ import com.wanxiang.engine.entity.Arc;
 import com.wanxiang.engine.domain.event.Event;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.Scope;
-import com.wanxiang.engine.repo.ArcRepo;
+import com.wanxiang.engine.service.store.ArcStore;
 import com.wanxiang.engine.service.store.EventStore;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.read.ActorReader;
@@ -33,7 +33,7 @@ public class WorldIntentService {
 
     private static final int MAX_ACTIVE_INTENTS = 5;
 
-    private final ArcRepo arcRepo;
+    private final ArcStore arcStore;
     private final EventStore eventStore;
     private final IdGen idGen;
     private final ActorReader actorReader;
@@ -45,7 +45,7 @@ public class WorldIntentService {
         SaveStateData stateData = SaveStateData.of(st);
         if (stateData.ending() != null) return;
         String arcId = stateData.activeArc();
-        Arc arc = arcRepo.findById(arcId).orElse(null);
+        Arc arc = arcStore.findArcById(arcId).orElse(null);
         if (arc == null) return;
         List<Map<String, Object>> list = ArcData.of(arc).threats();
         if (list.isEmpty()) return;
@@ -81,7 +81,7 @@ public class WorldIntentService {
             if (step >= steps.size()) {
                 String fail = m.get("failOutcome") != null ? String.valueOf(m.get("failOutcome")) : "e1";
                 stateData.ending(fail);
-                arcRepo.findById(arcId).ifPresent(a -> { a.setStatus("DONE"); arcRepo.save(a); });
+                arcStore.findArcById(arcId).ifPresent(a -> { a.setStatus("DONE"); arcStore.saveArc(a); });
                 eventStore.save(Event.builder().id(idGen.next("e")).day(st.getDay()).hour(st.getHour()).minute(st.getMinute())
                         .regionId(st.getLocationId()).summary(PromptLabels.get("world_intent.006") + name + PromptLabels.get("world_intent.007") + steps.get(steps.size() - 1))
                         .importance(1.0).scope(Scope.GLOBAL).turnNo(stateData.turnNo()).build());

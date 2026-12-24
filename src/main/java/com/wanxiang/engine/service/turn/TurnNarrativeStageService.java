@@ -6,8 +6,8 @@ import com.wanxiang.engine.ai.LlmRuntimeConfig;
 import com.wanxiang.engine.entity.ArcNode;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.WorldFact;
-import com.wanxiang.engine.repo.ArcNodeRepo;
-import com.wanxiang.engine.repo.WorldFactRepo;
+import com.wanxiang.engine.service.store.ArcStore;
+import com.wanxiang.engine.service.store.ScenarioContentStore;
 import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.LlmGateway;
 import com.wanxiang.engine.service.SideQuestService;
@@ -49,8 +49,8 @@ public class TurnNarrativeStageService {
     private final Validator validator;
     private final ObserverTextSanitizer observerTextSanitizer;
     private final ActorReader actorReader;
-    private final ArcNodeRepo arcNodeRepo;
-    private final WorldFactRepo worldFactRepo;
+    private final ArcStore arcStore;
+    private final ScenarioContentStore contentStore;
     private final ObjectMapper om;
 
     public Draft generate(SaveState st, String input, TurnFactStageService.Result fact,
@@ -156,7 +156,7 @@ public class TurnNarrativeStageService {
         SaveStateData data = SaveStateData.of(st);
         String arcId = data.activeArc();
         int ord = data.nodeOrd();
-        List<ArcNode> nodes = arcNodeRepo.findByArcIdOrderByOrdAsc(arcId);
+        List<ArcNode> nodes = arcStore.findNodesByArcIdOrderByOrdAsc(arcId);
         return ord < nodes.size() ? nodes.get(ord) : null;
     }
 
@@ -191,13 +191,13 @@ public class TurnNarrativeStageService {
         SaveStateData data = SaveStateData.of(st);
         String arcId = data.activeArc();
         int ord = data.nodeOrd();
-        List<ArcNode> nodes = arcNodeRepo.findByArcIdOrderByOrdAsc(arcId);
+        List<ArcNode> nodes = arcStore.findNodesByArcIdOrderByOrdAsc(arcId);
         Set<String> passed = new HashSet<>();
         for (int i = 0; i < Math.min(ord + 1, nodes.size()); i++) passed.add(nodes.get(i).getId());
         String normNarr = SecretMatcher.normalize(narrText);
         String normOpt = SecretMatcher.normalize(optText);
         StringBuilder sb = new StringBuilder();
-        for (WorldFact f : worldFactRepo.findAll()) {
+        for (WorldFact f : contentStore.findAllWorldFacts()) {
             if (f.getLockedUntil() == null || passed.contains(f.getLockedUntil())) continue;
             List<String> terms = new ArrayList<>();
             if (f.getKeywords() != null && !f.getKeywords().isBlank()) {

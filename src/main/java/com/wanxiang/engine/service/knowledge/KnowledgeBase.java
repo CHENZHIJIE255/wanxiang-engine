@@ -5,9 +5,8 @@ import com.wanxiang.engine.entity.Belief;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.TextBlock;
 import com.wanxiang.engine.entity.WorldFact;
-import com.wanxiang.engine.repo.BeliefRepo;
-import com.wanxiang.engine.repo.TextBlockRepo;
-import com.wanxiang.engine.repo.WorldFactRepo;
+import com.wanxiang.engine.service.store.BeliefStore;
+import com.wanxiang.engine.service.store.ScenarioContentStore;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
@@ -23,9 +22,8 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class KnowledgeBase {
 
-    private final WorldFactRepo worldFactRepo;
-    private final TextBlockRepo textBlockRepo;
-    private final BeliefRepo beliefRepo;
+    private final ScenarioContentStore contentStore;
+    private final BeliefStore beliefStore;
     private final ActorReader actorReader;
 
     /** 取一份资料原文：世界:world / 世界:真相 / 地区:id / 派系:id / 角色:id或名字或别名（可不带类型前缀） */
@@ -59,7 +57,7 @@ public class KnowledgeBase {
                     case "secrets", "秘密" -> "secrets";
                     default -> sub;
                 };
-                String txt = textBlockRepo.findByOwnerIdAndField(sa.id(), fld).map(TextBlock::getContent).orElse(null);
+                String txt = contentStore.findTextBlockByOwnerIdAndField(sa.id(), fld).map(TextBlock::getContent).orElse(null);
                 if (txt != null) return "# " + sa.name() + PromptLabels.get("knowledge_base.001") + fld + "\n" + txt;
             }
         }
@@ -67,35 +65,35 @@ public class KnowledgeBase {
         if (type.equals(PromptLabels.get("knowledge_base.002")) || key.equals("world") || key.equals(PromptLabels.get("knowledge_base.002")) || key.equals(PromptLabels.get("knowledge_base.003")) || key.equals("truth")) {
             if (key.equals(PromptLabels.get("knowledge_base.003")) || key.equals("truth") || key.equals(PromptLabels.get("knowledge_base.004"))) {
                 StringBuilder sb = new StringBuilder(PromptLabels.get("knowledge_base.005") + protagonistName() + PromptLabels.get("knowledge_base.006"));
-                for (WorldFact f : worldFactRepo.findAll()) {
+                for (WorldFact f : contentStore.findAllWorldFacts()) {
                     sb.append("- ").append(f.getText());
                     if (f.getLockedUntil() != null) sb.append(PromptLabels.get("knowledge_base.007")).append(f.getLockedUntil()).append(PromptLabels.get("knowledge_base.008"));
                     sb.append("\n");
                 }
                 return sb.toString();
             }
-            String doc = textBlockRepo.findByOwnerIdAndField("world", "overview").map(TextBlock::getContent).orElse(null);
+            String doc = contentStore.findTextBlockByOwnerIdAndField("world", "overview").map(TextBlock::getContent).orElse(null);
             if (doc != null) return doc;
         }
         // 物品：物品:<key> / item:<key> / <key>
         String itemKey = key.startsWith("i_") ? key : (key.startsWith("item:") ? "i_" + key.substring(5) : "i_" + key);
-        String itemDoc = textBlockRepo.findByOwnerIdAndField(itemKey, "lore").map(TextBlock::getContent).orElse(null);
+        String itemDoc = contentStore.findTextBlockByOwnerIdAndField(itemKey, "lore").map(TextBlock::getContent).orElse(null);
         if (itemDoc != null) return itemDoc;
 
         ActorView a = actorReader.find(key).orElse(null);
         if (a != null) {
             if (a.kind() == ActorKind.REGION) {
-                String doc = textBlockRepo.findByOwnerIdAndField(a.id(), "lore").map(TextBlock::getContent).orElse(null);
+                String doc = contentStore.findTextBlockByOwnerIdAndField(a.id(), "lore").map(TextBlock::getContent).orElse(null);
                 if (doc != null) return doc;
             }
             if (a.kind() == ActorKind.FACTION) {
-                String doc = textBlockRepo.findByOwnerIdAndField(a.id(), "lore").map(TextBlock::getContent).orElse(null);
+                String doc = contentStore.findTextBlockByOwnerIdAndField(a.id(), "lore").map(TextBlock::getContent).orElse(null);
                 if (doc != null) return doc;
                 return factionText(a);
             }
             return characterCard(a);
         }
-        return textBlockRepo.findByOwnerIdAndField(key, key.equals("world") ? "overview" : "lore")
+        return contentStore.findTextBlockByOwnerIdAndField(key, key.equals("world") ? "overview" : "lore")
                 .map(TextBlock::getContent).orElse(null);
     }
 
@@ -149,10 +147,10 @@ public class KnowledgeBase {
             if (cover.get("language") != null) sb.append(PromptLabels.get("knowledge_base.029")).append(cover.get("language"));
             sb.append("\n");
         }
-        textBlockRepo.findByOwnerIdAndField(a.id(), "persona").ifPresent(tb -> sb.append(PromptLabels.get("knowledge_base.030")).append(tb.getContent()).append("\n"));
-        textBlockRepo.findByOwnerIdAndField(a.id(), "examples").ifPresent(tb -> sb.append(PromptLabels.get("knowledge_base.031")).append(tb.getContent()).append("\n"));
-        textBlockRepo.findByOwnerIdAndField(a.id(), "secrets").ifPresent(tb -> sb.append(PromptLabels.get("knowledge_base.032")).append(protagonistName()).append(PromptLabels.get("knowledge_base.006")).append(tb.getContent()).append("\n"));
-        List<Belief> bs = beliefRepo.findByHolderId(a.id());
+        contentStore.findTextBlockByOwnerIdAndField(a.id(), "persona").ifPresent(tb -> sb.append(PromptLabels.get("knowledge_base.030")).append(tb.getContent()).append("\n"));
+        contentStore.findTextBlockByOwnerIdAndField(a.id(), "examples").ifPresent(tb -> sb.append(PromptLabels.get("knowledge_base.031")).append(tb.getContent()).append("\n"));
+        contentStore.findTextBlockByOwnerIdAndField(a.id(), "secrets").ifPresent(tb -> sb.append(PromptLabels.get("knowledge_base.032")).append(protagonistName()).append(PromptLabels.get("knowledge_base.006")).append(tb.getContent()).append("\n"));
+        List<Belief> bs = beliefStore.findByHolderId(a.id());
         if (!bs.isEmpty()) {
             sb.append(PromptLabels.get("knowledge_base.033"));
             for (Belief b : bs) sb.append("- ").append(b.getText()).append("\n");
@@ -175,7 +173,7 @@ public class KnowledgeBase {
     public String docCatalog(String protagonistName) {
         String protagonist = protagonistName == null || protagonistName.isBlank() ? protagonistName() : protagonistName.trim();
         StringBuilder sb = new StringBuilder(PromptLabels.get("knowledge_base.036"));
-        String worldLabel = textBlockRepo.findByOwnerIdAndField("world", "overview")
+        String worldLabel = contentStore.findTextBlockByOwnerIdAndField("world", "overview")
                 .map(tb -> tb.getContent().replaceAll("\\r", "").split("\\n")[0].replaceFirst("^#+\\s*", "").trim())
                 .orElse("");
         if (worldLabel.length() > 60) worldLabel = worldLabel.substring(0, 60) + PromptLabels.get("knowledge_base.034");
@@ -187,7 +185,7 @@ public class KnowledgeBase {
         for (ActorView a : actorReader.factions()) {
             sb.append(PromptLabels.get("knowledge_base.042")).append(a.id()).append(PromptLabels.get("knowledge_base.038")).append(a.name()).append("\n");
         }
-        for (TextBlock tb : textBlockRepo.findAll()) {
+        for (TextBlock tb : contentStore.findAllTextBlocks()) {
             if ("lore".equals(tb.getField()) && tb.getOwnerId() != null && tb.getOwnerId().startsWith("i_")) {
                 String first = tb.getContent().replaceAll("\\r", "").split("\\n")[0].replaceFirst("^#+\\s*", "").trim();
                 if (first.length() > 40) first = first.substring(0, 40) + PromptLabels.get("knowledge_base.034");

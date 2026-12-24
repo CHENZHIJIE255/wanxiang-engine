@@ -9,7 +9,7 @@ import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.OwnerType;
 import com.wanxiang.engine.entity.TextBlock;
 import com.wanxiang.engine.service.store.ActorStore;
-import com.wanxiang.engine.repo.TextBlockRepo;
+import com.wanxiang.engine.service.store.ScenarioContentStore;
 import com.wanxiang.engine.service.IdGen;
 import com.wanxiang.engine.service.state.ActorData;
 import com.wanxiang.engine.service.character.CharacterDataSupport;
@@ -50,7 +50,7 @@ public class PlayerCardOverrideWriter {
     private final ObjectMapper om;
     private final ScenarioRuntimePaths runtimePaths;
     private final ActorStore actorStore;
-    private final TextBlockRepo textBlockRepo;
+    private final ScenarioContentStore contentStore;
     private final IdGen idGen;
     private final FileStore fileStore;
 
@@ -141,7 +141,7 @@ public class PlayerCardOverrideWriter {
 
     void upsertOrDeleteTextBlock(String actorId, String field, String content, boolean gmOnly) {
         if (content == null || content.isBlank()) {
-            textBlockRepo.findByOwnerIdAndField(actorId, field).ifPresent(textBlockRepo::delete);
+            contentStore.findTextBlockByOwnerIdAndField(actorId, field).ifPresent(contentStore::deleteTextBlock);
             return;
         }
         upsertTextBlock(actorId, field, content, gmOnly);
@@ -242,12 +242,12 @@ public class PlayerCardOverrideWriter {
     void updateNameInDoc(Path readDir, Path writeDir, String field, String oldName, String newName) throws Exception {
         if (oldName == null || oldName.isBlank() || oldName.equals(newName)) return;
         String ownerId = cardOwnerIdFromDir(readDir);
-        var tbOpt = textBlockRepo.findByOwnerIdAndField(ownerId, field);
+        var tbOpt = contentStore.findTextBlockByOwnerIdAndField(ownerId, field);
         if (tbOpt.isPresent()) {
             TextBlock tb = tbOpt.get();
             String replaced = tb.getContent().replace(oldName, newName);
             tb.setContent(replaced);
-            textBlockRepo.save(tb);
+            contentStore.saveTextBlock(tb);
         }
         Path writeSecretFile = writeDir.resolve("secret.json");
         // 若前面刚写入运行时覆盖，则在其基础上改，避免被静态旧文件覆盖
@@ -326,11 +326,11 @@ public class PlayerCardOverrideWriter {
     }
 
     void upsertTextBlock(String playerId, String field, String content, boolean gmOnly) {
-        TextBlock tb = textBlockRepo.findByOwnerIdAndField(playerId, field).orElseGet(() ->
+        TextBlock tb = contentStore.findTextBlockByOwnerIdAndField(playerId, field).orElseGet(() ->
                 TextBlock.builder().id(idGen.next("tb")).ownerType(OwnerType.ACTOR)
                         .ownerId(playerId).field(field).gmOnly(gmOnly).build());
         tb.setContent(content);
-        textBlockRepo.save(tb);
+        contentStore.saveTextBlock(tb);
     }
 
     Path findCharacterDir(String playerId) throws Exception {

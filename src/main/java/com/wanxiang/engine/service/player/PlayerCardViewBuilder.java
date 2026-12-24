@@ -3,8 +3,8 @@ package com.wanxiang.engine.service.player;
 import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.Belief;
 import com.wanxiang.engine.entity.TextBlock;
-import com.wanxiang.engine.repo.BeliefRepo;
-import com.wanxiang.engine.repo.TextBlockRepo;
+import com.wanxiang.engine.service.store.BeliefStore;
+import com.wanxiang.engine.service.store.ScenarioContentStore;
 import com.wanxiang.engine.service.state.ActorData;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -19,8 +19,8 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class PlayerCardViewBuilder {
 
-    private final TextBlockRepo textBlockRepo;
-    private final BeliefRepo beliefRepo;
+    private final ScenarioContentStore contentStore;
+    private final BeliefStore beliefStore;
 
     Map<String, Object> toView(Actor player, boolean includePrivateCard) {
         Map<String, Object> d = ActorData.of(player).toMapCopy();
@@ -43,7 +43,7 @@ public class PlayerCardViewBuilder {
         m.put("coverJob", cover.get("job") == null ? "" : String.valueOf(cover.get("job")));
         m.put("coverLanguage", cover.get("language") == null ? "" : String.valueOf(cover.get("language")));
         m.put("coverDocuments", stringList(cover.get("documents")));
-        m.put("persona", textBlockRepo.findByOwnerIdAndField(player.getId(), "persona")
+        m.put("persona", contentStore.findTextBlockByOwnerIdAndField(player.getId(), "persona")
                 .map(TextBlock::getContent).orElse(""));
         if (!includePrivateCard) return m;
 
@@ -52,7 +52,7 @@ public class PlayerCardViewBuilder {
         m.put("trueName", PlayerCardValidationService.str(secInfo, "trueName", PlayerCardValidationService.str(d, "trueName", player.getName())));
         m.put("trueIdentity", PlayerCardValidationService.str(secInfo, "trueIdentity", PlayerCardValidationService.str(d, "trueIdentity", PlayerCardValidationService.str(d, "role", ""))));
         m.put("aliases", stringList(d.get("aliases")));
-        m.put("examples", textBlockRepo.findByOwnerIdAndField(player.getId(), "examples")
+        m.put("examples", contentStore.findTextBlockByOwnerIdAndField(player.getId(), "examples")
                 .map(TextBlock::getContent).orElse(""));
         m.put("secrets", listOfMaps(secInfo.get("secrets")));
         m.put("itemsDetailed", itemList(d.get("items")));
@@ -72,7 +72,7 @@ public class PlayerCardViewBuilder {
         m.put("currentGoal", currentText(current));
         m.put("currentWeight", numberOrDefault(current.get("weight"), 50));
         List<Map<String, Object>> beliefs = new ArrayList<>();
-        for (Belief b : beliefRepo.findByHolderId(player.getId())) {
+        for (Belief b : beliefStore.findByHolderId(player.getId())) {
             Map<String, Object> bm = new LinkedHashMap<>();
             bm.put("text", b.getText());
             bm.put("layer", b.getLayer() == null ? "CURRENT" : b.getLayer().name());
