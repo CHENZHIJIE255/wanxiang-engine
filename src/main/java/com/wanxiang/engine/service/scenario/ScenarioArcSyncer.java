@@ -2,14 +2,14 @@ package com.wanxiang.engine.service.scenario;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.entity.*;
-import com.wanxiang.engine.repo.*;
 import com.wanxiang.engine.scenario.ArcDef;
 import com.wanxiang.engine.scenario.ScenarioFileLimits;
 import com.wanxiang.engine.scenario.ScenarioPackage;
+import com.wanxiang.engine.service.store.ArcStore;
+import com.wanxiang.engine.service.store.FileStore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -24,9 +24,8 @@ import java.util.Set;
 class ScenarioArcSyncer {
 
     private final ObjectMapper om;
-    private final ArcRepo arcRepo;
-    private final ArcNodeRepo arcNodeRepo;
-    private final ArcClueRepo arcClueRepo;
+    private final ArcStore arcStore;
+    private final FileStore fileStore;
 
     void syncArcs(List<ScenarioPackage.ArcEntry> arcEntries) throws Exception {
         Set<String> arcIds = new LinkedHashSet<>();
@@ -41,14 +40,14 @@ class ScenarioArcSyncer {
                 if (!arcIds.add(arcId)) throw new IllegalArgumentException("Duplicate arc ID: " + arcId);
                 Path causeFile = dir.resolve("cause.md");
                 Path truthFile = dir.resolve("truth.md");
-                String cause = Files.isRegularFile(causeFile)
+                String cause = fileStore.isRegularFile(causeFile)
                         ? ScenarioFileLimits.readText(causeFile, "arc " + arcId + " cause.md")
                         : (def.getCause() == null ? "—" : def.getCause());
-                String truth = Files.isRegularFile(truthFile)
+                String truth = fileStore.isRegularFile(truthFile)
                         ? ScenarioFileLimits.readText(truthFile, "arc " + arcId + " truth.md")
                         : (def.getTruth() == null ? "—" : def.getTruth());
 
-                Arc arc = arcRepo.findById(arcId).orElse(null);
+                Arc arc = arcStore.findArcById(arcId).orElse(null);
                 String status = arc != null && arc.getStatus() != null ? arc.getStatus()
                         : defaultIfBlank(def.getStatus(), "ACTIVE");
                 Map<String, Object> data = arc != null && arc.getData() != null ? new HashMap<>(arc.getData()) : new HashMap<>();
@@ -63,14 +62,14 @@ class ScenarioArcSyncer {
                 arc.setWindowToHour(def.getWindowToHour());
                 arc.setStatus(status);
                 arc.setData(data);
-                arcRepo.save(arc);
+                arcStore.saveArc(arc);
 
                 if (def.getNodes() != null) {
                     for (ArcDef.NodeDef n : def.getNodes()) {
                         String nodeId = trim(n.getId());
                         if (nodeId.isEmpty()) continue;
                         if (!nodeIds.add(nodeId)) throw new IllegalArgumentException("Duplicate node ID: " + nodeId);
-                        ArcNode node = arcNodeRepo.findById(nodeId).orElse(null);
+                        ArcNode node = arcStore.findNodeById(nodeId).orElse(null);
                         if (node != null && !arcId.equals(node.getArcId())) {
                             throw new IllegalArgumentException("Node ID conflict: " + nodeId + " already belongs to arc " + node.getArcId());
                         }
@@ -88,7 +87,7 @@ class ScenarioArcSyncer {
                         node.setScene(nz(n.getScene()));
                         node.setRaw(n.getOptions() != null && !n.getOptions().isEmpty() ? om.writeValueAsString(n.getOptions()) : null);
                         node.setTrigger(trig);
-                        arcNodeRepo.save(node);
+                        arcStore.saveNode(node);
                     }
                 }
                 if (def.getClues() != null) {
@@ -96,7 +95,7 @@ class ScenarioArcSyncer {
                         String cid = trim(c.getId());
                         if (cid.isEmpty()) continue;
                         if (!clueIds.add(cid)) throw new IllegalArgumentException("Duplicate clue ID: " + cid);
-                        ArcClue clue = arcClueRepo.findById(cid).orElse(null);
+                        ArcClue clue = arcStore.findClueById(cid).orElse(null);
                         if (clue != null && !arcId.equals(clue.getArcId())) {
                             throw new IllegalArgumentException("Clue ID conflict: " + cid + " already belongs to arc " + clue.getArcId());
                         }
@@ -107,14 +106,14 @@ class ScenarioArcSyncer {
                         clue.setNodeId(nz(c.getNodeId()));
                         clue.setContent(nz(c.getContent()));
                         clue.setUnlocked(unlocked);
-                        arcClueRepo.save(clue);
+                        arcStore.saveClue(clue);
                     }
                 }
             }
         }
-        for (ArcNode n : arcNodeRepo.findAll()) if (!nodeIds.contains(n.getId())) arcNodeRepo.delete(n);
-        for (ArcClue c : arcClueRepo.findAll()) if (!clueIds.contains(c.getId())) arcClueRepo.delete(c);
-        for (Arc a : arcRepo.findAll()) if (!arcIds.contains(a.getId())) arcRepo.delete(a);
+        for (ArcNode n : arcStore.findAllNodes()) if (!nodeIds.contains(n.getId())) arcStore.deleteNode(n);
+        for (ArcClue c : arcStore.findAllClues()) if (!clueIds.contains(c.getId())) arcStore.deleteClue(c);
+        for (Arc a : arcStore.findAllArcs()) if (!arcIds.contains(a.getId())) arcStore.deleteArc(a);
     }
 
     private static String trim(String s) {

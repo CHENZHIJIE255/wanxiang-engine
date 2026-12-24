@@ -2,12 +2,12 @@ package com.wanxiang.engine.service.scenario;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.entity.Actor;
-import com.wanxiang.engine.repo.ActorRepo;
-import com.wanxiang.engine.repo.ArcNodeRepo;
-import com.wanxiang.engine.repo.SaveRepo;
-import com.wanxiang.engine.repo.TemplateRepo;
 import com.wanxiang.engine.scenario.ScenarioManifest;
 import com.wanxiang.engine.scenario.ScenarioPackage;
+import com.wanxiang.engine.service.store.ActorStore;
+import com.wanxiang.engine.service.store.ArcStore;
+import com.wanxiang.engine.service.store.SaveStateStore;
+import com.wanxiang.engine.service.store.ScenarioContentStore;
 import com.wanxiang.engine.service.turn.TurnPipeline;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,10 +30,10 @@ import java.nio.file.Path;
 public class ScenarioLoader {
 
     private final ObjectMapper om;
-    private final ActorRepo actorRepo;
-    private final ArcNodeRepo arcNodeRepo;
-    private final SaveRepo saveRepo;
-    private final TemplateRepo templateRepo;
+    private final ActorStore actorStore;
+    private final ArcStore arcStore;
+    private final SaveStateStore saveStateStore;
+    private final ScenarioContentStore contentStore;
     private final ScenarioWorldSyncer worldSyncer;
     private final ScenarioCharacterSyncer characterSyncer;
     private final ScenarioArcSyncer arcSyncer;
@@ -53,7 +53,7 @@ public class ScenarioLoader {
             log.warn("剧本目录不存在：{}", root == null ? null : root.toAbsolutePath());
             return false;
         }
-        if (actorRepo.count() > 0 && saveRepo.existsById(TurnPipeline.SLOT)) {
+        if (actorStore.count() > 0 && saveStateStore.exists(TurnPipeline.SLOT)) {
             syncStaticFrom(root);
             log.info("已有数据：已按当前剧本文件完整同步静态设定（保留存档运行时状态）");
             return false;
@@ -111,14 +111,14 @@ public class ScenarioLoader {
         saveInitializer.createInitialSave(pkg);
         warnMissingTemplateRefs();
         log.info("剧本导入完成：{}（{} 个角色，{} 个支线节点）",
-                pkg.getManifest().getName(), actorRepo.count(), arcNodeRepo.count());
+                pkg.getManifest().getName(), actorStore.count(), arcStore.countNodes());
     }
 
     private void warnMissingTemplateRefs() {
-        for (Actor actor : actorRepo.findAll()) {
+        for (Actor actor : actorStore.findAll()) {
             if (actor.getTemplates() == null) continue;
             for (String id : actor.getTemplates()) {
-                if (id != null && !id.isBlank() && templateRepo.findById(id).isEmpty()) {
+                if (id != null && !id.isBlank() && contentStore.findTemplateById(id).isEmpty()) {
                     log.warn("角色「{}」({}) 引用了不存在的模板：{}（将忽略该模板）", actor.getName(), actor.getId(), id);
                 }
             }

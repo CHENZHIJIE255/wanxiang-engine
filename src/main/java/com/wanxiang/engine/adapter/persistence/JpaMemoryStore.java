@@ -21,8 +21,28 @@ public class JpaMemoryStore implements MemoryStore {
     }
 
     @Override
+    public List<Memory> saveAll(List<Memory> memories) {
+        return memoryRepo.saveAll(memories);
+    }
+
+    @Override
+    public List<Memory> findAll() {
+        return memoryRepo.findAll();
+    }
+
+    @Override
     public List<Memory> findByActorIdOrderBySalienceDesc(String actorId) {
         if (actorId == null || actorId.isBlank()) return List.of();
         return memoryRepo.findByActorIdOrderBySalienceDesc(actorId);
+    }
+
+    @Override
+    public void delete(Memory memory) {
+        memoryRepo.delete(memory);
+    }
+
+    @Override
+    public void deleteAll() {
+        memoryRepo.deleteAll();
     }
 }

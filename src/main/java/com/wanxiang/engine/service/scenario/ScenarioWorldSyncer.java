@@ -2,12 +2,13 @@ package com.wanxiang.engine.service.scenario;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.entity.*;
-import com.wanxiang.engine.repo.*;
 import com.wanxiang.engine.scenario.ScenarioFileLimits;
 import com.wanxiang.engine.scenario.ScenarioPackage;
 import com.wanxiang.engine.scenario.TemplateDef;
 import com.wanxiang.engine.scenario.WorldDef;
 import com.wanxiang.engine.service.IdGen;
+import com.wanxiang.engine.service.store.ActorStore;
+import com.wanxiang.engine.service.store.ScenarioContentStore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -27,12 +28,8 @@ class ScenarioWorldSyncer {
 
     private final ObjectMapper om;
     private final IdGen idGen;
-    private final ActorRepo actorRepo;
-    private final MembershipRepo membershipRepo;
-    private final OrgKnowledgeRepo orgKnowledgeRepo;
-    private final WorldFactRepo worldFactRepo;
-    private final TemplateRepo templateRepo;
-    private final TextBlockRepo textBlockRepo;
+    private final ActorStore actorStore;
+    private final ScenarioContentStore contentStore;
 
     void syncWorldActors(WorldDef world) {
         Set<String> regionIds = new LinkedHashSet<>();
@@ -53,16 +50,16 @@ class ScenarioWorldSyncer {
                 upsertWorldActor(ActorKind.FACTION, id, f.getName(), toMap(f));
             }
         }
-        for (Actor actor : actorRepo.findByKind(ActorKind.REGION)) {
-            if (!regionIds.contains(actor.getId())) actorRepo.delete(actor);
+        for (Actor actor : actorStore.findByKind(ActorKind.REGION)) {
+            if (!regionIds.contains(actor.getId())) actorStore.delete(actor);
         }
-        for (Actor actor : actorRepo.findByKind(ActorKind.FACTION)) {
-            if (!factionIds.contains(actor.getId())) actorRepo.delete(actor);
+        for (Actor actor : actorStore.findByKind(ActorKind.FACTION)) {
+            if (!factionIds.contains(actor.getId())) actorStore.delete(actor);
         }
     }
 
     private void upsertWorldActor(ActorKind kind, String id, String name, Map<String, Object> data) {
-        Actor actor = actorRepo.findById(id).orElse(null);
+        Actor actor = actorStore.findById(id).orElse(null);
         if (actor != null && actor.getKind() != kind) {
             throw new IllegalArgumentException("Actor ID conflict: " + id + " is already used by " + actor.getKind());
         }
@@ -71,15 +68,15 @@ class ScenarioWorldSyncer {
         }
         actor.setName(name == null || name.isBlank() ? id : name);
         actor.setData(data);
-        actorRepo.save(actor);
+        actorStore.save(actor);
     }
 
     void syncMemberships(WorldDef world) {
-        membershipRepo.deleteAll();
-        orgKnowledgeRepo.deleteAll();
+        contentStore.deleteAllMemberships();
+        contentStore.deleteAllOrgKnowledge();
         if (world.getMemberships() != null) {
             for (WorldDef.MembershipDef m : world.getMemberships()) {
-                membershipRepo.save(Membership.builder().id(idGen.next("mb"))
+                contentStore.saveMembership(Membership.builder().id(idGen.next("mb"))
                         .actorId(nz(m.getActorId())).orgId(nz(m.getOrgId()))
                         .role(nz(m.getRole())).clearance(m.getClearance())
                         .sinceDay(m.getSinceDay()).build());
@@ -87,7 +84,7 @@ class ScenarioWorldSyncer {
         }
         if (world.getOrgKnowledge() != null) {
             for (WorldDef.OrgKnowledgeDef k : world.getOrgKnowledge()) {
-                orgKnowledgeRepo.save(OrgKnowledge.builder().id(idGen.next("ok"))
+                contentStore.saveOrgKnowledge(OrgKnowledge.builder().id(idGen.next("ok"))
                         .orgId(nz(k.getOrgId())).factId(nz(k.getFactId()))
                         .minClearance(k.getMinClearance())
                         .source(k.getSource()).confidence(k.getConfidence()).build());
@@ -102,7 +99,7 @@ class ScenarioWorldSyncer {
                 String id = trim(f.getId());
                 if (id.isEmpty()) continue;
                 if (!ids.add(id)) throw new IllegalArgumentException("Duplicate world fact ID: " + id);
-                WorldFact wf = worldFactRepo.findById(id).orElseGet(() -> WorldFact.builder().id(id).build());
+                WorldFact wf = contentStore.findWorldFactById(id).orElseGet(() -> WorldFact.builder().id(id).build());
                 wf.setText(nz(f.getText()));
                 wf.setLockedUntil(blankToNull(f.getLockedUntil()));
                 String kw = "";
@@ -111,11 +108,11 @@ class ScenarioWorldSyncer {
                     kw = String.join(",", nonBlank);
                 }
                 wf.setKeywords(kw.isBlank() ? null : kw);
-                worldFactRepo.save(wf);
+                contentStore.saveWorldFact(wf);
             }
         }
-        for (WorldFact wf : worldFactRepo.findAll()) {
-            if (!ids.contains(wf.getId())) worldFactRepo.delete(wf);
+        for (WorldFact wf : contentStore.findAllWorldFacts()) {
+            if (!ids.contains(wf.getId())) contentStore.deleteWorldFact(wf);
         }
     }
 
@@ -132,13 +129,13 @@ class ScenarioWorldSyncer {
         }
         for (Map.Entry<String, TemplateDef> e : byId.entrySet()) {
             TemplateDef t = e.getValue();
-            Template tpl = templateRepo.findById(e.getKey()).orElseGet(() -> Template.builder().id(e.getKey()).build());
+            Template tpl = contentStore.findTemplateById(e.getKey()).orElseGet(() -> Template.builder().id(e.getKey()).build());
             tpl.setName(t.getName() == null || t.getName().isBlank() ? e.getKey() : t.getName());
             tpl.setData(toMap(t.getData() == null ? new TemplateDef.TemplateData() : t.getData()));
-            templateRepo.save(tpl);
+            contentStore.saveTemplate(tpl);
         }
-        for (Template tpl : templateRepo.findAll()) {
-            if (!byId.containsKey(tpl.getId())) templateRepo.delete(tpl);
+        for (Template tpl : contentStore.findAllTemplates()) {
+            if (!byId.containsKey(tpl.getId())) contentStore.deleteTemplate(tpl);
         }
     }
 
@@ -169,16 +166,16 @@ class ScenarioWorldSyncer {
         }
         Set<String> expected = new LinkedHashSet<>();
         for (DocSpec s : specs) expected.add(s.type + "|" + s.ownerId + "|" + s.field);
-        for (TextBlock tb : textBlockRepo.findAll()) {
+        for (TextBlock tb : contentStore.findAllTextBlocks()) {
             if (tb.getOwnerType() != OwnerType.WORLD && tb.getOwnerType() != OwnerType.REGION) continue;
             String key = tb.getOwnerType() + "|" + tb.getOwnerId() + "|" + tb.getField();
-            if (!expected.contains(key)) textBlockRepo.delete(tb);
+            if (!expected.contains(key)) contentStore.deleteTextBlock(tb);
         }
         for (DocSpec s : specs) {
-            TextBlock existing = textBlockRepo.findByOwnerIdAndField(s.ownerId, s.field).orElse(null);
+            TextBlock existing = contentStore.findTextBlockByOwnerIdAndField(s.ownerId, s.field).orElse(null);
             if (!Files.isRegularFile(s.file)) {
                 if (existing != null && (existing.getOwnerType() == OwnerType.WORLD || existing.getOwnerType() == OwnerType.REGION)) {
-                    textBlockRepo.delete(existing);
+                    contentStore.deleteTextBlock(existing);
                 }
                 continue;
             }
@@ -187,7 +184,7 @@ class ScenarioWorldSyncer {
                     : TextBlock.builder().id(idGen.next("tb")).ownerType(s.type).ownerId(s.ownerId).field(s.field).gmOnly(false).build();
             tb.setOwnerType(s.type);
             tb.setContent(content);
-            textBlockRepo.save(tb);
+            contentStore.saveTextBlock(tb);
         }
     }
 

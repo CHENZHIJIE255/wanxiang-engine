@@ -29,12 +29,42 @@ public class JpaActorStore implements ActorStore {
     }
 
     @Override
+    public List<Actor> findAll() {
+        return actorRepo.findAll();
+    }
+
+    @Override
     public Actor save(Actor actor) {
         return actorRepo.save(actor);
     }
 
     @Override
+    public List<Actor> saveAll(List<Actor> actors) {
+        return actorRepo.saveAll(actors);
+    }
+
+    @Override
+    public void delete(Actor actor) {
+        actorRepo.delete(actor);
+    }
+
+    @Override
     public boolean existsById(String id) {
         return id != null && !id.isBlank() && actorRepo.existsById(id);
+    }
+
+    @Override
+    public long count() {
+        return actorRepo.count();
+    }
+
+    @Override
+    public void deleteAll() {
+        actorRepo.deleteAll();
+    }
+
+    @Override
+    public void flush() {
+        actorRepo.flush();
     }
 }

@@ -13,7 +13,19 @@ public interface ActorStore {
 
     List<Actor> findByKind(ActorKind kind);
 
+    List<Actor> findAll();
+
     Actor save(Actor actor);
 
+    List<Actor> saveAll(List<Actor> actors);
+
+    void delete(Actor actor);
+
     boolean existsById(String id);
+
+    long count();
+
+    void deleteAll();
+
+    void flush();
 }

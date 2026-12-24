@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.entity.SaveState;
 import com.wanxiang.engine.service.LocalLogService;
 import com.wanxiang.engine.service.state.SaveStateData;
-import com.wanxiang.engine.repo.SaveRepo;
+import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,7 +29,7 @@ public class TurnPipeline {
 
     public static final String SLOT = "slot1";
 
-    private final SaveRepo saveRepo;
+    private final SaveStateStore saveStateStore;
     private final ObjectMapper om;
     private final LocalLogService localLogService;
     private final TurnSnapshotService turnSnapshotService;
@@ -82,7 +82,7 @@ public class TurnPipeline {
         };
         try {
             trace.onStage("preparing");
-            SaveState snapshot = saveRepo.findById(SLOT).orElseThrow(() -> new IllegalStateException("No save found; start or import a scenario first"));
+            SaveState snapshot = saveStateStore.find(SLOT).orElseThrow(() -> new IllegalStateException("No save found; start or import a scenario first"));
             String ending = SaveStateData.of(snapshot).ending();
             if (ending != null) {
                 Map<String, Object> done = new LinkedHashMap<>();

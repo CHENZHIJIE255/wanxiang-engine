@@ -10,17 +10,16 @@ import com.wanxiang.engine.entity.EventActor;
 import com.wanxiang.engine.entity.Memory;
 import com.wanxiang.engine.entity.SaveState;
 import com.wanxiang.engine.entity.ThreadItem;
-import com.wanxiang.engine.repo.ActorRepo;
-import com.wanxiang.engine.repo.ArcClueRepo;
-import com.wanxiang.engine.repo.ArcRepo;
-import com.wanxiang.engine.repo.AttitudeRepo;
-import com.wanxiang.engine.repo.BeliefRepo;
-import com.wanxiang.engine.repo.EventActorRepo;
-import com.wanxiang.engine.repo.EventRepo;
-import com.wanxiang.engine.repo.MemoryRepo;
-import com.wanxiang.engine.repo.SaveRepo;
-import com.wanxiang.engine.repo.ThreadRepo;
 import com.wanxiang.engine.service.state.SaveStateData;
+import com.wanxiang.engine.service.store.ActorStore;
+import com.wanxiang.engine.service.store.ArcStore;
+import com.wanxiang.engine.service.store.AttitudeStore;
+import com.wanxiang.engine.service.store.BeliefStore;
+import com.wanxiang.engine.service.store.EventStore;
+import com.wanxiang.engine.service.store.FileStore;
+import com.wanxiang.engine.service.store.MemoryStore;
+import com.wanxiang.engine.service.store.SaveStateStore;
+import com.wanxiang.engine.service.store.ThreadStore;
 import com.wanxiang.engine.service.player.PlayerCardOverrideService;
 import com.wanxiang.engine.service.scenario.ScenarioLoader;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
@@ -31,9 +30,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -43,7 +40,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 /**
  * 回合快照与回滚：
@@ -60,16 +56,15 @@ public class TurnSnapshotService {
     private static final Pattern TURN_DIR = Pattern.compile("^turn-(\\d{4,})$");
 
     private final SnapshotStore snapshotStore;
-    private final SaveRepo saveRepo;
-    private final ActorRepo actorRepo;
-    private final EventRepo eventRepo;
-    private final EventActorRepo eventActorRepo;
-    private final MemoryRepo memoryRepo;
-    private final AttitudeRepo attitudeRepo;
-    private final BeliefRepo beliefRepo;
-    private final ArcRepo arcRepo;
-    private final ArcClueRepo arcClueRepo;
-    private final ThreadRepo threadRepo;
+    private final SaveStateStore saveStateStore;
+    private final ActorStore actorStore;
+    private final EventStore eventStore;
+    private final MemoryStore memoryStore;
+    private final AttitudeStore attitudeStore;
+    private final BeliefStore beliefStore;
+    private final ArcStore arcStore;
+    private final ThreadStore threadStore;
+    private final FileStore fileStore;
     private final PlatformTransactionManager txManager;
     private final ScenarioRuntimePaths runtimePaths;
     private final ScenarioLoader scenarioLoader;
@@ -83,27 +78,23 @@ public class TurnSnapshotService {
     /** 每回合成功落库后保存当前状态快照（按当前 turnNo 命名并覆盖同回合快照） */
     public synchronized void captureCurrentSnapshot() {
         try {
-            SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElse(null);
+            SaveState st = saveStateStore.find(TurnPipeline.SLOT).orElse(null);
             if (st == null) return;
             int turnNo = SaveStateData.of(st).turnNo();
             Path root = snapshotsRoot();
-            Files.createDirectories(root);
+            fileStore.createDirectories(root);
             Path tmp = root.resolve(".turn-" + String.format("%04d", turnNo) + "-tmp-" + UUID.randomUUID());
-            Files.createDirectories(tmp);
+            fileStore.createDirectories(tmp);
             try {
                 writeSnapshot(tmp, st, turnNo);
                 copyIfDir(runtimePaths.secretsDir(), tmp.resolve("secrets"));
                 Path auditPrompts = runtimePaths.auditDir().resolve("prompts");
                 copyIfDir(auditPrompts, tmp.resolve("audit/prompts"));
                 Path target = root.resolve(String.format("turn-%04d", turnNo));
-                deleteTree(target);
-                try {
-                    Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE);
-                } catch (Exception e) {
-                    Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
-                }
+                fileStore.deleteTree(target);
+                fileStore.move(tmp, target, true, true);
             } catch (Exception e) {
-                deleteTree(tmp);
+                fileStore.deleteTree(tmp);
                 throw e;
             }
             pruneOldSnapshots();
@@ -115,10 +106,10 @@ public class TurnSnapshotService {
     /** 如果当前回合还没有快照（例如旧存档首次进入新版本），补一个当前状态快照，保证可回滚的基线存在 */
     public synchronized void ensureSnapshotForCurrentTurn() {
         try {
-            SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElse(null);
+            SaveState st = saveStateStore.find(TurnPipeline.SLOT).orElse(null);
             if (st == null) return;
             int turnNo = SaveStateData.of(st).turnNo();
-            if (!Files.isDirectory(snapshotsRoot().resolve(String.format("turn-%04d", turnNo)))) {
+            if (!fileStore.isDirectory(snapshotsRoot().resolve(String.format("turn-%04d", turnNo)))) {
                 captureCurrentSnapshot();
             }
         } catch (Exception e) {
@@ -138,7 +129,7 @@ public class TurnSnapshotService {
      */
     public synchronized Map<String, Object> rollback(int steps) throws Exception {
         if (steps <= 0) throw new IllegalArgumentException("Rollback steps must be greater than 0");
-        SaveState current = saveRepo.findById(TurnPipeline.SLOT)
+        SaveState current = saveStateStore.find(TurnPipeline.SLOT)
                 .orElseThrow(() -> new IllegalStateException("No save found; cannot roll back"));
         int currentTurn = SaveStateData.of(current).turnNo();
         int targetTurn = currentTurn - steps;
@@ -146,7 +137,7 @@ public class TurnSnapshotService {
             throw new IllegalArgumentException("Cannot roll back below turn 0 (current turn " + currentTurn + ", requested steps " + steps + ")");
         }
         Path targetDir = snapshotsRoot().resolve(String.format("turn-%04d", targetTurn));
-        if (!Files.isDirectory(targetDir)) {
+        if (!fileStore.isDirectory(targetDir)) {
             throw new IllegalArgumentException("Cannot roll back " + steps + " steps: snapshot for turn " + targetTurn + " is missing (available steps: " + availableSteps() + ")");
         }
         // 快照 v3 只保存运行时字段；恢复运行时表与静态同步/运行时覆盖必须处于同一事务，失败不得留下空占位状态
@@ -154,7 +145,7 @@ public class TurnSnapshotService {
         restoreRuntimeWithStaticSync(targetDir, scenarioDir, true);
         // 线性历史：删除被回退掉的后续快照，保留 target 及更早
         deleteSnapshotsAfter(targetTurn);
-        SaveState restored = saveRepo.findById(TurnPipeline.SLOT).orElse(current);
+        SaveState restored = saveStateStore.find(TurnPipeline.SLOT).orElse(current);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("rolledBack", true);
         out.put("steps", steps);
@@ -170,13 +161,13 @@ public class TurnSnapshotService {
 
     public int availableSteps() {
         try {
-            SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElse(null);
+            SaveState st = saveStateStore.find(TurnPipeline.SLOT).orElse(null);
             if (st == null) return 0;
             int current = SaveStateData.of(st).turnNo();
             int limit = Math.max(1, Math.min(maxSteps, 100));
             int avail = 0;
             for (int s = 1; s <= limit && current - s >= 0; s++) {
-                if (!Files.isDirectory(snapshotsRoot().resolve(String.format("turn-%04d", current - s)))) break;
+                if (!fileStore.isDirectory(snapshotsRoot().resolve(String.format("turn-%04d", current - s)))) break;
                 avail = s;
             }
             return avail;
@@ -186,7 +177,7 @@ public class TurnSnapshotService {
     }
 
     public Map<String, Object> info() {
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElse(null);
+        SaveState st = saveStateStore.find(TurnPipeline.SLOT).orElse(null);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("currentTurn", st == null ? 0 : SaveStateData.of(st).turnNo());
         out.put("availableSteps", availableSteps());
@@ -199,7 +190,7 @@ public class TurnSnapshotService {
     // ================= 剧本级存档包（切出保存 / 切入恢复）=================
 
     public boolean hasPlayState(Path dir) {
-        return dir != null && Files.isRegularFile(dir.resolve("save_state.json"));
+        return dir != null && fileStore.isRegularFile(dir.resolve("save_state.json"));
     }
 
     /**
@@ -207,39 +198,35 @@ public class TurnSnapshotService {
      * 与回合快照不同：导出失败必须抛出，让切换剧本中止，不能静默丢进度。
      */
     public synchronized void exportPlayState(Path targetDir) throws Exception {
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT)
+        SaveState st = saveStateStore.find(TurnPipeline.SLOT)
                 .orElseThrow(() -> new IllegalStateException("No save found; cannot export the current scenario progress"));
         Path target = targetDir.toAbsolutePath().normalize();
         Path parent = target.getParent();
         if (parent == null) throw new IllegalArgumentException("Invalid save directory: " + targetDir);
-        Files.createDirectories(parent);
+        fileStore.createDirectories(parent);
         Path tmp = parent.resolve("." + target.getFileName() + "-tmp-" + UUID.randomUUID());
         Path backup = parent.resolve("." + target.getFileName() + "-old-" + UUID.randomUUID());
-        Files.createDirectories(tmp);
-        boolean hadTarget = Files.exists(target);
+        fileStore.createDirectories(tmp);
+        boolean hadTarget = fileStore.exists(target);
         try {
             writeSnapshot(tmp, st, SaveStateData.of(st).turnNo());
             copyIfDir(runtimePaths.secretsDir(), tmp.resolve("secrets"));
             copyIfDir(runtimePaths.auditDir().resolve("prompts"), tmp.resolve("audit/prompts"));
-            if (hadTarget) Files.move(target, backup);
+            if (hadTarget) fileStore.move(target, backup, false, false);
             try {
-                try {
-                    Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE);
-                } catch (Exception e) {
-                    Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
-                }
+                fileStore.move(tmp, target, true, true);
             } catch (Exception moveErr) {
-                deleteTree(target);
-                if (hadTarget && Files.exists(backup)) {
-                    try { Files.move(backup, target, StandardCopyOption.REPLACE_EXISTING); } catch (Exception ignored) { }
+                fileStore.deleteTree(target);
+                if (hadTarget && fileStore.exists(backup)) {
+                    try { fileStore.move(backup, target, true, false); } catch (Exception ignored) { }
                 }
                 throw moveErr;
             }
-            if (hadTarget) deleteTree(backup);
+            if (hadTarget) fileStore.deleteTree(backup);
         } catch (Exception e) {
-            deleteTree(tmp);
-            if (hadTarget && Files.exists(backup) && !Files.exists(target)) {
-                try { Files.move(backup, target, StandardCopyOption.REPLACE_EXISTING); } catch (Exception ignored) { }
+            fileStore.deleteTree(tmp);
+            if (hadTarget && fileStore.exists(backup) && !fileStore.exists(target)) {
+                try { fileStore.move(backup, target, true, false); } catch (Exception ignored) { }
             }
             throw e;
         }
@@ -270,7 +257,7 @@ public class TurnSnapshotService {
             try {
                 restoreDatabase(dir);
                 if (restoreFilesFirst) restoreFiles(dir);
-                if (scenarioDir == null || !Files.isRegularFile(scenarioDir.resolve("scenario.json"))) {
+                if (scenarioDir == null || !fileStore.isRegularFile(scenarioDir.resolve("scenario.json"))) {
                     throw new IllegalStateException("Scenario directory is unavailable during snapshot restore");
                 }
                 scenarioLoader.syncStaticFrom(scenarioDir);
@@ -288,16 +275,16 @@ public class TurnSnapshotService {
     /** 运行时表；静态表（arc_nodes/world_facts/templates/text_blocks/memberships/org_knowledge）不复制 */
     private void writeSnapshot(Path dir, SaveState st, int turnNo) throws Exception {
         SnapshotTableData tables = new SnapshotTableData(
-                saveRepo.findAll(),
-                actorRepo.findAll(),
-                eventRepo.findAll(),
-                eventActorRepo.findAll(),
-                memoryRepo.findAll(),
-                attitudeRepo.findAll(),
-                beliefRepo.findAll(),
-                arcRepo.findAll(),
-                arcClueRepo.findAll(),
-                threadRepo.findAll());
+                saveStateStore.findAll(),
+                actorStore.findAll(),
+                eventStore.findAll(),
+                eventStore.findAllEventActors(),
+                memoryStore.findAll(),
+                attitudeStore.findAll(),
+                beliefStore.findAll(),
+                arcStore.findAllArcs(),
+                arcStore.findAllClues(),
+                threadStore.findAll());
         snapshotStore.write(dir, tables, buildMeta(st, turnNo));
     }
 
@@ -338,29 +325,29 @@ public class TurnSnapshotService {
 
         // 只替换运行时表；静态表由外层恢复流程在同一事务里同步维护
         {
-            eventActorRepo.deleteAll();
-            memoryRepo.deleteAll();
-            attitudeRepo.deleteAll();
-            beliefRepo.deleteAll();
-            eventRepo.deleteAll();
-            arcClueRepo.deleteAll();
-            arcRepo.deleteAll();
-            threadRepo.deleteAll();
-            actorRepo.deleteAll();
-            eventRepo.flush();
+            eventStore.deleteAllEventActors();
+            memoryStore.deleteAll();
+            attitudeStore.deleteAll();
+            beliefStore.deleteAll();
+            eventStore.deleteAll();
+            arcStore.deleteAllClues();
+            arcStore.deleteAllArcs();
+            threadStore.deleteAll();
+            actorStore.deleteAll();
+            eventStore.flush();
 
-            actorRepo.saveAll(actors);
-            eventRepo.saveAll(events);
-            eventActorRepo.saveAll(eventActors);
-            memoryRepo.saveAll(memories);
-            attitudeRepo.saveAll(attitudes);
-            beliefRepo.saveAll(beliefs);
-            arcRepo.saveAll(arcs);
-            arcClueRepo.saveAll(arcClues);
-            threadRepo.saveAll(threads);
+            actorStore.saveAll(actors);
+            eventStore.saveAll(events);
+            eventStore.saveAllEventActors(eventActors);
+            memoryStore.saveAll(memories);
+            attitudeStore.saveAll(attitudes);
+            beliefStore.saveAll(beliefs);
+            arcStore.saveAllArcs(arcs);
+            arcStore.saveAllClues(arcClues);
+            threadStore.saveAll(threads);
 
             SaveState snap = states.get(0);
-            SaveState cur = saveRepo.findById(snap.getSlot()).orElseGet(() -> SaveState.builder().slot(snap.getSlot()).build());
+            SaveState cur = saveStateStore.find(snap.getSlot()).orElseGet(() -> SaveState.builder().slot(snap.getSlot()).build());
             cur.setDay(snap.getDay());
             cur.setHour(snap.getHour());
             cur.setMinute(snap.getMinute());
@@ -369,7 +356,7 @@ public class TurnSnapshotService {
             cur.setChapter(snap.getChapter());
             cur.setData(snap.getData());
             cur.setUpdatedAt(snap.getUpdatedAt() == null ? Instant.now() : snap.getUpdatedAt());
-            saveRepo.save(cur);
+            saveStateStore.save(cur);
         }
         log.info("回合快照数据库恢复完成：{}", dir.getFileName());
     }
@@ -377,7 +364,7 @@ public class TurnSnapshotService {
     // ================= 文件导出/恢复 =================
 
     private void copyIfDir(Path src, Path dst) throws Exception {
-        if (src == null || !Files.isDirectory(src)) return;
+        if (src == null || !fileStore.isDirectory(src)) return;
         copyTree(src, dst);
     }
 
@@ -389,23 +376,21 @@ public class TurnSnapshotService {
 
     private void replaceDirectory(Path dest, Path src) throws Exception {
         Path abs = dest.toAbsolutePath().normalize();
-        deleteTree(abs);
-        if (src != null && Files.isDirectory(src)) {
+        fileStore.deleteTree(abs);
+        if (src != null && fileStore.isDirectory(src)) {
             copyTree(src, abs);
         }
     }
 
     private void copyTree(Path src, Path dst) throws Exception {
         Path base = src.toAbsolutePath().normalize();
-        try (Stream<Path> walk = Files.walk(base)) {
-            for (Path p : walk.sorted().toList()) {
-                Path target = dst.resolve(base.relativize(p).toString());
-                if (Files.isDirectory(p)) {
-                    Files.createDirectories(target);
-                } else {
-                    Files.createDirectories(target.getParent());
-                    Files.copy(p, target, StandardCopyOption.REPLACE_EXISTING);
-                }
+        for (Path p : fileStore.walk(base).stream().sorted().toList()) {
+            Path target = dst.resolve(base.relativize(p).toString());
+            if (fileStore.isDirectory(p)) {
+                fileStore.createDirectories(target);
+            } else {
+                fileStore.createDirectories(target.getParent());
+                fileStore.copy(p, target, true);
             }
         }
     }
@@ -422,23 +407,23 @@ public class TurnSnapshotService {
         if (turns.size() <= keep) return;
         int removeCount = turns.size() - keep;
         for (int i = 0; i < removeCount; i++) {
-            deleteTree(snapshotsRoot().resolve(String.format("turn-%04d", turns.get(i))));
+            fileStore.deleteTree(snapshotsRoot().resolve(String.format("turn-%04d", turns.get(i))));
         }
     }
 
     private void deleteSnapshotsAfter(int turn) {
         for (int t : snapshotTurns()) {
-            if (t > turn) deleteTree(snapshotsRoot().resolve(String.format("turn-%04d", t)));
+            if (t > turn) fileStore.deleteTree(snapshotsRoot().resolve(String.format("turn-%04d", t)));
         }
     }
 
     private void deleteAllSnapshots() {
         Path root = snapshotsRoot();
-        if (!Files.isDirectory(root)) return;
-        try (Stream<Path> list = Files.list(root)) {
-            for (Path p : list.toList()) {
+        if (!fileStore.isDirectory(root)) return;
+        try {
+            for (Path p : fileStore.list(root)) {
                 String name = p.getFileName().toString();
-                if (name.startsWith("turn-") || name.startsWith(".turn-")) deleteTree(p);
+                if (name.startsWith("turn-") || name.startsWith(".turn-")) fileStore.deleteTree(p);
             }
         } catch (Exception e) {
             log.warn("清理快照目录失败：{}", e.getMessage());
@@ -448,10 +433,10 @@ public class TurnSnapshotService {
     private List<Integer> snapshotTurns() {
         List<Integer> out = new ArrayList<>();
         Path root = snapshotsRoot();
-        if (!Files.isDirectory(root)) return out;
-        try (Stream<Path> list = Files.list(root)) {
-            for (Path p : list.toList()) {
-                if (!Files.isDirectory(p)) continue;
+        if (!fileStore.isDirectory(root)) return out;
+        try {
+            for (Path p : fileStore.list(root)) {
+                if (!fileStore.isDirectory(p)) continue;
                 Matcher m = TURN_DIR.matcher(p.getFileName().toString());
                 if (m.matches()) {
                     try { out.add(Integer.parseInt(m.group(1))); } catch (Exception ignored) { }
@@ -462,14 +447,5 @@ public class TurnSnapshotService {
         }
         out.sort(Comparator.naturalOrder());
         return out;
-    }
-
-    private static void deleteTree(Path path) {
-        if (path == null || !Files.exists(path)) return;
-        try (Stream<Path> walk = Files.walk(path)) {
-            walk.sorted(Comparator.reverseOrder()).forEach(p -> {
-                try { Files.deleteIfExists(p); } catch (Exception ignored) { }
-            });
-        } catch (Exception ignored) { }
     }
 }

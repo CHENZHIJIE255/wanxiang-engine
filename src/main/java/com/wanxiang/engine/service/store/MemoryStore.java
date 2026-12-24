@@ -9,5 +9,13 @@ public interface MemoryStore {
 
     Memory save(Memory memory);
 
+    List<Memory> saveAll(List<Memory> memories);
+
+    List<Memory> findAll();
+
     List<Memory> findByActorIdOrderBySalienceDesc(String actorId);
+
+    void delete(Memory memory);
+
+    void deleteAll();
 }

@@ -8,15 +8,6 @@ import com.wanxiang.engine.entity.BeliefLayer;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.SaveState;
 import com.wanxiang.engine.entity.TruthValue;
-import com.wanxiang.engine.repo.ActorRepo;
-import com.wanxiang.engine.repo.ArcClueRepo;
-import com.wanxiang.engine.repo.ArcRepo;
-import com.wanxiang.engine.repo.AttitudeRepo;
-import com.wanxiang.engine.repo.BeliefRepo;
-import com.wanxiang.engine.repo.EventActorRepo;
-import com.wanxiang.engine.repo.EventRepo;
-import com.wanxiang.engine.repo.MemoryRepo;
-import com.wanxiang.engine.repo.SaveRepo;
 import com.wanxiang.engine.service.IdGen;
 import com.wanxiang.engine.service.TransientActorService;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
@@ -25,6 +16,13 @@ import com.wanxiang.engine.service.secret.SecretExposureService;
 import com.wanxiang.engine.service.secret.SecretStateStore;
 import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.state.SaveStateSchema;
+import com.wanxiang.engine.service.store.ActorStore;
+import com.wanxiang.engine.service.store.ArcStore;
+import com.wanxiang.engine.service.store.AttitudeStore;
+import com.wanxiang.engine.service.store.BeliefStore;
+import com.wanxiang.engine.service.store.EventStore;
+import com.wanxiang.engine.service.store.MemoryStore;
+import com.wanxiang.engine.service.store.SaveStateStore;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -40,15 +38,13 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class TurnResetService {
 
-    private final SaveRepo saveRepo;
-    private final EventActorRepo eventActorRepo;
-    private final MemoryRepo memoryRepo;
-    private final EventRepo eventRepo;
-    private final AttitudeRepo attitudeRepo;
-    private final BeliefRepo beliefRepo;
-    private final ArcRepo arcRepo;
-    private final ArcClueRepo arcClueRepo;
-    private final ActorRepo actorRepo;
+    private final SaveStateStore saveStateStore;
+    private final EventStore eventStore;
+    private final MemoryStore memoryStore;
+    private final AttitudeStore attitudeStore;
+    private final BeliefStore beliefStore;
+    private final ArcStore arcStore;
+    private final ActorStore actorStore;
     private final IdGen idGen;
     private final TransientActorService transientActorService;
     private final SecretStateStore secretStateStore;
@@ -58,11 +54,11 @@ public class TurnResetService {
     private final TurnApplyService turnApplyService;
 
     public Map<String, Object> resetBody() {
-        eventActorRepo.deleteAll();
-        memoryRepo.deleteAll();
-        eventRepo.deleteAll();
-        attitudeRepo.deleteAll();
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow(() -> new IllegalStateException("No save found"));
+        eventStore.deleteAllEventActors();
+        memoryStore.deleteAll();
+        eventStore.deleteAll();
+        attitudeStore.deleteAll();
+        SaveState st = saveStateStore.find(TurnPipeline.SLOT).orElseThrow(() -> new IllegalStateException("No save found"));
         SaveStateSchema.normalize(st);
         SaveStateData data = SaveStateData.of(st);
         st.setDay(data.entryDay(1));
@@ -80,22 +76,22 @@ public class TurnResetService {
         secretStateStore.clearAll(st);
         // 重开本局：已探索地区图鉴重置为初始地点及其上级地区
         data.visitedRegions(List.of());
-        List<Actor> resetRegions = actorRepo.findByKind(ActorKind.REGION);
+        List<Actor> resetRegions = actorStore.findByKind(ActorKind.REGION);
         Actor resetRegion = st.getLocationId() == null ? null : resetRegions.stream()
                 .filter(r -> st.getLocationId().equals(r.getId())).findFirst().orElse(null);
         if (resetRegion != null) turnApplyService.recordVisitedRegion(st, resetRegion, resetRegions);
         resetRuntimeArtifacts();
         restoreInitialBeliefs(st);
-        for (Actor a : actorRepo.findAll()) {
+        for (Actor a : actorStore.findAll()) {
             if (a.getKind() == ActorKind.INDIVIDUAL) knowledgeServiceRestoreInitialRelations(a);
         }
         String arcId = data.activeArc();
-        arcRepo.findById(arcId).ifPresent(a -> { a.setStatus("ACTIVE"); arcRepo.save(a); });
-        for (ArcClue c : arcClueRepo.findByArcId(arcId)) { if (c.isUnlocked()) { c.setUnlocked(false); arcClueRepo.save(c); } }
-        for (Actor a : actorRepo.findAll()) {
-            if (a.getKind() == ActorKind.INDIVIDUAL && a.getControl() == Control.AI && transientActorService.isTransient(a)) actorRepo.delete(a);
+        arcStore.findArcById(arcId).ifPresent(a -> { a.setStatus("ACTIVE"); arcStore.saveArc(a); });
+        for (ArcClue c : arcStore.findCluesByArcId(arcId)) { if (c.isUnlocked()) { c.setUnlocked(false); arcStore.saveClue(c); } }
+        for (Actor a : actorStore.findAll()) {
+            if (a.getKind() == ActorKind.INDIVIDUAL && a.getControl() == Control.AI && transientActorService.isTransient(a)) actorStore.delete(a);
         }
-        saveRepo.save(st);
+        saveStateStore.save(st);
         return Map.of("reset", true);
     }
 
@@ -114,7 +110,7 @@ public class TurnResetService {
     private void restoreInitialBeliefs(SaveState st) {
         SaveStateData data = SaveStateData.of(st);
         if (!data.hasInitialBeliefs()) return;
-        beliefRepo.deleteAll();
+        beliefStore.deleteAll();
         for (Map<String, Object> m : data.initialBeliefs()) {
             String holderId = m.get("holderId") == null ? "" : String.valueOf(m.get("holderId"));
             String text = m.get("text") == null ? "" : String.valueOf(m.get("text"));
@@ -130,7 +126,7 @@ public class TurnResetService {
             double cert = m.get("certainty") instanceof Number n ? n.doubleValue() : 0.7;
             String source = m.get("source") == null ? null : String.valueOf(m.get("source"));
             boolean falsifiable = !(m.get("falsifiable") instanceof Boolean f) || f;
-            beliefRepo.save(Belief.builder().id(idGen.next("b")).holderId(holderId).text(text)
+            beliefStore.save(Belief.builder().id(idGen.next("b")).holderId(holderId).text(text)
                     .layer(layer).certainty(cert).truthValue(tv).source(source).falsifiable(falsifiable).build());
         }
     }

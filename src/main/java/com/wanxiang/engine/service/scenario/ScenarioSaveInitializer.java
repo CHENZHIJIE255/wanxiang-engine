@@ -2,13 +2,13 @@ package com.wanxiang.engine.service.scenario;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.entity.SaveState;
-import com.wanxiang.engine.repo.SaveRepo;
 import com.wanxiang.engine.scenario.CharacterDef;
 import com.wanxiang.engine.scenario.ScenarioManifest;
 import com.wanxiang.engine.scenario.ScenarioPackage;
 import com.wanxiang.engine.scenario.WorldDef;
 import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.state.SaveStateSchema;
+import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.service.turn.TurnPipeline;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,7 +28,7 @@ import java.util.Map;
 class ScenarioSaveInitializer {
 
     private final ObjectMapper om;
-    private final SaveRepo saveRepo;
+    private final SaveStateStore saveStateStore;
 
     void createInitialSave(ScenarioPackage pkg) {
         ScenarioManifest manifest = pkg.getManifest();
@@ -64,7 +64,7 @@ class ScenarioSaveInitializer {
                 .data(data)
                 .build();
         SaveStateSchema.normalize(st);
-        saveRepo.save(st);
+        saveStateStore.save(st);
     }
 
     /** 初始已探索地区：开局地点 + 其全部上级地区（用于玩家地区图鉴与地区分级展示） */
@@ -86,7 +86,7 @@ class ScenarioSaveInitializer {
     }
 
     void syncSaveManifest(ScenarioPackage pkg) {
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElse(null);
+        SaveState st = saveStateStore.find(TurnPipeline.SLOT).orElse(null);
         if (st == null) return;
         ScenarioManifest manifest = pkg.getManifest();
         WorldDef world = pkg.getWorld();
@@ -148,7 +148,7 @@ class ScenarioSaveInitializer {
                 log.info("静态同步：已更新 initialBeliefs 初始信念快照；当前运行时信念保持不变（重开/重置后生效）");
             }
         }
-        if (changed) saveRepo.save(st);
+        if (changed) saveStateStore.save(st);
     }
 
     /** 主角 secret.json 中的 items（含可堆叠的货币类物品，如 现金 count=320）作为开局物品栏与重置基线 */

@@ -1,10 +1,10 @@
 package com.wanxiang.engine.service.scenario;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.repo.ArcNodeRepo;
 import com.wanxiang.engine.scenario.ScenarioManifest;
 import com.wanxiang.engine.scenario.ScenarioPackage;
 import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.store.ArcStore;
 import com.wanxiang.engine.service.turn.TurnPipeline;
 import com.wanxiang.engine.service.turn.TurnSnapshotService;
 import lombok.RequiredArgsConstructor;
@@ -38,7 +38,7 @@ public class ScenarioArchiveService {
     private final TurnSnapshotService turnSnapshotService;
     private final ScenarioRuntimePaths runtimePaths;
     private final ActorReader actorReader;
-    private final ArcNodeRepo arcNodeRepo;
+    private final ArcStore arcStore;
 
     public String exportFilename() {
         return exportFilename(runtimePaths.activeScenarioId());
@@ -172,8 +172,8 @@ public class ScenarioArchiveService {
                     res.put("id", activeId);
                     res.put("scenario", scenarioName);
                     res.put("actors", actorReader.count());
-                    res.put("nodes", arcNodeRepo.count());
-                    log.info("当前剧本已替换：{}（{}，{} 个角色，{} 个节点）", scenarioName, activeId, actorReader.count(), arcNodeRepo.count());
+                    res.put("nodes", arcStore.countNodes());
+                    log.info("当前剧本已替换：{}（{}，{} 个角色，{} 个节点）", scenarioName, activeId, actorReader.count(), arcStore.countNodes());
                     return res;
                 } catch (Exception e) {
                     try {

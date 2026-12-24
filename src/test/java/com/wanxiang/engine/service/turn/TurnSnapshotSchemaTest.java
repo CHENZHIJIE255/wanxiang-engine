@@ -18,7 +18,7 @@ class TurnSnapshotSchemaTest {
     void validatesSnapshotSchemaVersionAndNormalizesLegacyMemories(@TempDir Path dir) throws Exception {
         SnapshotStore store = new FileSnapshotStore(om, new TurnSnapshotCodec(om));
         TurnSnapshotService svc = new TurnSnapshotService(store,
-                null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null, null);
         Files.writeString(dir.resolve("meta.json"), "{\"schemaVersion\":999}");
         assertThrows(IllegalArgumentException.class, () -> svc.validateSnapshotSchemaVersion(dir),
                 "未来版本快照应被显式拒绝");

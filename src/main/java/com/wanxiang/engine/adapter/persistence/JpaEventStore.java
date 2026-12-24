@@ -24,8 +24,38 @@ public class JpaEventStore implements EventStore {
     }
 
     @Override
+    public List<Event> saveAll(List<Event> events) {
+        return eventRepo.saveAll(events);
+    }
+
+    @Override
+    public List<Event> findAll() {
+        return eventRepo.findAll();
+    }
+
+    @Override
+    public List<Event> findAllByOrderByDayDescHourDescMinuteDesc() {
+        return eventRepo.findAllByOrderByDayDescHourDescMinuteDesc();
+    }
+
+    @Override
+    public void deleteAll() {
+        eventRepo.deleteAll();
+    }
+
+    @Override
     public EventActor saveEventActor(EventActor eventActor) {
         return eventActorRepo.save(eventActor);
+    }
+
+    @Override
+    public List<EventActor> saveAllEventActors(List<EventActor> eventActors) {
+        return eventActorRepo.saveAll(eventActors);
+    }
+
+    @Override
+    public List<EventActor> findAllEventActors() {
+        return eventActorRepo.findAll();
     }
 
     @Override
@@ -35,7 +65,17 @@ public class JpaEventStore implements EventStore {
     }
 
     @Override
-    public List<Event> findAllByOrderByDayDescHourDescMinuteDesc() {
-        return eventRepo.findAllByOrderByDayDescHourDescMinuteDesc();
+    public void deleteEventActor(EventActor eventActor) {
+        eventActorRepo.delete(eventActor);
+    }
+
+    @Override
+    public void deleteAllEventActors() {
+        eventActorRepo.deleteAll();
+    }
+
+    @Override
+    public void flush() {
+        eventRepo.flush();
     }
 }

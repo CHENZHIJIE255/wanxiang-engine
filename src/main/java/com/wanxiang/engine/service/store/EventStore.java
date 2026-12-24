@@ -10,9 +10,25 @@ public interface EventStore {
 
     Event save(Event event);
 
+    List<Event> saveAll(List<Event> events);
+
+    List<Event> findAll();
+
+    List<Event> findAllByOrderByDayDescHourDescMinuteDesc();
+
+    void deleteAll();
+
     EventActor saveEventActor(EventActor eventActor);
+
+    List<EventActor> saveAllEventActors(List<EventActor> eventActors);
+
+    List<EventActor> findAllEventActors();
 
     List<EventActor> findEventActorsByActorId(String actorId);
 
-    List<Event> findAllByOrderByDayDescHourDescMinuteDesc();
+    void deleteEventActor(EventActor eventActor);
+
+    void deleteAllEventActors();
+
+    void flush();
 }

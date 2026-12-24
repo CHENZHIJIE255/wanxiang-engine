@@ -2,13 +2,13 @@ package com.wanxiang.engine.service.scenario;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.entity.SaveState;
-import com.wanxiang.engine.repo.SaveRepo;
 import com.wanxiang.engine.scenario.ScenarioManifest;
 import com.wanxiang.engine.scenario.ScenarioPackage;
 import com.wanxiang.engine.service.player.PlayerCardOverrideService;
 import com.wanxiang.engine.service.turn.TurnPipeline;
 import com.wanxiang.engine.service.turn.TurnSnapshotService;
 import com.wanxiang.engine.service.state.SaveStateData;
+import com.wanxiang.engine.service.store.SaveStateStore;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
@@ -41,7 +41,7 @@ public class ScenarioRuntimeService implements ApplicationRunner {
     private final TurnSnapshotService turnSnapshotService;
     private final TurnPipeline turnPipeline;
     private final PlayerCardOverrideService playerCardOverrideService;
-    private final SaveRepo saveRepo;
+    private final SaveStateStore saveStateStore;
     private final ObjectMapper om;
 
     @Override
@@ -80,7 +80,7 @@ public class ScenarioRuntimeService implements ApplicationRunner {
             }
         }
         // 数据库里的存档自带 scenarioKey：活动标记丢失/不一致时以数据库归属为准，避免把旧存档套到别的剧本上
-        SaveState existingSave = saveRepo.findById(TurnPipeline.SLOT).orElse(null);
+        SaveState existingSave = saveStateStore.find(TurnPipeline.SLOT).orElse(null);
         String savedKey = existingSave == null ? "" : SaveStateData.of(existingSave).scenarioKey().trim();
         if (!savedKey.isEmpty()) {
             Path savedDir = runtimePaths.resolveActiveScenarioDir(savedKey);
@@ -154,7 +154,7 @@ public class ScenarioRuntimeService implements ApplicationRunner {
         // 目标就是当前活动剧本且已有存档：直接返回 noop，避免在上一回合仍在生成时被 turnLock 卡住
         String oldId = runtimePaths.activeScenarioId();
         Path oldDir = runtimePaths.activeScenarioDirOrNull();
-        if (targetId.equals(oldId) && oldDir != null && oldDir.equals(targetDir) && saveRepo.existsById(TurnPipeline.SLOT)) {
+        if (targetId.equals(oldId) && oldDir != null && oldDir.equals(targetDir) && saveStateStore.exists(TurnPipeline.SLOT)) {
             return openResult(targetId, readName(targetDir), false, false, true);
         }
         return turnPipeline.withTurnLock(() -> doOpenScenario(id));
@@ -170,13 +170,13 @@ public class ScenarioRuntimeService implements ApplicationRunner {
 
         String oldId = runtimePaths.activeScenarioId();
         Path oldDir = runtimePaths.activeScenarioDirOrNull();
-        if (targetId.equals(oldId) && oldDir != null && oldDir.equals(targetDir) && saveRepo.existsById(TurnPipeline.SLOT)) {
+        if (targetId.equals(oldId) && oldDir != null && oldDir.equals(targetDir) && saveStateStore.exists(TurnPipeline.SLOT)) {
             return openResult(targetId, name, false, false, true);
         }
 
         boolean oldWasPreview = runtimePaths.isPreviewRuntimeId(oldId);
         boolean savedOld = false;
-        if (oldId != null && oldDir != null && !oldWasPreview && saveRepo.existsById(TurnPipeline.SLOT)) {
+        if (oldId != null && oldDir != null && !oldWasPreview && saveStateStore.exists(TurnPipeline.SLOT)) {
             // 1) 切出：保存当前剧本进度（失败则中止切换，保持旧剧本原样）
             turnSnapshotService.exportPlayState(runtimePaths.playStateDir(oldId));
             savedOld = true;

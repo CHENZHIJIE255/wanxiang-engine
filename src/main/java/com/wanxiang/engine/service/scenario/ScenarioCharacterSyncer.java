@@ -2,18 +2,23 @@ package com.wanxiang.engine.service.scenario;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.entity.*;
-import com.wanxiang.engine.repo.*;
 import com.wanxiang.engine.scenario.CharacterDef;
 import com.wanxiang.engine.scenario.ScenarioFileLimits;
 import com.wanxiang.engine.scenario.ScenarioPackage;
 import com.wanxiang.engine.service.IdGen;
 import com.wanxiang.engine.service.character.CharacterDataSupport;
+import com.wanxiang.engine.service.store.ActorStore;
+import com.wanxiang.engine.service.store.AttitudeStore;
+import com.wanxiang.engine.service.store.BeliefStore;
+import com.wanxiang.engine.service.store.EventStore;
+import com.wanxiang.engine.service.store.FileStore;
+import com.wanxiang.engine.service.store.MemoryStore;
+import com.wanxiang.engine.service.store.ScenarioContentStore;
 import com.wanxiang.engine.service.state.ActorData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -30,12 +35,13 @@ class ScenarioCharacterSyncer {
 
     private final ObjectMapper om;
     private final IdGen idGen;
-    private final ActorRepo actorRepo;
-    private final TextBlockRepo textBlockRepo;
-    private final BeliefRepo beliefRepo;
-    private final EventActorRepo eventActorRepo;
-    private final MemoryRepo memoryRepo;
-    private final AttitudeRepo attitudeRepo;
+    private final ActorStore actorStore;
+    private final ScenarioContentStore contentStore;
+    private final BeliefStore beliefStore;
+    private final EventStore eventStore;
+    private final MemoryStore memoryStore;
+    private final AttitudeStore attitudeStore;
+    private final FileStore fileStore;
 
     void syncCharacters(List<ScenarioPackage.CharacterEntry> characters) throws Exception {
         Set<String> presentIds = new LinkedHashSet<>();
@@ -44,7 +50,7 @@ class ScenarioCharacterSyncer {
                 String id = trim(entry.isStructured() ? entry.getPublicFile().getId() : entry.getLegacyCard().getId());
                 if (id.isEmpty()) throw new IllegalArgumentException("Character is missing id: " + entry.getDir().getFileName());
                 if (!presentIds.add(id)) throw new IllegalArgumentException("Duplicate character ID: " + id);
-                Actor existing = actorRepo.findById(id).orElse(null);
+                Actor existing = actorStore.findById(id).orElse(null);
                 if (entry.isStructured()) {
                     if (existing == null) loadStructuredCharacter(entry);
                     else syncExistingStructuredCharacter(existing, entry);
@@ -54,14 +60,14 @@ class ScenarioCharacterSyncer {
                 }
             }
         }
-        for (Actor a : new ArrayList<>(actorRepo.findByKind(ActorKind.INDIVIDUAL))) {
+        for (Actor a : new ArrayList<>(actorStore.findByKind(ActorKind.INDIVIDUAL))) {
             if (a.getControl() == Control.PLAYER || isTransientActor(a)) continue;
             if (!presentIds.contains(a.getId())) {
                 for (String field : List.of("persona", "examples", "secrets")) {
-                    textBlockRepo.findByOwnerIdAndField(a.getId(), field).ifPresent(textBlockRepo::delete);
+                    contentStore.findTextBlockByOwnerIdAndField(a.getId(), field).ifPresent(contentStore::deleteTextBlock);
                 }
                 cleanupActorRuntimeArtifacts(a.getId());
-                actorRepo.delete(a);
+                actorStore.delete(a);
                 log.info("静态同步：已移除固定角色 {}（{}），并清理其事件关联/记忆/信念/态度", a.getName(), a.getId());
             }
         }
@@ -70,11 +76,11 @@ class ScenarioCharacterSyncer {
     /** 删除固定角色后清理其运行时孤儿记录，避免留下指向不存在角色的 EventActor/Memory/Belief/Attitude */
     private void cleanupActorRuntimeArtifacts(String actorId) {
         if (actorId == null || actorId.isBlank()) return;
-        for (EventActor ea : eventActorRepo.findByActorId(actorId)) eventActorRepo.delete(ea);
-        for (Memory m : memoryRepo.findByActorIdOrderBySalienceDesc(actorId)) memoryRepo.delete(m);
-        for (Belief b : beliefRepo.findByHolderId(actorId)) beliefRepo.delete(b);
-        for (Attitude att : attitudeRepo.findAll()) {
-            if (actorId.equals(att.getObserverId()) || actorId.equals(att.getTargetId())) attitudeRepo.delete(att);
+        for (EventActor ea : eventStore.findEventActorsByActorId(actorId)) eventStore.deleteEventActor(ea);
+        for (Memory m : memoryStore.findByActorIdOrderBySalienceDesc(actorId)) memoryStore.delete(m);
+        for (Belief b : beliefStore.findByHolderId(actorId)) beliefStore.delete(b);
+        for (Attitude att : attitudeStore.findAll()) {
+            if (actorId.equals(att.getObserverId()) || actorId.equals(att.getTargetId())) attitudeStore.delete(att);
         }
     }
 
@@ -101,7 +107,7 @@ class ScenarioCharacterSyncer {
         for (String key : List.of("role", "regionId", "aliases", "cover", "known", "gender", "age", "appearance")) {
             if (pubData.containsKey(key)) data.put(key, pubData.get(key));
         }
-        List<Map<String, Object>> rels = CharacterDataSupport.parseRelations(om, dir.resolve("relations.jsonl"));
+        List<Map<String, Object>> rels = parseRelationsFile(dir.resolve("relations.jsonl"));
         data.put("relations", CharacterDataSupport.deepCopyList(om, rels));
         data.put("initialRelations", CharacterDataSupport.deepCopyList(om, rels));
         data.put("impressions", CharacterDataSupport.buildImpressions(id, rels, 0));
@@ -112,7 +118,7 @@ class ScenarioCharacterSyncer {
                 .templates(templateList(pub.getTemplates()))
                 .data(data)
                 .build();
-        actorRepo.save(actor);
+        actorStore.save(actor);
 
         upsertCharacterTextBlock(id, "persona", sec.getData() == null ? "" : trim(sec.getData().getPersona()), false);
         upsertCharacterTextBlock(id, "examples", sec.getData() == null ? "" : trim(sec.getData().getExamples()), false);
@@ -150,7 +156,7 @@ class ScenarioCharacterSyncer {
         for (String key : List.of("stats", "items", "abilities", "motives", "constraints", "agenda")) {
             if (secData.containsKey(key)) data.put(key, secData.get(key));
         }
-        List<Map<String, Object>> seedRels = CharacterDataSupport.parseRelations(om, entry.getDir().resolve("relations.jsonl"));
+        List<Map<String, Object>> seedRels = parseRelationsFile(entry.getDir().resolve("relations.jsonl"));
         data.put("initialRelations", CharacterDataSupport.deepCopyList(om, seedRels));
         if (!(data.get("relations") instanceof List<?>)) data.put("relations", CharacterDataSupport.deepCopyList(om, seedRels));
         if (!(data.get("impressions") instanceof Map<?, ?>)) {
@@ -165,7 +171,7 @@ class ScenarioCharacterSyncer {
         if (notBlank(pub.getControl())) actor.setControl(Control.valueOf(pub.getControl()));
         actor.setTemplates(templateList(pub.getTemplates()));
         actor.setData(data);
-        actorRepo.save(actor);
+        actorStore.save(actor);
 
         upsertCharacterTextBlock(id, "persona", trim(secData.get("persona") == null ? null : String.valueOf(secData.get("persona"))), false);
         upsertCharacterTextBlock(id, "examples", trim(secData.get("examples") == null ? null : String.valueOf(secData.get("examples"))), false);
@@ -186,7 +192,7 @@ class ScenarioCharacterSyncer {
                 .templates(templateList(card.getTemplates()))
                 .data(card.getData() == null ? new LinkedHashMap<>() : new LinkedHashMap<>(card.getData()))
                 .build();
-        actorRepo.save(actor);
+        actorStore.save(actor);
         for (String field : List.of("persona", "examples", "secrets")) {
             upsertCharacterTextBlock(id, field, readMd(dir.resolve(field + ".md")), "secrets".equals(field));
         }
@@ -205,19 +211,19 @@ class ScenarioCharacterSyncer {
         if (notBlank(card.getControl())) actor.setControl(Control.valueOf(card.getControl()));
         actor.setTemplates(templateList(card.getTemplates()));
         actor.setData(data);
-        actorRepo.save(actor);
+        actorStore.save(actor);
         for (String field : List.of("persona", "examples", "secrets")) {
             Path md = entry.getDir().resolve(field + ".md");
-            String content = Files.exists(md) ? readMd(md) : "";
+            String content = fileStore.isRegularFile(md) ? readMd(md) : "";
             upsertCharacterTextBlock(id, field, content, "secrets".equals(field));
         }
     }
 
     private void saveBeliefs(String holderId, List<CharacterDef.BeliefDef> beliefs) {
-        for (Belief old : beliefRepo.findByHolderId(holderId)) beliefRepo.delete(old);
+        for (Belief old : beliefStore.findByHolderId(holderId)) beliefStore.delete(old);
         if (beliefs == null) return;
         for (CharacterDef.BeliefDef b : beliefs) {
-            beliefRepo.save(Belief.builder().id(idGen.next("b")).holderId(holderId)
+            beliefStore.save(Belief.builder().id(idGen.next("b")).holderId(holderId)
                     .text(nz(b.getText()))
                     .layer(BeliefLayer.valueOf(defaultIfBlank(b.getLayer(), "CURRENT")))
                     .certainty(b.getCertainty())
@@ -238,9 +244,9 @@ class ScenarioCharacterSyncer {
     }
 
     private void upsertCharacterTextBlock(String ownerId, String field, String content, boolean gmOnly) {
-        TextBlock tb = textBlockRepo.findByOwnerIdAndField(ownerId, field).orElse(null);
+        TextBlock tb = contentStore.findTextBlockByOwnerIdAndField(ownerId, field).orElse(null);
         if (content == null || content.isBlank()) {
-            if (tb != null) textBlockRepo.delete(tb);
+            if (tb != null) contentStore.deleteTextBlock(tb);
             return;
         }
         if (tb == null) {
@@ -250,13 +256,13 @@ class ScenarioCharacterSyncer {
         if (!content.equals(tb.getContent()) || tb.isGmOnly() != gmOnly) {
             tb.setContent(content);
             tb.setGmOnly(gmOnly);
-            textBlockRepo.save(tb);
+            contentStore.saveTextBlock(tb);
         }
     }
 
     private void saveTextBlock(String ownerId, String field, String content, boolean gmOnly) {
         if (content == null || content.isBlank()) return;
-        textBlockRepo.save(TextBlock.builder().id(idGen.next("tb"))
+        contentStore.saveTextBlock(TextBlock.builder().id(idGen.next("tb"))
                 .ownerType(OwnerType.ACTOR).ownerId(ownerId).field(field)
                 .content(content).gmOnly(gmOnly).build());
     }
@@ -271,8 +277,13 @@ class ScenarioCharacterSyncer {
         return out;
     }
 
-    private static String readMd(Path md) throws Exception {
-        return Files.isRegularFile(md) ? ScenarioFileLimits.readText(md, "character file " + md.getFileName()) : "";
+    private java.util.List<Map<String, Object>> parseRelationsFile(Path file) throws Exception {
+        if (!fileStore.exists(file)) return new ArrayList<>();
+        return CharacterDataSupport.parseRelations(om, fileStore.readString(file));
+    }
+
+    private String readMd(Path md) throws Exception {
+        return fileStore.isRegularFile(md) ? ScenarioFileLimits.readText(md, "character file " + md.getFileName()) : "";
     }
 
     @SuppressWarnings("unchecked")
