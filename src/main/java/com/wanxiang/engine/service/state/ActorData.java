@@ -189,6 +189,11 @@ public final class ActorData {
         return map(raw().get("impressions"));
     }
 
+    /** 顶层副本：供需要完整角色 data 写入/序列化（如主角卡文件）的调用方使用。 */
+    public Map<String, Object> toMapCopy() {
+        return new LinkedHashMap<>(raw());
+    }
+
     private Map<String, Object> raw() {
         if (snapshot != null) return snapshot;
         Map<String, Object> data = actor.getData();

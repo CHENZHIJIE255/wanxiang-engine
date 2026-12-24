@@ -36,6 +36,9 @@ import com.wanxiang.engine.support.ScriptedLlm;
 import com.wanxiang.engine.support.TestLlmConfig;
 import com.wanxiang.engine.web.CodexController;
 import com.wanxiang.engine.web.PlayerReadController;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
+import com.wanxiang.engine.service.state.ActorData;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -84,7 +87,7 @@ class TurnPipelineIntegrationTest {
     @Autowired TemplateRepo templateRepo;
     @Autowired BeliefRepo beliefRepo;
     @Autowired AttitudeRepo attitudeRepo;
-    @Autowired ActorDirectory actorDirectory;
+    @Autowired ActorReader actorReader;
     @Autowired EventRepo eventRepo;
     @Autowired EventActorRepo eventActorRepo;
     @Autowired MemoryRepo memoryRepo;
@@ -108,7 +111,7 @@ class TurnPipelineIntegrationTest {
         pipeline.reset();
         SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
         playerId = st.getPlayerId();
-        playerName = actorDirectory.nameOf(playerId);
+        playerName = actorReader.find(playerId).map(ActorView::name).orElse(playerId);
     }
 
     private String factResponse(Map<String, Object> deltas) {
@@ -483,7 +486,7 @@ class TurnPipelineIntegrationTest {
     @Test
     void partyStatusPersistsAcrossTurnsAndShowsInBothContexts() throws Exception {
         SaveState initial = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
-        Actor local = partyActors(initial).stream().filter(a -> !actorDirectory.isRemote(a)).findFirst().orElseThrow();
+        Actor local = partyActors(initial).stream().filter(a -> !ActorData.of(a).remote()).findFirst().orElseThrow();
 
         scriptTurn(factResponse(Map.of("party_status",
                         Map.of(local.getName(), Map.of("mode", "away", "where", "guarding the station")))),
@@ -782,7 +785,7 @@ class TurnPipelineIntegrationTest {
     @Test
     void hiddenEventWitnessListDoesNotGivePlayerMemoryOrAccess() throws Exception {
         SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
-        Actor ally = partyActors(st).stream().filter(a -> !actorDirectory.isRemote(a)).findFirst().orElseThrow();
+        Actor ally = partyActors(st).stream().filter(a -> !ActorData.of(a).remote()).findFirst().orElseThrow();
         String summary = "HiddenOffscreenEventOnlyAllyKnows";
         Map<String, Object> deltas = new LinkedHashMap<>();
         deltas.put("time", "+10m");
@@ -807,7 +810,7 @@ class TurnPipelineIntegrationTest {
     @Test
     void offscreenAgendaAdvancesForAbsentCharacterAndResetClearsProgress() throws Exception {
         SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
-        Actor remote = partyActors(st).stream().filter(actorDirectory::isRemote).findFirst().orElseThrow();
+        Actor remote = partyActors(st).stream().filter(actor -> ActorData.of(actor).remote()).findFirst().orElseThrow();
         Map<String, Object> deltas = new LinkedHashMap<>();
         deltas.put("time", "+2h");
         scriptedLlm.enqueue(factResponse(deltas), narrativeResponse("You wait and watch the street."),

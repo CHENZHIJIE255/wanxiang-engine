@@ -3,6 +3,7 @@ package com.wanxiang.engine.service;
 import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.SaveState;
 import com.wanxiang.engine.service.read.ActorView;
+import com.wanxiang.engine.service.state.ActorData;
 import com.wanxiang.engine.service.state.SaveStateData;
 
 import java.util.ArrayList;
@@ -35,9 +36,7 @@ public final class RegionHierarchy {
     }
 
     public static String parentId(Actor region) {
-        if (region == null || region.getData() == null) return "";
-        Object v = region.getData().get("parentId");
-        return v == null ? "" : String.valueOf(v).trim();
+        return region == null ? "" : ActorData.of(region).parentId();
     }
 
     /** 根到当前地区的链路（包含当前地区；自动防护循环引用） */

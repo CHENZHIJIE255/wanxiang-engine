@@ -20,6 +20,7 @@ import com.wanxiang.engine.service.knowledge.ObserverTextSanitizer;
 import com.wanxiang.engine.service.read.DefaultActorReader;
 import com.wanxiang.engine.service.turn.FactValidator;
 import com.wanxiang.engine.service.turn.TurnStateApplier;
+import com.wanxiang.engine.service.state.ActorData;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -183,11 +184,10 @@ class DomainServicesTest {
     }
 
     @Test void remoteCharacterComesFromCardData() {
-        ActorDirectory dir = new ActorDirectory(mock(ActorRepo.class));
         Actor remote = actor("c_r", "Remote");
         remote.getData().put("remote", true);
-        assertTrue(dir.isRemote(remote));
-        assertFalse(dir.isRemote(actor("c_n", "Normal")));
+        assertTrue(ActorData.of(remote).remote());
+        assertFalse(ActorData.of(actor("c_n", "Normal")).remote());
     }
 
     // ================= npc_status =================
@@ -343,30 +343,28 @@ class DomainServicesTest {
         assertTrue(out.contains("拎旧皮箱的洋人"));
     }
 
-    @Test void actorDirectoryResolvesPublicNameAndAliases() {
+    @Test void actorReaderResolvesPublicNameAndAliases() {
         Actor wolf = actor("c_wolf", "Wolf");
         wolf.getData().put("publicName", "SuitcaseMan");
         ActorRepo repo = mock(ActorRepo.class);
         when(repo.findAll()).thenReturn(List.of(wolf));
         when(repo.findByName(anyString())).thenReturn(Optional.empty());
-        ActorDirectory dir = new ActorDirectory(repo);
-        assertSame(wolf, dir.find("SuitcaseMan"));
-        assertEquals("c_wolf", dir.resolveActor("SuitcaseMan"));
+        DefaultActorReader reader = new DefaultActorReader(repo);
+        assertEquals("c_wolf", reader.find("SuitcaseMan").orElseThrow().id());
     }
 
-    @Test void actorDirectoryResolvesUniqueShortNameButNotAmbiguous() {
+    @Test void actorReaderResolvesUniqueShortNameButNotAmbiguous() {
         Actor full = actor("c_maier", "赫伯特·迈尔");
         Actor other = actor("c_other", "奥斯卡");
         Actor ambiguousA = actor("c_a", "汉斯·迈尔");
         ActorRepo repo = mock(ActorRepo.class);
         when(repo.findAll()).thenReturn(List.of(full, other));
         when(repo.findByName(anyString())).thenReturn(Optional.empty());
-        ActorDirectory dir = new ActorDirectory(repo);
-        assertSame(full, dir.find("迈尔"), "unique suffix short name should resolve to full actor");
-        assertEquals("c_maier", dir.resolveActor("迈尔"));
+        DefaultActorReader reader = new DefaultActorReader(repo);
+        assertEquals("c_maier", reader.find("迈尔").orElseThrow().id(), "unique suffix short name should resolve to full actor");
 
         when(repo.findAll()).thenReturn(List.of(full, ambiguousA));
-        assertNull(new ActorDirectory(repo).find("迈尔"), "ambiguous short name must not guess");
+        assertTrue(new DefaultActorReader(repo).find("迈尔").isEmpty(), "ambiguous short name must not guess");
     }
 
     @Test void npcStatusMergesAliasDuplicatesAndAutoDetectsPublicName() {

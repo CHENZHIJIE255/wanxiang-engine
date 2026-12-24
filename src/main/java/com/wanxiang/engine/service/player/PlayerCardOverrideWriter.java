@@ -11,6 +11,7 @@ import com.wanxiang.engine.entity.TextBlock;
 import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.repo.TextBlockRepo;
 import com.wanxiang.engine.service.IdGen;
+import com.wanxiang.engine.service.state.ActorData;
 import com.wanxiang.engine.service.character.CharacterDataSupport;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
 import lombok.RequiredArgsConstructor;
@@ -79,7 +80,7 @@ public class PlayerCardOverrideWriter {
             pub.put("control", "AI");
             Map<String, Object> fallbackAgenda = ensureAiReadyAgenda(original, sec);
             if (fallbackAgenda != null) {
-                Map<String, Object> data = original.getData() == null ? new LinkedHashMap<>() : new LinkedHashMap<>(original.getData());
+                Map<String, Object> data = ActorData.of(original).toMapCopy();
                 data.put("agenda", fallbackAgenda);
                 original.setData(data);
             }
@@ -107,7 +108,7 @@ public class PlayerCardOverrideWriter {
         ObjectNode agenda = data.path("agenda").isObject() ? (ObjectNode) data.get("agenda") : null;
         boolean hasSteps = agenda != null && agenda.path("steps").isArray() && !agenda.path("steps").isEmpty();
         if (hasSteps) return null;
-        Map<?, ?> actorData = original.getData() == null ? Map.of() : original.getData();
+        Map<?, ?> actorData = ActorData.of(original).toMapCopy();
         Map<?, ?> motives = actorData.get("motives") instanceof Map<?, ?> mm ? mm : Map.of();
         List<String> steps = new ArrayList<>();
         for (String key : List.of("current", "arc", "ultimate")) {
@@ -203,7 +204,7 @@ public class PlayerCardOverrideWriter {
 
                 Actor other = actorRepo.findById(actorId).orElse(null);
                 if (other != null) {
-                    Map<String, Object> d = other.getData() == null ? new LinkedHashMap<>() : new LinkedHashMap<>(other.getData());
+                    Map<String, Object> d = ActorData.of(other).toMapCopy();
                     List<Map<String, Object>> curRels = d.get("relations") instanceof List<?> l
                             ? CharacterDataSupport.deepCopyList(om, l) : new ArrayList<>();
                     applyPlayerRenameToRelationList(curRels, playerId, oldName, newName, oldPublicName, newPublicName, newCoverJob, coverChanged);

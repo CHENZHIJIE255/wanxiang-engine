@@ -8,6 +8,7 @@ import com.wanxiang.engine.scenario.ScenarioPackage;
 import com.wanxiang.engine.service.player.PlayerCardOverrideService;
 import com.wanxiang.engine.service.turn.TurnPipeline;
 import com.wanxiang.engine.service.turn.TurnSnapshotService;
+import com.wanxiang.engine.service.state.SaveStateData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
@@ -80,8 +81,7 @@ public class ScenarioRuntimeService implements ApplicationRunner {
         }
         // 数据库里的存档自带 scenarioKey：活动标记丢失/不一致时以数据库归属为准，避免把旧存档套到别的剧本上
         SaveState existingSave = saveRepo.findById(TurnPipeline.SLOT).orElse(null);
-        Object savedKeyObj = existingSave == null ? null : existingSave.getData().get("scenarioKey");
-        String savedKey = savedKeyObj == null ? "" : String.valueOf(savedKeyObj).trim();
+        String savedKey = existingSave == null ? "" : SaveStateData.of(existingSave).scenarioKey().trim();
         if (!savedKey.isEmpty()) {
             Path savedDir = runtimePaths.resolveActiveScenarioDir(savedKey);
             if (savedDir == null) {

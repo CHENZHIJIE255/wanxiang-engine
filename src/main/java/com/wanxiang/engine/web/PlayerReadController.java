@@ -24,6 +24,7 @@ import com.wanxiang.engine.service.knowledge.KnowledgeService;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.state.ActorData;
+import com.wanxiang.engine.service.state.ArcData;
 import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.turn.TurnPipeline;
 import lombok.RequiredArgsConstructor;
@@ -102,12 +103,10 @@ public class PlayerReadController {
         m.put("regionParents", regionParents);
         Map<String, String> endings = new LinkedHashMap<>();
         if (!arcId.isBlank()) arcRepo.findById(arcId).ifPresent(arc -> {
-            if (arc.getData().get("endings") instanceof List<?> list) {
-                for (Object o : list) {
-                    if (!(o instanceof Map<?, ?> em) || em.get("id") == null) continue;
-                    String id = String.valueOf(em.get("id"));
-                    endings.put(id, em.get("text") == null ? id : String.valueOf(em.get("text")));
-                }
+            for (Map<String, Object> em : ArcData.of(arc).endings()) {
+                if (em.get("id") == null) continue;
+                String id = String.valueOf(em.get("id"));
+                endings.put(id, em.get("text") == null ? id : String.valueOf(em.get("text")));
             }
         });
         m.put("endings", endings);
@@ -156,9 +155,8 @@ public class PlayerReadController {
         List<Map<String, Object>> threats = new ArrayList<>();
         Arc arc = arcId.isBlank() ? null : arcRepo.findById(arcId).orElse(null);
         Map<?, ?> prog = data.threatProgress();
-        if (arc != null && arc.getData().get("threats") instanceof List<?> tl) {
-            for (Object o : tl) {
-                if (!(o instanceof Map<?, ?> tm)) continue;
+        if (arc != null) {
+            for (Map<String, Object> tm : ArcData.of(arc).threats()) {
                 String name = String.valueOf(tm.get("name"));
                 boolean threatKnown = actorReader.find(name)
                         .map(a -> a.data().known())

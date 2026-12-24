@@ -39,14 +39,19 @@ final class KnowledgeLeakPolicy {
         }
 
         // 2) 观察者自己的静态角色资料（不含 relations/impressions 等动态认知，避免把待清理文本当作白名单）
+        ActorData ownData = ActorData.of(observer);
         appendValue(raw, observer.getName());
         appendValue(raw, knowledgeService.publicInfo(observer));
         appendValue(raw, knowledgeService.secretInfo(observer));
-        Map<String, Object> ownData = observer.getData() == null ? Map.of() : observer.getData();
-        for (String key : List.of("publicName", "role", "gender", "age", "appearance", "abilities", "items",
-                "motives", "constraints", "cover", "aliases", "known", "stats", "agenda", "persona", "examples")) {
-            appendValue(raw, ownData.get(key));
-        }
+        appendValue(raw, ownData.publicName());
+        appendValue(raw, ownData.role());
+        appendValue(raw, ownData.cardFields());
+        appendValue(raw, ownData.aliases());
+        if (ownData.known()) appendValue(raw, true);
+        appendValue(raw, ownData.stats());
+        appendValue(raw, ownData.agenda());
+        appendValue(raw, ownData.persona());
+        appendValue(raw, ownData.examples());
 
         // 3) 所有角色的公开资料/公开称呼，以及观察者已知的角色显示名；地区名称是公开地理信息；
         //    派系名称/资料可能本身就是秘密（如隐藏组织），不加入白名单

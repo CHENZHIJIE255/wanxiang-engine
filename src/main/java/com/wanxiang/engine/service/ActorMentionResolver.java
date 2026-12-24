@@ -126,15 +126,14 @@ public class ActorMentionResolver {
 
     public static Set<String> knownNames(Actor actor) {
         LinkedHashSet<String> tokens = new LinkedHashSet<>();
+        if (actor == null) return tokens;
         add(tokens, actor.getName());
-        Map<String, Object> data = actor.getData();
-        if (data == null) return tokens;
-        add(tokens, data.get("publicName"));
-        addList(tokens, data.get("aliases"));
-        if (data.get("publicInfo") instanceof Map<?, ?> pi) {
-            add(tokens, pi.get("publicName"));
-            addList(tokens, pi.get("aliases"));
-        }
+        ActorData data = ActorData.of(actor);
+        add(tokens, data.publicName());
+        for (String alias : data.aliases()) add(tokens, alias);
+        Map<String, Object> pi = data.publicInfo();
+        add(tokens, pi.get("publicName"));
+        addList(tokens, pi.get("aliases"));
         return tokens;
     }
 

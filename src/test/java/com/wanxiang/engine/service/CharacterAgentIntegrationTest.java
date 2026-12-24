@@ -19,6 +19,9 @@ import com.wanxiang.engine.service.secret.SecretKnowledgeService;
 import com.wanxiang.engine.service.turn.TurnPipeline;
 import com.wanxiang.engine.support.ScriptedLlm;
 import com.wanxiang.engine.support.TestLlmConfig;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
+import com.wanxiang.engine.service.state.ActorData;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -85,7 +88,7 @@ class CharacterAgentIntegrationTest {
     @Autowired ScriptedLlm scriptedLlm;
     @Autowired SaveRepo saveRepo;
     @Autowired ActorRepo actorRepo;
-    @Autowired ActorDirectory actorDirectory;
+    @Autowired ActorReader actorReader;
     @Autowired KnowledgeService knowledgeService;
     @Autowired SecretKnowledgeService secretKnowledgeService;
     @Autowired KnowledgeValidator knowledgeValidator;
@@ -114,7 +117,7 @@ class CharacterAgentIntegrationTest {
         auditDir = runtimePaths.auditDir().toString();
         SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
         playerId = st.getPlayerId();
-        playerName = actorDirectory.nameOf(playerId);
+        playerName = actorReader.find(playerId).map(ActorView::name).orElse(playerId);
         playerActor = actorRepo.findById(playerId).orElseThrow();
         localAlly = findLocalAlly(st);
         hiddenActor = findHiddenActor(st);

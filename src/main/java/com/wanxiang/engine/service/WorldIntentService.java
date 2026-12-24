@@ -10,6 +10,7 @@ import com.wanxiang.engine.repo.EventRepo;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
+import com.wanxiang.engine.service.state.ArcData;
 import com.wanxiang.engine.service.state.SaveStateData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -46,8 +47,8 @@ public class WorldIntentService {
         String arcId = stateData.activeArc();
         Arc arc = arcRepo.findById(arcId).orElse(null);
         if (arc == null) return;
-        Object th = arc.getData().get("threats");
-        if (!(th instanceof List<?> list) || list.isEmpty()) return;
+        List<Map<String, Object>> list = ArcData.of(arc).threats();
+        if (list.isEmpty()) return;
         Map<String, Object> prog = new LinkedHashMap<>(stateData.threatProgress());
         List<String> notices = new ArrayList<>(stateData.threatNotices());
         Map<String, Object> status = stateData.npcStatus();

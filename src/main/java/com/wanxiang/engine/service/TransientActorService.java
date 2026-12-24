@@ -12,6 +12,7 @@ import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.state.ActorData;
 import com.wanxiang.engine.service.state.SaveStateData;
+import com.wanxiang.engine.service.state.TemplateData;
 import com.wanxiang.engine.service.state.TransientActorData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -99,10 +100,10 @@ public class TransientActorService {
     /** 临时角色名字若其实是某个正式角色的名字/别名（历史脏数据），立即清理 */
     private boolean duplicatesRegisteredAlias(Actor transientActor) {
         String name = transientActor.getName();
-        for (Actor a : actorRepo.findAll()) {
-            if (a.getId().equals(transientActor.getId()) || isTransient(a)) continue;
-            if (name.equals(a.getName())) return true;
-            for (String alias : ActorData.of(a).aliases()) {
+        for (ActorView a : actorReader.all()) {
+            if (a.id().equals(transientActor.getId()) || a.transientActor()) continue;
+            if (name.equals(a.name())) return true;
+            for (String alias : a.aliases()) {
                 if (name.equals(alias)) return true;
             }
         }
@@ -128,9 +129,8 @@ public class TransientActorService {
             entry.put("name", t.getName() == null || t.getName().isBlank() ? t.getId() : t.getName());
             entry.put("tags", templateTags(t));
             entry.put("default", isDefaultTemplate(t));
-            Map<String, Object> data = t.getData() == null ? Map.of() : t.getData();
-            Object desc = data.get("description") != null ? data.get("description") : data.get("summary");
-            if (desc != null && !String.valueOf(desc).isBlank()) entry.put("description", String.valueOf(desc).trim());
+            String desc = TemplateData.of(t).description();
+            if (!desc.isBlank()) entry.put("description", desc);
             out.add(entry);
         }
         return out;
@@ -174,33 +174,15 @@ public class TransientActorService {
     }
 
     public static boolean isTransientBase(Template t) {
-        if (t == null || t.getData() == null) return false;
-        Object v = t.getData().get("transientBase");
-        return Boolean.TRUE.equals(v) || "true".equalsIgnoreCase(String.valueOf(v));
+        return t != null && TemplateData.of(t).transientBase();
     }
 
     public static boolean isDefaultTemplate(Template t) {
-        if (t == null || t.getData() == null) return false;
-        Object v = t.getData().get("default");
-        return Boolean.TRUE.equals(v) || "true".equalsIgnoreCase(String.valueOf(v));
+        return t != null && TemplateData.of(t).defaultTemplate();
     }
 
-    /** 模板标签支持 tags 数组或逗号分隔字符串（兼容 matchKeywords 字段名） */
     public static List<String> templateTags(Template t) {
-        if (t == null || t.getData() == null) return List.of();
-        Object raw = t.getData().get("tags");
-        if (raw == null) raw = t.getData().get("matchKeywords");
-        Set<String> out = new LinkedHashSet<>();
-        if (raw instanceof List<?> list) {
-            for (Object o : list) {
-                if (o != null && !String.valueOf(o).isBlank()) out.add(String.valueOf(o).trim());
-            }
-        } else if (raw != null) {
-            for (String s : String.valueOf(raw).split("[,，、;；]+")) {
-                if (!s.isBlank()) out.add(s.trim());
-            }
-        }
-        return new ArrayList<>(out);
+        return t == null ? List.of() : TemplateData.of(t).tags();
     }
 
     public boolean isTransient(Actor a) {

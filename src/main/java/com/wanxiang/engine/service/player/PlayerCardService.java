@@ -21,6 +21,7 @@ import com.wanxiang.engine.service.character.CharacterDataSupport;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
 import com.wanxiang.engine.service.turn.TurnPipeline;
 import com.wanxiang.engine.service.turn.TurnSnapshotService;
+import com.wanxiang.engine.service.state.ActorData;
 import com.wanxiang.engine.service.state.SaveStateData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -102,7 +103,7 @@ public class PlayerCardService {
         boolean newFormat = Files.exists(staticCharDir.resolve("public.json")) && Files.exists(staticCharDir.resolve("secret.json"));
         Files.createDirectories(writeDir);
 
-        Map<String, Object> existing = player.getData() == null ? new LinkedHashMap<>() : player.getData();
+        Map<String, Object> existing = ActorData.of(player).toMapCopy();
         String oldName = player.getName();
         String name = PlayerCardValidationService.str(req, "name", oldName);
         String role = PlayerCardValidationService.str(req, "role", PlayerCardValidationService.str(existing, "role", ""));
@@ -140,7 +141,7 @@ public class PlayerCardService {
             card.put("id", playerId);
             card.put("name", name);
             ObjectNode baseData = card.putObject("data");
-            Map<String, Object> src = new LinkedHashMap<>(player.getData() == null ? Map.of() : player.getData());
+            Map<String, Object> src = ActorData.of(player).toMapCopy();
             for (String internal : List.of("publicInfo", "secretInfo", "relations", "impressions", "publicName")) src.remove(internal);
             baseData.setAll((ObjectNode) om.valueToTree(src));
         } else {
@@ -304,7 +305,7 @@ public class PlayerCardService {
         }
         String oldCustomName = editing && custom != null ? custom.getName() : "";
         String name = PlayerCardValidationService.str(req, "name", oldCustomName);
-        String role = PlayerCardValidationService.str(req, "role", editing && custom != null ? PlayerCardValidationService.str(custom.getData() == null ? Map.of() : custom.getData(), "role", "") : "");
+        String role = PlayerCardValidationService.str(req, "role", editing && custom != null ? ActorData.of(custom).role() : "");
         if (name.isBlank()) throw new IllegalArgumentException("Name is required");
         if (role.isBlank()) throw new IllegalArgumentException("Role/occupation is required");
         if (name.length() > 40) throw new IllegalArgumentException("Name must be at most 40 characters");
@@ -439,8 +440,8 @@ public class PlayerCardService {
 
         Map<String, Object> pubData = om.convertValue(pd, om.getTypeFactory().constructMapType(LinkedHashMap.class, String.class, Object.class));
         Map<String, Object> secData = om.convertValue(sd, om.getTypeFactory().constructMapType(LinkedHashMap.class, String.class, Object.class));
-        Map<String, Object> newData = custom != null && custom.getData() != null
-                ? new LinkedHashMap<>(custom.getData()) : new LinkedHashMap<>();
+        Map<String, Object> newData = custom != null
+                ? ActorData.of(custom).toMapCopy() : new LinkedHashMap<>();
         for (String key : List.of("publicInfo", "secretInfo", "publicName",
                 "role", "regionId", "aliases", "cover", "known", "gender", "age", "appearance",
                 "stats", "items", "abilities", "motives", "constraints", "agenda")) {

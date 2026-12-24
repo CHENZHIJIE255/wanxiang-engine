@@ -3,6 +3,7 @@ package com.wanxiang.engine.service;
 import com.wanxiang.engine.entity.Arc;
 import com.wanxiang.engine.entity.SaveState;
 import com.wanxiang.engine.repo.ArcRepo;
+import com.wanxiang.engine.service.state.ArcData;
 import com.wanxiang.engine.service.state.SaveStateData;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -20,11 +21,13 @@ public class EndingResolver {
     public String deriveEnding(String arcId, SaveState st) {
         Arc arc = arcRepo.findById(arcId).orElse(null);
         if (arc == null) return null;
-        if (!(arc.getData().get("endings") instanceof List<?> endings)) return null;
+        ArcData arcData = ArcData.of(arc);
+        List<Map<String, Object>> endings = arcData.endings();
+        if (endings.isEmpty()) return null;
         SaveStateData stateData = SaveStateData.of(st);
         Map<String, Object> flags = stateData.flags();
         Map<String, Object> status = stateData.npcStatus();
-        Object threats = arc.getData().get("threats");
+        List<Map<String, Object>> threats = arcData.threats();
         Map<String, Object> prog = stateData.threatProgress();
         for (Object eo : endings) {
             if (!(eo instanceof Map<?, ?> e)) continue;
@@ -51,7 +54,12 @@ public class EndingResolver {
         java.util.Set<String> wanted = new java.util.HashSet<>(flagKeys);
         java.util.Set<String> supported = new java.util.HashSet<>();
         Arc arc = arcRepo.findById(arcId).orElse(null);
-        if (arc == null || !(arc.getData().get("endings") instanceof List<?> endings)) {
+        if (arc == null) {
+            supported.addAll(wanted);
+            return supported;
+        }
+        List<Map<String, Object>> endings = ArcData.of(arc).endings();
+        if (endings.isEmpty()) {
             supported.addAll(wanted);
             return supported;
         }
@@ -102,7 +110,7 @@ public class EndingResolver {
 
     /** 规则原语：{"flag":"x"}、{"npc":"名字","in":["captured"]}、{"threat":"名字","completed":true} */
     boolean evalRule(Map<?, ?> r, Map<String, Object> flags, Map<String, Object> status,
-                     Object threats, Map<?, ?> prog) {
+                     List<Map<String, Object>> threats, Map<?, ?> prog) {
         if (r.get("flag") != null) {
             String key = String.valueOf(r.get("flag"));
             boolean v = isTrue(flags.get(key));
@@ -119,9 +127,9 @@ public class EndingResolver {
         if (r.get("threat") != null) {
             String name = String.valueOf(r.get("threat"));
             boolean completed = false;
-            if (threats instanceof List<?> tl && prog.get(name) instanceof Map<?, ?> pm) {
-                for (Object o : tl) {
-                    if (!(o instanceof Map<?, ?> tm) || !name.equals(String.valueOf(tm.get("name")))) continue;
+            if (threats != null && !threats.isEmpty() && prog.get(name) instanceof Map<?, ?> pm) {
+                for (Map<String, Object> tm : threats) {
+                    if (!name.equals(String.valueOf(tm.get("name")))) continue;
                     int total = tm.get("steps") instanceof List<?> sl ? sl.size() : 0;
                     int step = pm.get("step") instanceof Number n ? n.intValue() : 0;
                     completed = total > 0 && step >= total;

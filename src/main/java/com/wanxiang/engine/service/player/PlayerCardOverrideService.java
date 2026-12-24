@@ -21,6 +21,7 @@ import com.wanxiang.engine.service.IdGen;
 import com.wanxiang.engine.service.character.CharacterDataSupport;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
 import com.wanxiang.engine.service.turn.TurnPipeline;
+import com.wanxiang.engine.service.state.ActorData;
 import com.wanxiang.engine.service.state.SaveStateData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -104,7 +105,7 @@ public class PlayerCardOverrideService {
                         .build();
                 actorRepo.save(actor);
             }
-            Map<String, Object> data = actor.getData() == null ? new LinkedHashMap<>() : new LinkedHashMap<>(actor.getData());
+            Map<String, Object> data = ActorData.of(actor).toMapCopy();
             for (String key : List.of("publicInfo", "secretInfo", "publicName",
                     "role", "aliases", "cover", "known", "gender", "age", "appearance",
                     "stats", "items", "abilities", "motives", "constraints", "agenda")) {
@@ -166,7 +167,7 @@ public class PlayerCardOverrideService {
             if (card.hasNonNull("kind") && !card.path("kind").asText("").isBlank()) {
                 actor.setKind(ActorKind.valueOf(card.path("kind").asText()));
             }
-            Map<String, Object> data = actor.getData() == null ? new LinkedHashMap<>() : new LinkedHashMap<>(actor.getData());
+            Map<String, Object> data = ActorData.of(actor).toMapCopy();
             if (card.path("data").isObject()) {
                 Map<String, Object> staticData = om.convertValue(card.path("data"),
                         om.getTypeFactory().constructMapType(LinkedHashMap.class, String.class, Object.class));
@@ -186,7 +187,7 @@ public class PlayerCardOverrideService {
             List<Map<String, Object>> seed = CharacterDataSupport.parseRelations(om, relFile);
             Actor latest = actorRepo.findById(actorId).orElse(null);
             if (latest != null) {
-                Map<String, Object> data = latest.getData() == null ? new LinkedHashMap<>() : new LinkedHashMap<>(latest.getData());
+                Map<String, Object> data = ActorData.of(latest).toMapCopy();
                 data.put("initialRelations", CharacterDataSupport.deepCopyList(om, seed));
                 if (!(data.get("relations") instanceof List<?>)) {
                     data.put("relations", CharacterDataSupport.deepCopyList(om, seed));

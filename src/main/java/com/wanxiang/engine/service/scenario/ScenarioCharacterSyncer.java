@@ -8,6 +8,7 @@ import com.wanxiang.engine.scenario.ScenarioFileLimits;
 import com.wanxiang.engine.scenario.ScenarioPackage;
 import com.wanxiang.engine.service.IdGen;
 import com.wanxiang.engine.service.character.CharacterDataSupport;
+import com.wanxiang.engine.service.state.ActorData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -125,7 +126,7 @@ class ScenarioCharacterSyncer {
         CharacterDef.SecretFile sec = entry.getSecretFile();
         Map<String, Object> pubData = toMap(pub.getData() == null ? new CharacterDef.PublicData() : pub.getData());
         Map<String, Object> secData = toMap(sec.getData() == null ? new CharacterDef.SecretData() : sec.getData());
-        Map<String, Object> data = actor.getData() == null ? new LinkedHashMap<>() : new LinkedHashMap<>(actor.getData());
+        Map<String, Object> data = ActorData.of(actor).toMapCopy();
         for (String key : List.of("publicInfo", "secretInfo", "publicName", "regionId",
                 "role", "aliases", "cover", "known", "gender", "age", "appearance",
                 "stats", "items", "abilities", "motives", "constraints", "agenda")) {
@@ -196,7 +197,7 @@ class ScenarioCharacterSyncer {
         String id = actor.getId();
         CharacterDef.LegacyCard card = entry.getLegacyCard();
         String name = trim(card.getName());
-        Map<String, Object> data = actor.getData() == null ? new LinkedHashMap<>() : new LinkedHashMap<>(actor.getData());
+        Map<String, Object> data = ActorData.of(actor).toMapCopy();
         for (String key : List.of("publicInfo", "secretInfo", "publicName")) data.remove(key);
         if (card.getData() != null) data.putAll(card.getData());
         actor.setName(name.isEmpty() ? id : name);
@@ -261,8 +262,7 @@ class ScenarioCharacterSyncer {
     }
 
     private static boolean isTransientActor(Actor a) {
-        Object t = a.getData() == null ? null : a.getData().get("transient");
-        return Boolean.TRUE.equals(t) || "true".equalsIgnoreCase(String.valueOf(t));
+        return a != null && ActorData.of(a).transientActor();
     }
 
     private static List<String> templateList(List<String> raw) {

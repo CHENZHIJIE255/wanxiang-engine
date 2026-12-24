@@ -111,34 +111,34 @@ public class KnowledgeService {
 
     // ================= 结构化角色文件视图 =================
 
-    @SuppressWarnings("unchecked")
     public Map<String, Object> publicInfo(Actor a) {
         Map<String, Object> out = new LinkedHashMap<>();
         if (a == null) return out;
-        Map<String, Object> d = a.getData() == null ? Map.of() : a.getData();
-        if (d.get("publicInfo") instanceof Map<?, ?> m) {
-            for (Map.Entry<?, ?> e : m.entrySet()) out.put(String.valueOf(e.getKey()), e.getValue());
+        ActorData data = ActorData.of(a);
+        if (data.hasPublicInfo()) {
+            out.putAll(data.publicInfo());
         } else {
-            for (String key : List.of("role", "aliases", "known", "gender", "age", "appearance", "cover")) {
-                if (d.get(key) != null) out.put(key, d.get(key));
-            }
+            if (!data.role().isBlank()) out.put("role", data.role());
+            List<String> aliases = data.aliases();
+            if (!aliases.isEmpty()) out.put("aliases", aliases);
+            if (data.known()) out.put("known", true);
+            if (!data.gender().isBlank()) out.put("gender", data.gender());
+            if (!data.age().isBlank()) out.put("age", data.age());
+            if (!data.appearance().isBlank()) out.put("appearance", data.appearance());
+            Map<String, Object> cover = data.cover();
+            if (!cover.isEmpty()) out.put("cover", cover);
         }
         Object pn = out.get("publicName");
         if (pn == null || String.valueOf(pn).isBlank()) out.put("publicName", a.getName());
         return out;
     }
 
-    @SuppressWarnings("unchecked")
     public Map<String, Object> secretInfo(Actor a) {
         Map<String, Object> out = new LinkedHashMap<>();
         if (a == null) return out;
-        Map<String, Object> d = a.getData() == null ? Map.of() : a.getData();
-        if (d.get("secretInfo") instanceof Map<?, ?> m) {
-            for (Map.Entry<?, ?> e : m.entrySet()) out.put(String.valueOf(e.getKey()), e.getValue());
-        } else {
-            Object role = d.get("role");
-            out.put("trueIdentity", role == null ? "" : String.valueOf(role));
-        }
+        ActorData data = ActorData.of(a);
+        if (data.hasSecretInfo()) out.putAll(data.secretInfo());
+        else out.put("trueIdentity", data.role());
         Object tn = out.get("trueName");
         if (tn == null || String.valueOf(tn).isBlank()) out.put("trueName", a.getName());
         if (!out.containsKey("trueIdentity")) out.put("trueIdentity", "");
@@ -362,7 +362,7 @@ public class KnowledgeService {
         copy.put("turn", turn);
         rels.add(copy);
         Map<String, Object> impressions = CharacterDataSupport.buildImpressions(observer.getId(), rels, turn);
-        Map<String, Object> d = observer.getData() == null ? new LinkedHashMap<>() : new LinkedHashMap<>(observer.getData());
+        Map<String, Object> d = ActorData.of(observer).toMapCopy();
         d.put("relations", rels);
         d.put("impressions", impressions);
         observer.setData(d);
@@ -380,12 +380,12 @@ public class KnowledgeService {
 
     /** reset：用静态初始认知快照重建 relations/impressions，丢弃运行时新增认知 */
     public void restoreInitialRelations(Actor actor) {
-        if (actor == null || actor.getData() == null) return;
-        Object init = actor.getData().get("initialRelations");
+        if (actor == null) return;
+        Map<String, Object> d = ActorData.of(actor).toMapCopy();
+        Object init = d.get("initialRelations");
         if (!(init instanceof List<?>)) return;
         List<Map<String, Object>> rels = CharacterDataSupport.deepCopyList(om, init);
         Map<String, Object> impressions = CharacterDataSupport.buildImpressions(actor.getId(), rels, 0);
-        Map<String, Object> d = new LinkedHashMap<>(actor.getData());
         d.put("relations", rels);
         d.put("impressions", impressions);
         actor.setData(d);

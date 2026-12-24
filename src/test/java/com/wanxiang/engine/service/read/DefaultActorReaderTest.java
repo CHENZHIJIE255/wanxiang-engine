@@ -4,7 +4,6 @@ import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.repo.ActorRepo;
-import com.wanxiang.engine.service.ActorDirectory;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -96,7 +95,7 @@ class DefaultActorReaderTest {
     }
 
     @Test
-    void findBehaviorMatchesActorDirectoryAcrossLookupKinds() {
+    void findResolvesAcrossLookupKinds() {
         Actor maier = Actor.builder().id("c_maier").kind(ActorKind.INDIVIDUAL).control(Control.AI)
                 .name("赫伯特·迈尔").templates(new ArrayList<>())
                 .data(new LinkedHashMap<>(Map.of("publicInfo", new LinkedHashMap<>(Map.of(
@@ -124,15 +123,27 @@ class DefaultActorReaderTest {
         when(repo.findAll()).thenReturn(actors);
 
         DefaultActorReader reader = new DefaultActorReader(repo);
-        ActorDirectory directory = new ActorDirectory(repo);
-        for (String key : List.of("c_maier", "赫伯特·迈尔", "披风客", "Nightwalker", "nightwalker", "NIGHTWALKER",
-                "赫伯特", "迈尔", "hero", "Public Hero", "Home", "Hom", "Guild", "Gui", "missing", " ")) {
-            Actor expected = directory.find(key);
-            String expectedId = expected == null ? null : expected.getId();
-            String actualId = reader.find(key).map(ActorView::id).orElse(null);
-            assertEquals(expectedId, actualId, "lookup mismatch for: " + key);
+        Map<String, String> expected = new LinkedHashMap<>();
+        expected.put("c_maier", "c_maier");
+        expected.put("赫伯特·迈尔", "c_maier");
+        expected.put("披风客", "c_maier");
+        expected.put("Nightwalker", "c_maier");
+        expected.put("nightwalker", "c_maier");
+        expected.put("NIGHTWALKER", "c_maier");
+        expected.put("赫伯特", "c_maier");
+        expected.put("迈尔", null);
+        expected.put("hero", "c_hero");
+        expected.put("Public Hero", "c_hero");
+        expected.put("Home", "r_home");
+        expected.put("Hom", null);
+        expected.put("Guild", "f_guild");
+        expected.put("Gui", null);
+        expected.put("missing", null);
+        expected.put(" ", null);
+        for (Map.Entry<String, String> e : expected.entrySet()) {
+            assertEquals(e.getValue(), reader.find(e.getKey()).map(ActorView::id).orElse(null),
+                    "lookup mismatch for: " + e.getKey());
         }
-        assertNull(directory.find(null));
         assertTrue(reader.find(null).isEmpty());
 
         assertEquals("c_maier", reader.find("披风客").map(ActorView::id).orElse(null));

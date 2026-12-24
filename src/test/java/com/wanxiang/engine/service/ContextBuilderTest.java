@@ -22,6 +22,9 @@ import com.wanxiang.engine.service.knowledge.KnowledgeValidator;
 import com.wanxiang.engine.service.turn.TurnPipeline;
 import com.wanxiang.engine.web.DebugController;
 import com.wanxiang.engine.web.PlayerReadController;
+import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.read.ActorView;
+import com.wanxiang.engine.service.state.ActorData;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -59,7 +62,7 @@ class ContextBuilderTest {
     @Autowired KnowledgeBase knowledgeBase;
     @Autowired SaveRepo saveRepo;
     @Autowired ActorRepo actorRepo;
-    @Autowired ActorDirectory actorDirectory;
+    @Autowired ActorReader actorReader;
     @Autowired TextBlockRepo textBlockRepo;
     @Autowired ArcRepo arcRepo;
     @Autowired WorldFactRepo worldFactRepo;
@@ -84,8 +87,8 @@ class ContextBuilderTest {
     @Test void teamBlockShowsPartyAndTempFollowersInBothLayers() throws Exception {
         SaveState st = save();
         List<Actor> party = partyActors(st);
-        Actor local = party.stream().filter(a -> !actorDirectory.isRemote(a)).findFirst().orElseThrow();
-        Actor remote = party.stream().filter(actorDirectory::isRemote).findFirst().orElseThrow();
+        Actor local = party.stream().filter(a -> !ActorData.of(a).remote()).findFirst().orElseThrow();
+        Actor remote = party.stream().filter(actor -> ActorData.of(actor).remote()).findFirst().orElseThrow();
         Actor tmp = Actor.builder().id("c_temp_test").name("TempFollower")
                 .kind(com.wanxiang.engine.entity.ActorKind.INDIVIDUAL).control(Control.AI)
                 .templates(new java.util.ArrayList<>())
@@ -152,7 +155,7 @@ class ContextBuilderTest {
         assertNotNull(knowledgeBase.docContent("地区:" + st.getLocationId()));
 
         String playerId = st.getPlayerId();
-        String playerName = actorDirectory.nameOf(playerId);
+        String playerName = actorReader.find(playerId).map(ActorView::name).orElse(playerId);
         assertTrue(knowledgeBase.docContent("角色:" + playerId).contains(playerName));
 
         TextBlock persona = textBlockRepo.findAll().stream()
@@ -176,7 +179,7 @@ class ContextBuilderTest {
     @Test void narrativeInputMasksPartialAndHiddenIdentity() throws Exception {
         SaveState st = save();
         String playerId = st.getPlayerId();
-        String playerName = actorDirectory.nameOf(playerId);
+        String playerName = actorReader.find(playerId).map(ActorView::name).orElse(playerId);
         String factJson = om.writeValueAsString(Map.of("facts", List.of(
                 Map.of("actor", playerId, "name", playerName, "did", "FullDid", "visible", "full"),
                 Map.of("actor", "c_partial_ref", "name", "HiddenFigure", "did", "SecretDid",
@@ -351,7 +354,7 @@ class ContextBuilderTest {
 
     @Test void llmContextsUseProtagonistNameWithoutMetaWords() throws Exception {
         SaveState st = save();
-        String name = actorDirectory.nameOf(st.getPlayerId());
+        String name = actorReader.find(st.getPlayerId()).map(ActorView::name).orElse(st.getPlayerId());
         String factsCtx = contextBuilder.build(st, "look around");
         String stateCtx = contextBuilder.buildStateInput(st, "A short narration.", "look around");
         String narrCtx = contextBuilder.buildNarrativeInput(st, om.readTree("{\"facts\":[]}"), "look around");
@@ -380,7 +383,7 @@ class ContextBuilderTest {
     @Test void atomicReviewerContextsKeepOnlyTheirOwnResponsibility() throws Exception {
         SaveState st = save();
         String playerId = st.getPlayerId();
-        String playerName = actorDirectory.nameOf(playerId);
+        String playerName = actorReader.find(playerId).map(ActorView::name).orElse(playerId);
         List<Actor> informed = actorRepo.findAll().stream()
                 .filter(a -> a.getKind() == com.wanxiang.engine.entity.ActorKind.INDIVIDUAL)
                 .filter(a -> a.getControl() == Control.AI)
@@ -474,7 +477,7 @@ class ContextBuilderTest {
     @Test void reviewInputUsesEffectiveDeltasForTeamAndNpcStatus() throws Exception {
         SaveState st = save();
         List<Actor> party = partyActors(st);
-        Actor local = party.stream().filter(a -> !actorDirectory.isRemote(a)).findFirst().orElseThrow();
+        Actor local = party.stream().filter(a -> !ActorData.of(a).remote()).findFirst().orElseThrow();
         java.util.Set<String> partyIds = new java.util.HashSet<>();
         for (Actor a : party) partyIds.add(a.getId());
         Actor target = actorRepo.findAll().stream()
@@ -494,7 +497,7 @@ class ContextBuilderTest {
 
     @Test void goalAndProposalAreInjectedIntoCharacterPrompt() throws Exception {
         SaveState st = save();
-        Actor member = partyActors(st).stream().filter(a -> a.getControl() == Control.AI && !actorDirectory.isRemote(a))
+        Actor member = partyActors(st).stream().filter(a -> a.getControl() == Control.AI && !ActorData.of(a).remote())
                 .findFirst().orElseThrow();
         Map<String, Object> goal = new LinkedHashMap<>();
         goal.put("id", "goal_test1");
@@ -572,7 +575,7 @@ class ContextBuilderTest {
 
     @Test void privateMessagesAppearInRecipientAndSenderPrompts() throws Exception {
         SaveState st = save();
-        Actor member = partyActors(st).stream().filter(a -> a.getControl() == Control.AI && !actorDirectory.isRemote(a))
+        Actor member = partyActors(st).stream().filter(a -> a.getControl() == Control.AI && !ActorData.of(a).remote())
                 .findFirst().orElseThrow();
         Actor playerActor = actorRepo.findById(st.getPlayerId()).orElseThrow();
         Map<String, Object> incoming = new LinkedHashMap<>();

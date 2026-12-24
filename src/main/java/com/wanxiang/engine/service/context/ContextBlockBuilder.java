@@ -16,6 +16,7 @@ import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.state.ActorData;
+import com.wanxiang.engine.service.state.ArcData;
 import com.wanxiang.engine.service.state.SaveStateData;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -117,7 +118,9 @@ public class ContextBlockBuilder {
     String flagHints(SaveState st) {
         String arcId = SaveStateData.of(st).activeArc();
         Arc arc = arcRepo.findById(arcId).orElse(null);
-        if (arc == null || !(arc.getData().get("endings") instanceof List<?> endings)) return "";
+        if (arc == null) return "";
+        List<Map<String, Object>> endings = ArcData.of(arc).endings();
+        if (endings.isEmpty()) return "";
         StringBuilder sb = new StringBuilder();
         java.util.Set<String> seen = new java.util.HashSet<>();
         for (Object eo : endings) {
@@ -145,8 +148,8 @@ public class ContextBlockBuilder {
         String arcId = data.activeArc();
         Arc arc = arcRepo.findById(arcId).orElse(null);
         if (arc == null) return "";
-        Object th = arc.getData().get("threats");
-        if (!(th instanceof List<?> list) || list.isEmpty()) return "";
+        List<Map<String, Object>> list = ArcData.of(arc).threats();
+        if (list.isEmpty()) return "";
         Map<?, ?> prog = data.threatProgress();
         StringBuilder sb = new StringBuilder();
         boolean any = false;

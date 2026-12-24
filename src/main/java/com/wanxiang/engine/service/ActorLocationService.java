@@ -7,6 +7,7 @@ import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.SaveState;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
+import com.wanxiang.engine.service.state.ActorData;
 import com.wanxiang.engine.service.state.SaveStateData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -41,22 +42,19 @@ public class ActorLocationService {
 
     /** 静态角色卡的地区 id（secret 优先，可选 public） */
     public String staticRegionId(Actor a, boolean preferSecret) {
-        if (a == null || a.getData() == null || a.getData().isEmpty()) return "";
+        if (a == null) return "";
+        ActorData data = ActorData.of(a);
         if (preferSecret) {
-            String sec = infoField(a, "secretInfo", "regionId");
+            String sec = infoField(data.secretInfo(), "regionId");
             if (!sec.isBlank()) return sec;
         }
-        String pub = infoField(a, "publicInfo", "regionId");
+        String pub = infoField(data.publicInfo(), "regionId");
         if (!pub.isBlank()) return pub;
-        Object top = a.getData().get("regionId");
-        return top == null ? "" : String.valueOf(top).trim();
+        return data.regionId();
     }
 
-    private String infoField(Actor a, String infoKey, String field) {
-        if (a == null || a.getData() == null) return "";
-        Object info = a.getData().get(infoKey);
-        if (!(info instanceof Map<?, ?> m)) return "";
-        Object v = m.get(field);
+    private String infoField(Map<String, Object> info, String field) {
+        Object v = info == null ? null : info.get(field);
         return v == null ? "" : String.valueOf(v).trim();
     }
 
@@ -70,12 +68,12 @@ public class ActorLocationService {
                 if (rid != null && !String.valueOf(rid).isBlank()) return String.valueOf(rid).trim();
             }
         }
-        String sec = infoField(a, "secretInfo", "regionId");
+        ActorData data = ActorData.of(a);
+        String sec = infoField(data.secretInfo(), "regionId");
         if (!sec.isBlank()) return sec;
-        String pub = infoField(a, "publicInfo", "regionId");
+        String pub = infoField(data.publicInfo(), "regionId");
         if (!pub.isBlank()) return pub;
-        Object top = a.getData() == null ? null : a.getData().get("regionId");
-        return top == null ? "" : String.valueOf(top).trim();
+        return data.regionId();
     }
 
     /** 引擎有效地区（ActorView 读路径版本）：运行时 > GM 真相 > 公开地区 > 顶层 regionId */
@@ -103,10 +101,11 @@ public class ActorLocationService {
             rid = currentPlayerRegionId(st);
         } else {
             // 玩家图鉴只展示公开地区（publicInfo.regionId）或已公开的运行时位置；不泄露 secret 隐藏地区
-            rid = infoField(a, "publicInfo", "regionId");
+            ActorData actorData = ActorData.of(a);
+            rid = infoField(actorData.publicInfo(), "regionId");
             if (rid.isBlank()) {
                 SaveStateData stateData = SaveStateData.of(st);
-                boolean known = Boolean.TRUE.equals(a.getData() == null ? null : a.getData().get("known"));
+                boolean known = actorData.known();
                 boolean party = stateData.party().contains(a.getId());
                 if (known || party) {
                     Map<String, Object> locs = stateData.actorLocations();

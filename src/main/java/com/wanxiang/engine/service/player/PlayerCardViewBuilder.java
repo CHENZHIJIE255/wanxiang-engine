@@ -5,6 +5,7 @@ import com.wanxiang.engine.entity.Belief;
 import com.wanxiang.engine.entity.TextBlock;
 import com.wanxiang.engine.repo.BeliefRepo;
 import com.wanxiang.engine.repo.TextBlockRepo;
+import com.wanxiang.engine.service.state.ActorData;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -22,7 +23,7 @@ public class PlayerCardViewBuilder {
     private final BeliefRepo beliefRepo;
 
     Map<String, Object> toView(Actor player, boolean includePrivateCard) {
-        Map<String, Object> d = player.getData() == null ? Map.of() : player.getData();
+        Map<String, Object> d = ActorData.of(player).toMapCopy();
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("playerId", player.getId());
         m.put("name", player.getName());
