@@ -89,6 +89,20 @@ class ApiContractIntegrationTest {
     }
 
     @Test
+    void defaultCorsRejectsCrossOriginPreflightAndEmitsNoAcaoHeader() throws Exception {
+        mvc.perform(get("/api/health").header("Origin", "https://evil.example"))
+                .andExpect(status().isOk())
+                .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+        var preflight = mvc.perform(options("/api/turn")
+                        .header("Origin", "https://evil.example")
+                        .header("Access-Control-Request-Method", "POST"))
+                .andReturn();
+        assertTrue(preflight.getResponse().getStatus() >= 400 && preflight.getResponse().getStatus() < 500,
+                "cross-origin preflight must be rejected by default");
+        assertNull(preflight.getResponse().getHeader("Access-Control-Allow-Origin"));
+    }
+
+    @Test
     void unknownRoutesAndInvalidRequestsUseEnglishJsonErrorContract() throws Exception {
         mvc.perform(get("/api/does-not-exist"))
                 .andExpect(status().isNotFound())

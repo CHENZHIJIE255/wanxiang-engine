@@ -36,6 +36,9 @@ logging:
       max-history: 7
 
 wanxiang:
+  web:
+    # 默认仅同源访问；如需跨域，填写逗号分隔的精确 Origin，例如 http://localhost:5173
+    allowed-origins: ${WANXIANG_WEB_ALLOWED_ORIGINS:}
   logs:
     dir: ${WANXIANG_LOGS_DIR:data/logs}
   # 多剧本门户：剧本库根目录，每个子目录是一个标准剧本包（含 scenario.json）

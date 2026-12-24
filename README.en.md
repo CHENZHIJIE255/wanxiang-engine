@@ -100,6 +100,7 @@ java -jar target/wanxiang-engine-0.1.0.jar --server.port=18080
 - No built-in telemetry or analytics
 - Web search/page fetch is disabled by default and only works after explicit opt-in
 - Do not expose the service directly to the public internet without authentication; use a trusted network or authenticated reverse proxy
+- Same-origin access is enforced by default; if cross-origin access is explicitly needed (e.g. a local frontend dev server), set `wanxiang.web.allowed-origins` to an explicit comma-separated Origin list (`*` is rejected)
 - Treat external scenarios and reference material as untrusted input; AI scenario text and fetched webpages can contain prompt-injection attempts
 
 ## Repository Layout
