@@ -5,11 +5,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.editor.draft.DraftService;
 import com.wanxiang.engine.editor.prompt.EditorMessageFactory;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
+import com.wanxiang.engine.service.store.FileStore;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -17,7 +15,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Stream;
 
 /** 编辑器 Agent 会话文件读写与路径校验，从 AgentService 抽离。 */
 @lombok.extern.slf4j.Slf4j
@@ -38,9 +35,10 @@ public final class EditorSessionStore {
     public static AgentSession load(DraftService draftService, ScenarioRuntimePaths runtimePaths, ObjectMapper om,
                              String draftId, String sessionId) {
         Path f = sessionFile(draftService, runtimePaths, draftId, sessionId);
-        if (!Files.isRegularFile(f)) throw new IllegalArgumentException("Session not found: " + sessionId);
+        FileStore store = draftService.fileStore();
+        if (!store.isRegularFile(f)) throw new IllegalArgumentException("Session not found: " + sessionId);
         try {
-            AgentSession s = read(f, om);
+            AgentSession s = read(store, f, om);
             if (s.getDraftId() == null) s.setDraftId(draftId);
             if (s.getId() == null) s.setId(sessionId);
             if (s.getUsage() == null) s.setUsage(EditorUsage.defaultUsage());
@@ -52,23 +50,18 @@ public final class EditorSessionStore {
         }
     }
 
-    public static AgentSession read(Path f, ObjectMapper om) throws Exception {
-        return om.readValue(f.toFile(), AgentSession.class);
+    public static AgentSession read(FileStore store, Path f, ObjectMapper om) throws Exception {
+        return om.readValue(store.readString(f), AgentSession.class);
     }
 
     public static void save(DraftService draftService, ScenarioRuntimePaths runtimePaths, ObjectMapper om, AgentSession s) {
         try {
             Path f = sessionFile(draftService, runtimePaths, s.getDraftId(), s.getId());
-            Files.createDirectories(f.getParent());
+            FileStore store = draftService.fileStore();
+            store.createDirectories(f.getParent());
             s.setUpdatedAt(Instant.now().toString());
             if (s.getUsage() == null) s.setUsage(EditorUsage.defaultUsage());
-            Path tmp = f.resolveSibling("." + f.getFileName() + "." + UUID.randomUUID().toString().substring(0, 8) + ".tmp");
-            Files.writeString(tmp, om.writerWithDefaultPrettyPrinter().writeValueAsString(s) + "\n", StandardCharsets.UTF_8);
-            try {
-                Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (Exception e) {
-                Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING);
-            }
+            store.writeStringAtomic(f, om.writerWithDefaultPrettyPrinter().writeValueAsString(s) + "\n");
         } catch (Exception e) {
             throw new IllegalStateException("Failed to save session: " + e.getMessage(), e);
         }
@@ -83,12 +76,13 @@ public final class EditorSessionStore {
         draftService.readMeta(draftId);
         Path dir = draftService.draftDirPath(draftId).resolve(".agent").resolve("sessions");
         List<Map<String, Object>> out = new ArrayList<>();
-        if (!Files.isDirectory(dir)) return out;
-        try (Stream<Path> files = Files.list(dir)) {
-            for (Path f : files.filter(Files::isRegularFile)
-                    .filter(p -> p.getFileName().toString().endsWith(".json")).toList()) {
+        FileStore store = draftService.fileStore();
+        if (!store.isDirectory(dir)) return out;
+        try {
+            for (Path f : store.list(dir)) {
+                if (!store.isRegularFile(f) || !f.getFileName().toString().endsWith(".json")) continue;
                 try {
-                    AgentSession s = read(f, om);
+                    AgentSession s = read(store, f, om);
                     Map<String, Object> item = new LinkedHashMap<>();
                     item.put("id", s.getId());
                     item.put("draftId", s.getDraftId());
@@ -113,18 +107,20 @@ public final class EditorSessionStore {
 
     public static void recoverInterrupted(DraftService draftService, ScenarioRuntimePaths runtimePaths, ObjectMapper om) {
         Path draftsRoot = runtimePaths.draftsRoot();
-        if (!Files.isDirectory(draftsRoot)) return;
-        try (Stream<Path> dirs = Files.list(draftsRoot)) {
-            for (Path draftDir : dirs.filter(Files::isDirectory).toList()) {
+        FileStore store = draftService.fileStore();
+        if (!store.isDirectory(draftsRoot)) return;
+        try {
+            for (Path draftDir : store.list(draftsRoot)) {
+                if (!store.isDirectory(draftDir)) continue;
                 String draftId = draftDir.getFileName().toString();
                 if (!runtimePaths.isValidId(draftId)) continue;
                 Path sessionsDir = draftDir.resolve(".agent").resolve("sessions");
-                if (!Files.isDirectory(sessionsDir)) continue;
-                try (Stream<Path> files = Files.list(sessionsDir)) {
-                    for (Path f : files.filter(Files::isRegularFile)
-                            .filter(p -> p.getFileName().toString().endsWith(".json")).toList()) {
+                if (!store.isDirectory(sessionsDir)) continue;
+                try {
+                    for (Path f : store.list(sessionsDir)) {
+                        if (!store.isRegularFile(f) || !f.getFileName().toString().endsWith(".json")) continue;
                         try {
-                            AgentSession s = read(f, om);
+                            AgentSession s = read(store, f, om);
                             if (!"running".equals(s.getStatus())) continue;
                             s.setStatus("error");
                             s.setLastError("Server restarted while the task was running; click Retry to continue");

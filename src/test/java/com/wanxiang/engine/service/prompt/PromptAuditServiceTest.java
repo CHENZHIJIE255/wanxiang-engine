@@ -3,6 +3,7 @@ package com.wanxiang.engine.service.prompt;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.ai.LlmRuntimeConfig;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
+import com.wanxiang.engine.service.store.LocalFileStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -24,7 +25,7 @@ class PromptAuditServiceTest {
                 false, "https://api.deepseek.com/v1", key, "deepseek-chat", 60, true, "high", 0.7, 16384);
         ScenarioRuntimePaths paths = mock(ScenarioRuntimePaths.class);
         when(paths.auditDir()).thenReturn(dir);
-        PromptAuditService svc = new PromptAuditService(paths);
+        PromptAuditService svc = new PromptAuditService(paths, new LocalFileStore());
         ReflectionTestUtils.setField(svc, "enabled", true);
         ReflectionTestUtils.setField(svc, "runtimeConfig", cfg);
 

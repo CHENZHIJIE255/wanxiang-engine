@@ -4,13 +4,12 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.service.LocalLogService;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
+import com.wanxiang.engine.service.store.FileStore;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -27,12 +26,15 @@ public class DraftReferenceService {
     private final ScenarioRuntimePaths runtimePaths;
     private final ObjectMapper om;
     private final LocalLogService localLog;
+    private final FileStore fileStore;
     private final Map<String, Object> locks = new ConcurrentHashMap<>();
 
-    public DraftReferenceService(ScenarioRuntimePaths runtimePaths, ObjectMapper om, LocalLogService localLog) {
+    public DraftReferenceService(ScenarioRuntimePaths runtimePaths, ObjectMapper om, LocalLogService localLog,
+                                 FileStore fileStore) {
         this.runtimePaths = runtimePaths;
         this.om = om;
         this.localLog = localLog;
+        this.fileStore = fileStore;
     }
 
     public List<Map<String, Object>> listReferences(String draftId) {
@@ -52,7 +54,7 @@ public class DraftReferenceService {
             if (bytes.length > MAX_REF_BYTES) throw new IllegalArgumentException("Reference file exceeds the 1MB limit: " + name);
             Path refsDir = runtimePaths.draftReferencesDir(draftId);
             Path filesDir = refsDir.resolve("files");
-            Files.createDirectories(filesDir);
+            fileStore.createDirectories(filesDir);
             List<Map<String, Object>> index = readRefIndex(runtimePaths.draftDir(draftId));
             long total = 0;
             for (Map<String, Object> entry : index) {
@@ -68,7 +70,7 @@ public class DraftReferenceService {
             }
             Map<String, Object> existing = index.stream().filter(e -> name.equals(e.get("name"))).findFirst().orElse(null);
             String id = existing != null ? String.valueOf(existing.get("id")) : "ref_" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
-            Files.write(filesDir.resolve(id), bytes);
+            fileStore.writeBytes(filesDir.resolve(id), bytes);
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("id", id);
             entry.put("name", name);
@@ -90,9 +92,9 @@ public class DraftReferenceService {
                 .filter(e -> nameOrId.equals(e.get("name")) || nameOrId.equals(e.get("id")))
                 .findFirst().orElseThrow(() -> new IllegalArgumentException("Reference not found: " + nameOrId));
         Path file = runtimePaths.draftReferencesDir(draftId).resolve("files").resolve(String.valueOf(entry.get("id")));
-        if (!Files.isRegularFile(file)) throw new IllegalArgumentException("Reference file is missing: " + nameOrId);
+        if (!fileStore.isRegularFile(file)) throw new IllegalArgumentException("Reference file is missing: " + nameOrId);
         try {
-            byte[] bytes = Files.readAllBytes(file);
+            byte[] bytes = fileStore.readAllBytes(file);
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("id", entry.get("id"));
             out.put("name", entry.get("name"));
@@ -114,7 +116,7 @@ public class DraftReferenceService {
             if (entry == null) return false;
             index.remove(entry);
             Path file = runtimePaths.draftReferencesDir(draftId).resolve("files").resolve(String.valueOf(entry.get("id")));
-            try { Files.deleteIfExists(file); } catch (Exception ignored) { }
+            try { fileStore.deleteIfExists(file); } catch (Exception ignored) { }
             writeRefIndex(draftId, index);
             return true;
         }
@@ -159,7 +161,7 @@ public class DraftReferenceService {
 
     private Path requireDraftDir(String draftId) {
         Path dir = runtimePaths.draftDir(draftId);
-        if (!Files.isDirectory(dir)) throw new IllegalArgumentException("Draft not found: " + draftId);
+        if (!fileStore.isDirectory(dir)) throw new IllegalArgumentException("Draft not found: " + draftId);
         return dir;
     }
 
@@ -169,9 +171,9 @@ public class DraftReferenceService {
 
     private List<Map<String, Object>> readRefIndex(Path draftDir) {
         Path index = draftDir.resolve(".refs").resolve("index.json");
-        if (!Files.isRegularFile(index)) return new ArrayList<>();
+        if (!fileStore.isRegularFile(index)) return new ArrayList<>();
         try {
-            List<Map<String, Object>> list = om.readValue(index.toFile(), new TypeReference<List<Map<String, Object>>>() {});
+            List<Map<String, Object>> list = om.readValue(fileStore.readString(index), new TypeReference<List<Map<String, Object>>>() {});
             return list == null ? new ArrayList<>() : new ArrayList<>(list);
         } catch (Exception e) {
             log.warn("读取参考资料索引失败：{}", e.getMessage());
@@ -181,12 +183,9 @@ public class DraftReferenceService {
 
     private void writeRefIndex(String draftId, List<Map<String, Object>> index) throws Exception {
         Path refsDir = runtimePaths.draftReferencesDir(draftId);
-        Files.createDirectories(refsDir);
-        Path target = refsDir.resolve("index.json");
-        Path tmp = target.resolveSibling("." + target.getFileName() + "." + UUID.randomUUID().toString().substring(0, 8) + ".tmp");
-        Files.writeString(tmp, om.writerWithDefaultPrettyPrinter().writeValueAsString(index) + "\n", StandardCharsets.UTF_8);
-        try { Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
-        catch (Exception e) { Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING); }
+        fileStore.createDirectories(refsDir);
+        DraftPathUtils.atomicWrite(fileStore, refsDir.resolve("index.json"),
+                om.writerWithDefaultPrettyPrinter().writeValueAsString(index) + "\n");
     }
 
     private static int num(Object v, int def) {

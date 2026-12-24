@@ -8,11 +8,10 @@ import com.wanxiang.engine.scenario.ValidationResult;
 import com.wanxiang.engine.service.LocalLogService;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
 import com.wanxiang.engine.service.scenario.ScenarioValidator;
+import com.wanxiang.engine.service.store.FileStore;
 import lombok.extern.slf4j.Slf4j;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -25,6 +24,7 @@ final class DraftPublishService {
     private final ScenarioRuntimePaths runtimePaths;
     private final ObjectMapper om;
     private final LocalLogService localLog;
+    private final FileStore fileStore;
     private final Object publishLock = new Object();
 
     DraftPublishService(DraftService draftService, ScenarioRuntimePaths runtimePaths, ObjectMapper om, LocalLogService localLog) {
@@ -32,6 +32,7 @@ final class DraftPublishService {
         this.runtimePaths = runtimePaths;
         this.om = om;
         this.localLog = localLog;
+        this.fileStore = draftService.fileStore();
     }
 
     Map<String, Object> publish(String draftId, Map<String, Object> req) throws Exception {
@@ -46,7 +47,7 @@ final class DraftPublishService {
             }
             DraftMeta meta = draftService.readMeta(draftId);
             Path draftDir = draftService.draftDir(draftId);
-            JsonNode manifest = DraftPathUtils.readOrEmptyObject(om, draftDir.resolve("scenario.json"));
+            JsonNode manifest = DraftPathUtils.readOrEmptyObject(om, fileStore, draftDir.resolve("scenario.json"));
             String reqName = DraftService.str(body, "name", "").trim();
             String finalName = !reqName.isEmpty() ? reqName
                     : (meta.getName() != null && !meta.getName().isBlank() ? meta.getName() : manifest.path("name").asText(draftId));
@@ -61,37 +62,33 @@ final class DraftPublishService {
             synchronized (publishLock) {
                 String id = baseId;
                 int suffix = 2;
-                while (Files.exists(runtimePaths.scenarioDir(id)) || Files.exists(runtimePaths.perScenarioDir(id))
+                while (fileStore.exists(runtimePaths.scenarioDir(id)) || fileStore.exists(runtimePaths.perScenarioDir(id))
                         || id.equals(runtimePaths.activeScenarioId())) {
                     id = baseId + "-" + suffix++;
                 }
                 Path temp = runtimePaths.scenariosRoot().resolve(".publish-" + UUID.randomUUID());
-                Files.createDirectories(temp);
+                fileStore.createDirectories(temp);
                 Path target = runtimePaths.scenarioDir(id);
                 try {
-                    DraftPathUtils.copyVisibleTree(draftDir, temp, false);
+                    DraftPathUtils.copyVisibleTree(fileStore, draftDir, temp, false);
                     ObjectNode mo = (ObjectNode) manifest;
                     mo.put("schemaVersion", mo.hasNonNull("schemaVersion") ? mo.path("schemaVersion").asInt(1) : 1);
                     mo.put("language", DraftService.normalizeLanguage(manifest.path("language").asText(""), meta.getLanguage()));
                     mo.put("scenarioId", id);
                     mo.put("name", finalName);
-                    DraftPathUtils.atomicWrite(temp.resolve("scenario.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(mo) + "\n");
+                    DraftPathUtils.atomicWrite(fileStore, temp.resolve("scenario.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(mo) + "\n");
                     ValidationResult recheck = ScenarioValidator.validateDetailed(temp, om);
                     if (!recheck.isValid()) {
                         String detail = recheck.getErrors().stream().limit(5).map(ValidationIssue::message)
                                 .reduce((a, b) -> a + "; " + b).orElse("");
                         throw new IllegalArgumentException("Validation failed while publishing: " + detail);
                     }
-                    Files.createDirectories(target.getParent());
-                    try {
-                        Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE);
-                    } catch (Exception moveErr) {
-                        Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
-                    }
+                    fileStore.createDirectories(target.getParent());
+                    fileStore.move(temp, target, true, true);
                     boolean draftDeleted = false;
                     if (!keepDraft) {
                         try {
-                            DraftPathUtils.deleteTree(draftDir);
+                            DraftPathUtils.deleteTree(fileStore, draftDir);
                             draftService.forgetDraftLock(draftId);
                             draftDeleted = true;
                         } catch (Exception e) {
@@ -111,7 +108,7 @@ final class DraftPublishService {
                     out.put("keptDraft", !draftDeleted);
                     return out;
                 } finally {
-                    DraftPathUtils.deleteTree(temp);
+                    DraftPathUtils.deleteTree(fileStore, temp);
                 }
             }
         }

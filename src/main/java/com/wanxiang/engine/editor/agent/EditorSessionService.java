@@ -12,7 +12,6 @@ import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
@@ -75,9 +74,9 @@ public class EditorSessionService {
         runner.requestCancel(draftId, sessionId, this);
         synchronized (lockFor(draftId, sessionId)) {
             Path f = EditorSessionStore.sessionFile(draftService, runtimePaths, draftId, sessionId);
-            if (!Files.isRegularFile(f)) throw new IllegalArgumentException("Session not found: " + sessionId);
+            if (!draftService.fileStore().isRegularFile(f)) throw new IllegalArgumentException("Session not found: " + sessionId);
             try {
-                Files.deleteIfExists(f);
+                draftService.fileStore().deleteIfExists(f);
             } catch (Exception e) {
                 throw new IllegalStateException("Failed to delete session: " + e.getMessage(), e);
             }

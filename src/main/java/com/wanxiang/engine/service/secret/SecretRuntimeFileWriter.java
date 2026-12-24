@@ -8,17 +8,13 @@ import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
 import com.wanxiang.engine.service.state.SaveStateData;
+import com.wanxiang.engine.service.store.FileStore;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,18 +34,19 @@ public class SecretRuntimeFileWriter {
     private final ActorReader actorReader;
     private final SecretKnowledgeService secretKnowledgeService;
     private final ScenarioRuntimePaths runtimePaths;
+    private final FileStore fileStore;
 
     public void writeExposures(SaveState st, List<Map<String, Object>> exposures) {
         if (st == null || exposures == null) return;
         try {
             Path dir = secretsDir();
-            Files.createDirectories(dir);
+            fileStore.createDirectories(dir);
             Map<String, Object> doc = new LinkedHashMap<>();
             doc.put("_generated", true);
             doc.put("turn", SaveStateData.of(st).turnNo() + 1);
             doc.put("time", PromptLabels.get("secret_runtime_writer.001") + st.getDay() + PromptLabels.get("secret_runtime_writer.002") + String.format("%02d:%02d", st.getHour(), st.getMinute()));
             doc.put("exposures", exposures);
-            writeAtomic(dir.resolve("current-secrets.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(doc) + "\n");
+            fileStore.writeStringAtomic(dir.resolve("current-secrets.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(doc) + "\n");
 
             StringBuilder sb = new StringBuilder();
             sb.append(PromptLabels.get("secret_runtime_writer.003")).append(SaveStateData.of(st).turnNo() + 1).append(PromptLabels.get("secret_runtime_writer.004")).append(st.getDay()).append(PromptLabels.get("secret_runtime_writer.005"))
@@ -69,7 +66,7 @@ public class SecretRuntimeFileWriter {
                 sb.append(PromptLabels.get("secret_runtime_writer.017"));
             }
             Path txtFile = dir.resolve("current-secrets.txt");
-            writeAtomic(txtFile, sb.toString());
+            fileStore.writeStringAtomic(txtFile, sb.toString());
             log.info(PromptLabels.get("secret_runtime_writer.018"), exposures.size(), txtFile.toAbsolutePath());
         } catch (Exception e) {
             log.warn(PromptLabels.get("secret_runtime_writer.019"), e.getMessage());
@@ -81,10 +78,10 @@ public class SecretRuntimeFileWriter {
         if (st == null || actorId == null || actorId.isBlank()) return;
         try {
             Path dir = secretsDir().resolve("characters");
-            Files.createDirectories(dir);
+            fileStore.createDirectories(dir);
             String safe = actorId.replaceAll("[^A-Za-z0-9._-]", "_");
             Map<String, Object> doc = secretKnowledgeService.characterKnowledgeView(actorId, st);
-            writeAtomic(dir.resolve(safe + ".json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(doc) + "\n");
+            fileStore.writeStringAtomic(dir.resolve(safe + ".json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(doc) + "\n");
         } catch (Exception e) {
             log.warn(PromptLabels.get("secret_runtime_writer.020"), actorId, e.getMessage());
         }
@@ -108,9 +105,8 @@ public class SecretRuntimeFileWriter {
         rec.put("context", "character_agent_prompt");
         try {
             Path dir = secretsDir();
-            Files.createDirectories(dir);
-            Files.writeString(dir.resolve("secret-access.log"), om.writeValueAsString(rec) + "\n",
-                    StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            fileStore.createDirectories(dir);
+            fileStore.appendString(dir.resolve("secret-access.log"), om.writeValueAsString(rec) + "\n");
         } catch (Exception e) {
             log.warn(PromptLabels.get("secret_runtime_writer.021"), e.getMessage());
         }
@@ -120,27 +116,14 @@ public class SecretRuntimeFileWriter {
     public synchronized void resetRuntimeFiles() {
         try {
             Path dir = secretsDir();
-            Files.deleteIfExists(dir.resolve("current-secrets.txt"));
-            Files.deleteIfExists(dir.resolve("current-secrets.json"));
-            Files.deleteIfExists(dir.resolve("secret-access.log"));
+            fileStore.deleteIfExists(dir.resolve("current-secrets.txt"));
+            fileStore.deleteIfExists(dir.resolve("current-secrets.json"));
+            fileStore.deleteIfExists(dir.resolve("secret-access.log"));
             Path chars = dir.resolve("characters");
-            if (Files.isDirectory(chars)) {
-                try (var walk = Files.walk(chars)) {
-                    walk.sorted(Comparator.reverseOrder()).forEach(p -> {
-                        try { Files.deleteIfExists(p); } catch (Exception ignored) { }
-                    });
-                }
-            }
+            if (fileStore.isDirectory(chars)) fileStore.deleteTree(chars);
         } catch (Exception e) {
             log.warn(PromptLabels.get("secret_runtime_writer.022"), e.getMessage());
         }
-    }
-
-    private void writeAtomic(Path file, String content) throws Exception {
-        Path tmp = file.resolveSibling("." + file.getFileName() + ".tmp");
-        Files.writeString(tmp, content, StandardCharsets.UTF_8);
-        try { Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
-        catch (Exception ex) { Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING); }
     }
 
     private String displayNames(List<String> ids) {

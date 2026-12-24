@@ -10,22 +10,17 @@ import com.wanxiang.engine.service.LocalLogService;
 import com.wanxiang.engine.service.scenario.ScenarioLoader;
 import com.wanxiang.engine.service.scenario.ScenarioPromptService;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
+import com.wanxiang.engine.service.store.FileStore;
 import com.wanxiang.engine.service.turn.TurnPipeline;
 import com.wanxiang.engine.service.turn.TurnSnapshotService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
-import java.util.stream.Stream;
 
 /**
  * 草稿试玩隔离运行时：
@@ -49,6 +44,7 @@ public class DraftPreviewService {
     private final SaveRepo saveRepo;
     private final ObjectMapper om;
     private final LocalLogService localLogService;
+    private final FileStore fileStore;
 
     public Map<String, Object> status() {
         String activeId = runtimePaths.activeScenarioId();
@@ -79,7 +75,7 @@ public class DraftPreviewService {
 
     private Map<String, Object> doStartPreview(String draftId) throws Exception {
         Path draftDir = runtimePaths.draftDir(draftId);
-        if (!Files.isRegularFile(draftDir.resolve("scenario.json"))) {
+        if (!fileStore.isRegularFile(draftDir.resolve("scenario.json"))) {
             throw new IllegalArgumentException("Draft not found or missing scenario.json: " + draftId);
         }
         String oldId = runtimePaths.activeScenarioId();
@@ -162,7 +158,7 @@ public class DraftPreviewService {
                 List<String> ids = runtimePaths.listLibraryIds();
                 for (String candidate : ids) {
                     Path dir = runtimePaths.scenarioDir(candidate);
-                    if (Files.isRegularFile(dir.resolve("scenario.json"))) {
+                    if (fileStore.isRegularFile(dir.resolve("scenario.json"))) {
                         originId = candidate;
                         restoreDir = dir;
                         break;
@@ -215,9 +211,9 @@ public class DraftPreviewService {
 
     private JsonNode readOrigin() {
         Path marker = runtimePaths.previewOriginMarker();
-        if (!Files.isRegularFile(marker)) return null;
+        if (!fileStore.isRegularFile(marker)) return null;
         try {
-            return om.readTree(marker.toFile());
+            return om.readTree(fileStore.readString(marker));
         } catch (Exception e) {
             return null;
         }
@@ -226,24 +222,17 @@ public class DraftPreviewService {
     private void writeOrigin(String scenarioId) {
         try {
             Path marker = runtimePaths.previewOriginMarker();
-            Files.createDirectories(marker.getParent());
-            Path tmp = marker.resolveSibling("." + marker.getFileName() + "." + UUID.randomUUID().toString().substring(0, 8) + ".tmp");
             Map<String, Object> map = new LinkedHashMap<>();
             map.put("id", scenarioId);
             map.put("time", java.time.Instant.now().toString());
-            Files.writeString(tmp, om.writeValueAsString(map) + "\n", StandardCharsets.UTF_8);
-            try {
-                Files.move(tmp, marker, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (Exception e) {
-                Files.move(tmp, marker, StandardCopyOption.REPLACE_EXISTING);
-            }
+            fileStore.writeStringAtomic(marker, om.writeValueAsString(map) + "\n");
         } catch (Exception e) {
             log.warn("写入试玩来源标记失败：{}", e.getMessage());
         }
     }
 
     private void clearOrigin() {
-        try { Files.deleteIfExists(runtimePaths.previewOriginMarker()); } catch (Exception ignored) { }
+        try { fileStore.deleteIfExists(runtimePaths.previewOriginMarker()); } catch (Exception ignored) { }
     }
 
     private String readName(Path dir) {
@@ -256,12 +245,7 @@ public class DraftPreviewService {
         }
     }
 
-    private static void deleteTree(Path path) {
-        if (path == null || !Files.exists(path)) return;
-        try (Stream<Path> walk = Files.walk(path)) {
-            walk.sorted(Comparator.reverseOrder()).forEach(p -> {
-                try { Files.deleteIfExists(p); } catch (Exception ignored) { }
-            });
-        } catch (Exception ignored) { }
+    private void deleteTree(Path path) {
+        fileStore.deleteTree(path);
     }
 }

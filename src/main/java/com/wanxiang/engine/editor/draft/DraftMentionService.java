@@ -7,11 +7,11 @@ import com.wanxiang.engine.scenario.ValidationIssue;
 import com.wanxiang.engine.scenario.ValidationResult;
 import com.wanxiang.engine.scenario.WorldDef;
 import com.wanxiang.engine.service.scenario.ScenarioValidator;
+import com.wanxiang.engine.service.store.FileStore;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -73,9 +73,11 @@ public class DraftMentionService {
             }
         } catch (Exception ignored) { }
         Path charsDir = root.resolve("characters");
-        if (Files.isDirectory(charsDir)) {
-            try (var dirs = Files.list(charsDir)) {
-                for (Path d : dirs.filter(Files::isDirectory).sorted().toList()) {
+        FileStore store = draftService.fileStore();
+        if (store.isDirectory(charsDir)) {
+            try {
+                for (Path d : store.list(charsDir)) {
+                    if (!store.isDirectory(d)) continue;
                     if (d.getFileName().toString().startsWith(".")) continue;
                     JsonNode pub = readJson(d.resolve("public.json"));
                     String id = pub.path("id").asText(d.getFileName().toString()).trim();
@@ -87,9 +89,10 @@ public class DraftMentionService {
             } catch (Exception ignored) { }
         }
         Path arcsDir = root.resolve("arcs");
-        if (Files.isDirectory(arcsDir)) {
-            try (var dirs = Files.list(arcsDir)) {
-                for (Path d : dirs.filter(Files::isDirectory).sorted().toList()) {
+        if (store.isDirectory(arcsDir)) {
+            try {
+                for (Path d : store.list(arcsDir)) {
+                    if (!store.isDirectory(d)) continue;
                     JsonNode arc = readJson(d.resolve("arc.json"));
                     String id = arc.path("id").asText(d.getFileName().toString()).trim();
                     String title = arc.path("title").asText(id);
@@ -280,10 +283,12 @@ public class DraftMentionService {
 
     private String blockCharacters(Path root) {
         Path charsDir = root.resolve("characters");
-        if (!Files.isDirectory(charsDir)) return "";
+        FileStore store = draftService.fileStore();
+        if (!store.isDirectory(charsDir)) return "";
         StringBuilder sb = new StringBuilder();
-        try (var dirs = Files.list(charsDir)) {
-            for (Path d : dirs.filter(Files::isDirectory).sorted().toList()) {
+        try {
+            for (Path d : store.list(charsDir)) {
+                if (!store.isDirectory(d)) continue;
                 if (d.getFileName().toString().startsWith(".")) continue;
                 JsonNode pub = readJson(d.resolve("public.json"));
                 JsonNode sec = readJson(d.resolve("secret.json"));
@@ -319,9 +324,11 @@ public class DraftMentionService {
     private String blockSingleCharacter(Path root, String id) {
         if (id == null || id.isBlank()) return "";
         Path charsDir = root.resolve("characters");
-        if (!Files.isDirectory(charsDir)) return "";
-        try (var dirs = Files.list(charsDir)) {
-            for (Path d : dirs.filter(Files::isDirectory).toList()) {
+        FileStore store = draftService.fileStore();
+        if (!store.isDirectory(charsDir)) return "";
+        try {
+            for (Path d : store.list(charsDir)) {
+                if (!store.isDirectory(d)) continue;
                 JsonNode pub = readJson(d.resolve("public.json"));
                 String cid = pub.path("id").asText(d.getFileName().toString());
                 if (!id.equals(cid) && !id.equals(d.getFileName().toString())) continue;
@@ -339,10 +346,12 @@ public class DraftMentionService {
 
     private String blockArcs(Path root, String onlyId) {
         Path arcsDir = root.resolve("arcs");
-        if (!Files.isDirectory(arcsDir)) return "";
+        FileStore store = draftService.fileStore();
+        if (!store.isDirectory(arcsDir)) return "";
         StringBuilder sb = new StringBuilder();
-        try (var dirs = Files.list(arcsDir)) {
-            for (Path d : dirs.filter(Files::isDirectory).sorted().toList()) {
+        try {
+            for (Path d : store.list(arcsDir)) {
+                if (!store.isDirectory(d)) continue;
                 if (d.getFileName().toString().startsWith(".")) continue;
                 JsonNode arc = readJson(d.resolve("arc.json"));
                 String id = arc.path("id").asText(d.getFileName().toString());
@@ -366,10 +375,12 @@ public class DraftMentionService {
 
     private String blockArcPart(Path root, String part) {
         Path arcsDir = root.resolve("arcs");
-        if (!Files.isDirectory(arcsDir)) return "";
+        FileStore store = draftService.fileStore();
+        if (!store.isDirectory(arcsDir)) return "";
         StringBuilder sb = new StringBuilder();
-        try (var dirs = Files.list(arcsDir)) {
-            for (Path d : dirs.filter(Files::isDirectory).sorted().toList()) {
+        try {
+            for (Path d : store.list(arcsDir)) {
+                if (!store.isDirectory(d)) continue;
                 if (d.getFileName().toString().startsWith(".")) continue;
                 JsonNode arc = readJson(d.resolve("arc.json"));
                 String id = arc.path("id").asText(d.getFileName().toString());
@@ -394,10 +405,12 @@ public class DraftMentionService {
 
     private String blockTemplates(Path root) {
         Path dir = root.resolve("templates");
-        if (!Files.isDirectory(dir)) return "";
+        FileStore store = draftService.fileStore();
+        if (!store.isDirectory(dir)) return "";
         StringBuilder sb = new StringBuilder();
-        try (var files = Files.list(dir)) {
-            for (Path f : files.filter(p -> p.getFileName().toString().endsWith(".json")).sorted().limit(10).toList()) {
+        try {
+            for (Path f : store.list(dir)) {
+                if (!f.getFileName().toString().endsWith(".json")) continue;
                 sb.append("\n## ").append(f.getFileName()).append("\n")
                         .append(read(root, "templates/" + f.getFileName(), 1500)).append("\n");
             }
@@ -479,8 +492,9 @@ public class DraftMentionService {
 
     private JsonNode readJson(Path file) {
         try {
-            if (!Files.isRegularFile(file)) return om.createObjectNode();
-            JsonNode n = om.readTree(file.toFile());
+            FileStore store = draftService.fileStore();
+            if (!store.isRegularFile(file)) return om.createObjectNode();
+            JsonNode n = om.readTree(store.readString(file));
             return n == null ? om.createObjectNode() : n;
         } catch (Exception e) {
             return om.createObjectNode();
@@ -493,7 +507,7 @@ public class DraftMentionService {
             String relClean = rel.replace('\\', '/').trim();
             if (relClean.startsWith("/") || relClean.contains("..")) return "";
             Path p = root.resolve(relClean).normalize();
-            if (!p.startsWith(root.normalize()) || !Files.isRegularFile(p)) return "";
+            if (!p.startsWith(root.normalize()) || !draftService.fileStore().isRegularFile(p)) return "";
             Map<String, Object> r = draftService.readFile(root.getFileName().toString(), relClean);
             if (!Boolean.TRUE.equals(r.get("exists"))) return "";
             String content = r.get("content") == null ? "" : String.valueOf(r.get("content"));

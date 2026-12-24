@@ -14,19 +14,17 @@ import com.wanxiang.engine.service.IdGen;
 import com.wanxiang.engine.service.state.ActorData;
 import com.wanxiang.engine.service.character.CharacterDataSupport;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
+import com.wanxiang.engine.service.store.FileStore;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 /** 主角卡 runtime overrides 文件写入：新格式卡、改名同步、原主角转 AI 覆盖与运行时角色目录。 */
 @Slf4j
@@ -54,29 +52,25 @@ public class PlayerCardOverrideWriter {
     private final ActorRepo actorRepo;
     private final TextBlockRepo textBlockRepo;
     private final IdGen idGen;
+    private final FileStore fileStore;
 
     void deleteTree(Path path) {
-        if (path == null || !Files.exists(path)) return;
-        try (Stream<Path> walk = Files.walk(path)) {
-            for (Path p : walk.sorted(java.util.Comparator.reverseOrder()).toList()) Files.deleteIfExists(p);
-        } catch (Exception e) {
-            log.warn("删除运行时覆盖目录失败（{}）：{}", path, e.getMessage());
-        }
+        fileStore.deleteTree(path);
     }
 
     void convertOriginalToAi(Actor original, String originalId, Path overrideRoot) throws Exception {
         Path staticDir = findCharacterDir(originalId);
         Path ovDir = characterOverrideDir(overrideRoot, originalId);
-        Files.createDirectories(ovDir);
+        fileStore.createDirectories(ovDir);
         Path staticPub = staticDir.resolve("public.json");
         Path staticSec = staticDir.resolve("secret.json");
-        if (Files.isRegularFile(staticPub) && Files.isRegularFile(staticSec)) {
+        if (fileStore.isRegularFile(staticPub) && fileStore.isRegularFile(staticSec)) {
             Path ovPub = ovDir.resolve("public.json");
             Path ovSec = ovDir.resolve("secret.json");
-            Path srcPub = Files.isRegularFile(ovPub) ? ovPub : staticPub;
-            Path srcSec = Files.isRegularFile(ovSec) ? ovSec : staticSec;
-            ObjectNode pub = (ObjectNode) om.readTree(srcPub.toFile());
-            ObjectNode sec = (ObjectNode) om.readTree(srcSec.toFile());
+            Path srcPub = fileStore.isRegularFile(ovPub) ? ovPub : staticPub;
+            Path srcSec = fileStore.isRegularFile(ovSec) ? ovSec : staticSec;
+            ObjectNode pub = (ObjectNode) om.readTree(fileStore.readString(srcPub));
+            ObjectNode sec = (ObjectNode) om.readTree(fileStore.readString(srcSec));
             pub.put("control", "AI");
             Map<String, Object> fallbackAgenda = ensureAiReadyAgenda(original, sec);
             if (fallbackAgenda != null) {
@@ -84,17 +78,17 @@ public class PlayerCardOverrideWriter {
                 data.put("agenda", fallbackAgenda);
                 original.setData(data);
             }
-            Files.writeString(ovPub, om.writerWithDefaultPrettyPrinter().writeValueAsString(pub) + "\n", StandardCharsets.UTF_8);
-            Files.writeString(ovSec, om.writerWithDefaultPrettyPrinter().writeValueAsString(sec) + "\n", StandardCharsets.UTF_8);
+            fileStore.writeString(ovPub, om.writerWithDefaultPrettyPrinter().writeValueAsString(pub) + "\n");
+            fileStore.writeString(ovSec, om.writerWithDefaultPrettyPrinter().writeValueAsString(sec) + "\n");
         } else {
             Path staticCard = staticDir.resolve("card.json");
-            if (Files.isRegularFile(staticCard)) {
-                ObjectNode card = (ObjectNode) om.readTree(staticCard.toFile());
+            if (fileStore.isRegularFile(staticCard)) {
+                ObjectNode card = (ObjectNode) om.readTree(fileStore.readString(staticCard));
                 card.put("control", "AI");
-                Files.writeString(ovDir.resolve("card.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(card) + "\n", StandardCharsets.UTF_8);
+                fileStore.writeString(ovDir.resolve("card.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(card) + "\n");
                 for (String field : List.of("persona", "examples", "secrets")) {
                     Path md = staticDir.resolve(field + ".md");
-                    if (Files.isRegularFile(md)) Files.copy(md, ovDir.resolve(field + ".md"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    if (fileStore.isRegularFile(md)) fileStore.copy(md, ovDir.resolve(field + ".md"), true);
                 }
             }
         }
@@ -139,7 +133,7 @@ public class PlayerCardOverrideWriter {
             String id = idGen.next("c");
             if (id.length() > 16) continue;
             if (actorRepo.existsById(id)) continue;
-            if (Files.exists(characterOverrideDir(overrideRoot, id))) continue;
+            if (fileStore.exists(characterOverrideDir(overrideRoot, id))) continue;
             return id;
         }
         throw new IllegalStateException("Failed to allocate a custom character id");
@@ -158,19 +152,18 @@ public class PlayerCardOverrideWriter {
                                                     String oldPublicName, String newPublicName, String newCoverJob) throws Exception {
         Path root = runtimePaths.activeScenarioDir();
         Path chars = root.resolve("characters");
-        if (!Files.isDirectory(chars)) return;
+        if (!fileStore.isDirectory(chars)) return;
         boolean coverChanged = !oldPublicName.equals(newPublicName);
-        try (Stream<Path> dirs = Files.list(chars)) {
-            for (Path dir : dirs.filter(Files::isDirectory).toList()) {
-                if (dir.equals(playerDir)) continue;
-                Path pubFile = dir.resolve("public.json");
-                Path staticRelFile = dir.resolve("relations.jsonl");
-                if (!Files.exists(pubFile) || !Files.exists(staticRelFile)) continue;
-                JsonNode pub = om.readTree(pubFile.toFile());
-                String actorId = pub.path("id").asText();
-                Path overrideRelFile = characterOverrideDir(overrideRoot, actorId).resolve("relations.jsonl");
-                Path readRelFile = Files.isRegularFile(overrideRelFile) ? overrideRelFile : staticRelFile;
-                List<Map<String, Object>> rels = CharacterDataSupport.parseRelations(om, readRelFile);
+        for (Path dir : fileStore.list(chars).stream().filter(fileStore::isDirectory).toList()) {
+            if (dir.equals(playerDir)) continue;
+            Path pubFile = dir.resolve("public.json");
+            Path staticRelFile = dir.resolve("relations.jsonl");
+            if (!fileStore.exists(pubFile) || !fileStore.exists(staticRelFile)) continue;
+            JsonNode pub = om.readTree(fileStore.readString(pubFile));
+            String actorId = pub.path("id").asText();
+            Path overrideRelFile = characterOverrideDir(overrideRoot, actorId).resolve("relations.jsonl");
+            Path readRelFile = fileStore.isRegularFile(overrideRelFile) ? overrideRelFile : staticRelFile;
+            List<Map<String, Object>> rels = CharacterDataSupport.parseRelations(om, fileStore.readString(readRelFile));
                 boolean changed = false;
                 for (Map<String, Object> r : rels) {
                     if (!playerId.equals(String.valueOf(r.get("subject")))) continue;
@@ -199,8 +192,8 @@ public class PlayerCardOverrideWriter {
                 if (!changed) continue;
                 StringBuilder out = new StringBuilder();
                 for (Map<String, Object> r : rels) out.append(om.writeValueAsString(r)).append("\n");
-                Files.createDirectories(overrideRelFile.getParent());
-                Files.writeString(overrideRelFile, out.toString(), StandardCharsets.UTF_8);
+                fileStore.createDirectories(overrideRelFile.getParent());
+                fileStore.writeString(overrideRelFile, out.toString());
 
                 Actor other = actorRepo.findById(actorId).orElse(null);
                 if (other != null) {
@@ -219,7 +212,6 @@ public class PlayerCardOverrideWriter {
                     actorRepo.save(other);
                 }
             }
-        }
     }
 
     private void applyPlayerRenameToRelationList(List<Map<String, Object>> rels, String playerId, String oldName, String newName,
@@ -259,9 +251,9 @@ public class PlayerCardOverrideWriter {
         }
         Path writeSecretFile = writeDir.resolve("secret.json");
         // 若前面刚写入运行时覆盖，则在其基础上改，避免被静态旧文件覆盖
-        Path readSecretFile = Files.exists(writeSecretFile) ? writeSecretFile : readDir.resolve("secret.json");
-        if (Files.exists(readSecretFile)) {
-            JsonNode sec = om.readTree(readSecretFile.toFile());
+        Path readSecretFile = fileStore.exists(writeSecretFile) ? writeSecretFile : readDir.resolve("secret.json");
+        if (fileStore.exists(readSecretFile)) {
+            JsonNode sec = om.readTree(fileStore.readString(readSecretFile));
             if (sec instanceof ObjectNode so && so.path("data").isObject()) {
                 ObjectNode sd = (ObjectNode) so.get("data");
                 for (String key : new String[]{field, "persona".equals(field) ? "persona" : field}) {
@@ -269,15 +261,15 @@ public class PlayerCardOverrideWriter {
                         sd.put(key, sd.get(key).asText().replace(oldName, newName));
                     }
                 }
-                Files.writeString(writeSecretFile, om.writerWithDefaultPrettyPrinter().writeValueAsString(so) + "\n", StandardCharsets.UTF_8);
+                fileStore.writeString(writeSecretFile, om.writerWithDefaultPrettyPrinter().writeValueAsString(so) + "\n");
             }
             return;
         }
         Path writeMd = writeDir.resolve(field + ".md");
-        Path md = Files.exists(writeMd) ? writeMd : readDir.resolve(field + ".md");
-        if (Files.exists(md)) {
-            String replaced = Files.readString(md, StandardCharsets.UTF_8).replace(oldName, newName);
-            Files.writeString(writeMd, replaced, StandardCharsets.UTF_8);
+        Path md = fileStore.exists(writeMd) ? writeMd : readDir.resolve(field + ".md");
+        if (fileStore.exists(md)) {
+            String replaced = fileStore.readString(md).replace(oldName, newName);
+            fileStore.writeString(writeMd, replaced);
         }
     }
 
@@ -285,8 +277,8 @@ public class PlayerCardOverrideWriter {
                                      ObjectNode data, String oldName, ObjectNode card, boolean roleChanged) throws Exception {
         Path pubFile = readDir.resolve("public.json");
         Path secFile = readDir.resolve("secret.json");
-        ObjectNode pub = (ObjectNode) om.readTree(pubFile.toFile());
-        ObjectNode sec = (ObjectNode) om.readTree(secFile.toFile());
+        ObjectNode pub = (ObjectNode) om.readTree(fileStore.readString(pubFile));
+        ObjectNode sec = (ObjectNode) om.readTree(fileStore.readString(secFile));
 
         String coverName = data.path("cover").path("name").asText("");
         String publicName = coverName.isBlank() ? name : coverName.replaceAll("[（(].*$", "").trim();
@@ -320,16 +312,16 @@ public class PlayerCardOverrideWriter {
             }
             secretsJoined = sb.toString();
         }
-        Files.writeString(writeDir.resolve("public.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(pub) + "\n", StandardCharsets.UTF_8);
-        Files.writeString(writeDir.resolve("secret.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(sec) + "\n", StandardCharsets.UTF_8);
+        fileStore.writeString(writeDir.resolve("public.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(pub) + "\n");
+        fileStore.writeString(writeDir.resolve("secret.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(sec) + "\n");
         if (!secretsJoined.isBlank()) upsertTextBlock(playerId, "secrets", secretsJoined, true);
     }
 
     private String cardOwnerIdFromDir(Path charDir) throws Exception {
         Path pub = charDir.resolve("public.json");
-        if (Files.exists(pub)) return om.readTree(pub.toFile()).path("id").asText("");
+        if (fileStore.exists(pub)) return om.readTree(fileStore.readString(pub)).path("id").asText("");
         Path card = charDir.resolve("card.json");
-        if (Files.exists(card)) return om.readTree(card.toFile()).path("id").asText("");
+        if (fileStore.exists(card)) return om.readTree(fileStore.readString(card)).path("id").asText("");
         return "";
     }
 
@@ -344,15 +336,13 @@ public class PlayerCardOverrideWriter {
     Path findCharacterDir(String playerId) throws Exception {
         Path root = runtimePaths.activeScenarioDir();
         Path chars = root.resolve("characters");
-        if (!Files.isDirectory(chars)) throw new IllegalStateException("Scenario is missing the characters directory");
-        try (Stream<Path> dirs = Files.list(chars)) {
-            for (Path d : dirs.filter(Files::isDirectory).toList()) {
-                for (String fn : new String[]{"public.json", "card.json"}) {
-                    Path f = d.resolve(fn);
-                    if (!Files.exists(f)) continue;
-                    JsonNode j = om.readTree(f.toFile());
-                    if (playerId.equals(j.path("id").asText())) return d;
-                }
+        if (!fileStore.isDirectory(chars)) throw new IllegalStateException("Scenario is missing the characters directory");
+        for (Path d : fileStore.list(chars).stream().filter(fileStore::isDirectory).toList()) {
+            for (String fn : new String[]{"public.json", "card.json"}) {
+                Path f = d.resolve(fn);
+                if (!fileStore.exists(f)) continue;
+                JsonNode j = om.readTree(fileStore.readString(f));
+                if (playerId.equals(j.path("id").asText())) return d;
             }
         }
         throw new IllegalStateException("Protagonist character card file not found: " + playerId);

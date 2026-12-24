@@ -5,8 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.wanxiang.engine.service.LocalLogService;
+import com.wanxiang.engine.service.store.FileStore;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -15,7 +15,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Stream;
 
 /** 草稿脚手架生成：快速新建结构化实体与世界内嵌地区/派系拆分。 */
 final class DraftScaffoldService {
@@ -23,11 +22,13 @@ final class DraftScaffoldService {
     private final DraftService draftService;
     private final ObjectMapper om;
     private final LocalLogService localLog;
+    private final FileStore fileStore;
 
     DraftScaffoldService(DraftService draftService, ObjectMapper om, LocalLogService localLog) {
         this.draftService = draftService;
         this.om = om;
         this.localLog = localLog;
+        this.fileStore = draftService.fileStore();
     }
 
     /**
@@ -45,7 +46,7 @@ final class DraftScaffoldService {
         synchronized (draftService.lockFor(draftId)) {
             DraftMeta meta = draftService.readMeta(draftId);
             Path dir = draftService.draftDir(draftId);
-            if (!Files.isRegularFile(dir.resolve("scenario.json"))) throw new IllegalArgumentException("Draft is missing scenario.json");
+            if (!fileStore.isRegularFile(dir.resolve("scenario.json"))) throw new IllegalArgumentException("Draft is missing scenario.json");
             boolean en = "en".equals(meta.getLanguage());
             JsonNode manifestNode = readJsonObjectStrict(dir.resolve("scenario.json"), "scenario.json");
             ObjectNode manifest = (ObjectNode) manifestNode;
@@ -116,15 +117,13 @@ final class DraftScaffoldService {
                             if (!rid.isBlank()) regionIds.add(rid);
                         }
                         Path splitRegions = dir.resolve("world/regions");
-                        if (Files.isDirectory(splitRegions)) {
-                            try (Stream<Path> rf = Files.list(splitRegions)) {
-                                for (Path f : rf.filter(Files::isRegularFile)
-                                        .filter(p -> p.getFileName().toString().endsWith(".json")).toList()) {
-                                    try {
-                                        String rid = om.readTree(f.toFile()).path("id").asText("");
-                                        if (!rid.isBlank()) regionIds.add(rid);
-                                    } catch (Exception ignored) { }
-                                }
+                        if (fileStore.isDirectory(splitRegions)) {
+                            for (Path f : fileStore.list(splitRegions)) {
+                                if (!fileStore.isRegularFile(f) || !f.getFileName().toString().endsWith(".json")) continue;
+                                try {
+                                    String rid = om.readTree(fileStore.readString(f)).path("id").asText("");
+                                    if (!rid.isBlank()) regionIds.add(rid);
+                                } catch (Exception ignored) { }
                             }
                         }
                         if (!regionIds.contains(parentId)) throw new IllegalArgumentException("Parent region does not exist: " + parentId);
@@ -141,7 +140,7 @@ final class DraftScaffoldService {
                 String docsKey = kind.equals("region") ? "regions" : "factions";
                 String entityRel = "world/" + docsKey + "/" + id + ".json";
                 String docRel = "world/" + docsKey + "/" + id + ".md";
-                if (Files.exists(dir.resolve(entityRel))) {
+                if (fileStore.exists(dir.resolve(entityRel))) {
                     throw new IllegalArgumentException("File already exists in this draft: " + entityRel);
                 }
                 ObjectNode docs = world.path("docs").isObject() ? (ObjectNode) world.get("docs") : world.putObject("docs");
@@ -153,7 +152,7 @@ final class DraftScaffoldService {
                 // 确保主文件仍保留数组（可为空），实体本身拆到 world/regions/<id>.json 或 world/factions/<id>.json
                 ensureArray(world, listKey);
                 String heading = kind.equals("region") ? (en ? "# Region: " : "# 地区：") : (en ? "# Faction: " : "# 派系：");
-                if (!Files.isRegularFile(dir.resolve("world/overview.md"))) {
+                if (!fileStore.isRegularFile(dir.resolve("world/overview.md"))) {
                     files.put("world/overview.md", en
                             ? "# World Overview\n\nDescribe the core setting, tone, rules and key locations here.\n"
                             : "# 世界总览\n\n在这里描述世界观核心设定、基调、规则与关键地点。\n");
@@ -173,7 +172,7 @@ final class DraftScaffoldService {
             } else if (kind.equals("item")) {
                 ObjectNode world = (ObjectNode) readJsonObjectStrict(dir.resolve("world/world.json"), "world/world.json");
                 String docRel = "world/items/" + id + ".md";
-                if (Files.exists(dir.resolve(docRel))) {
+                if (fileStore.exists(dir.resolve(docRel))) {
                     throw new IllegalArgumentException("File already exists in this draft: " + docRel);
                 }
                 ObjectNode docs = world.path("docs").isObject() ? (ObjectNode) world.get("docs") : world.putObject("docs");
@@ -184,7 +183,7 @@ final class DraftScaffoldService {
                 if (!docs.hasNonNull("world") || docs.path("world").asText("").isBlank()) {
                     docs.put("world", "world/overview.md");
                 }
-                if (!Files.isRegularFile(dir.resolve("world/overview.md"))) {
+                if (!fileStore.isRegularFile(dir.resolve("world/overview.md"))) {
                     files.put("world/overview.md", en
                             ? "# World Overview\n\nDescribe the core setting, tone, rules and key locations here.\n"
                             : "# 世界总览\n\n在这里描述世界观核心设定、基调、规则与关键地点。\n");
@@ -199,7 +198,7 @@ final class DraftScaffoldService {
                 openFile = docRel;
             } else if (kind.equals("template")) {
                 String rel = "templates/" + id + ".json";
-                if (Files.exists(dir.resolve(rel))) throw new IllegalArgumentException("File already exists in this draft: " + rel);
+                if (fileStore.exists(dir.resolve(rel))) throw new IllegalArgumentException("File already exists in this draft: " + rel);
                 ObjectNode tpl = om.createObjectNode();
                 tpl.put("id", id);
                 tpl.put("name", name);
@@ -218,7 +217,7 @@ final class DraftScaffoldService {
                 openFile = rel;
             } else if (kind.equals("prompt")) {
                 String rel = "prompts/" + id + ".txt";
-                if (Files.exists(dir.resolve(rel))) throw new IllegalArgumentException("File already exists in this draft: " + rel);
+                if (fileStore.exists(dir.resolve(rel))) throw new IllegalArgumentException("File already exists in this draft: " + rel);
                 String content = description.isEmpty()
                         ? (en ? "Add scenario-specific rules or style guidance for this stage here.\n"
                               : "在这里补充该阶段专属规则或文风要求。\n")
@@ -387,13 +386,13 @@ final class DraftScaffoldService {
                         throw new IllegalArgumentException("Duplicate actor ID in world.json: " + id);
                     }
                     String rel = "world/" + kind + "/" + id + ".json";
-                    if (Files.exists(dir.resolve(rel)) || files.containsKey(rel)) {
+                    if (fileStore.exists(dir.resolve(rel)) || files.containsKey(rel)) {
                         throw new IllegalArgumentException("Split file already exists: " + rel);
                     }
                     files.put(rel, om.writerWithDefaultPrettyPrinter().writeValueAsString(entity) + "\n");
                     moved.add(rel);
                     String docRel = "world/" + kind + "/" + id + ".md";
-                    if (Files.isRegularFile(dir.resolve(docRel))) {
+                    if (fileStore.isRegularFile(dir.resolve(docRel))) {
                         if (docs == null) {
                             docs = world.path("docs").isObject() ? (ObjectNode) world.get("docs") : world.putObject("docs");
                         }
@@ -428,8 +427,8 @@ final class DraftScaffoldService {
         Set<String> keys = new LinkedHashSet<>();
         try {
             Path worldFile = dir.resolve("world/world.json");
-            if (Files.isRegularFile(worldFile)) {
-                JsonNode items = om.readTree(worldFile.toFile()).path("docs").path("items");
+            if (fileStore.isRegularFile(worldFile)) {
+                JsonNode items = om.readTree(fileStore.readString(worldFile)).path("docs").path("items");
                 items.fieldNames().forEachRemaining(keys::add);
             }
         } catch (Exception ignored) { }
@@ -439,14 +438,14 @@ final class DraftScaffoldService {
     private Set<String> collectTemplateIds(Path dir) {
         Set<String> ids = new LinkedHashSet<>();
         Path tdir = dir.resolve("templates");
-        if (!Files.isDirectory(tdir)) return ids;
-        try (Stream<Path> files = Files.list(tdir)) {
-            for (Path f : files.filter(Files::isRegularFile)
-                    .filter(p -> p.getFileName().toString().endsWith(".json")).toList()) {
+        if (!fileStore.isDirectory(tdir)) return ids;
+        try {
+            for (Path f : fileStore.list(tdir)) {
+                if (!fileStore.isRegularFile(f) || !f.getFileName().toString().endsWith(".json")) continue;
                 String fn = f.getFileName().toString();
                 ids.add(fn.substring(0, fn.length() - 5));
                 try {
-                    String tid = om.readTree(f.toFile()).path("id").asText("");
+                    String tid = om.readTree(fileStore.readString(f)).path("id").asText("");
                     if (!tid.isBlank()) ids.add(tid);
                 } catch (Exception ignored) { }
             }
@@ -457,10 +456,10 @@ final class DraftScaffoldService {
     private Set<String> collectPromptNames(Path dir) {
         Set<String> names = new LinkedHashSet<>();
         Path pdir = dir.resolve("prompts");
-        if (!Files.isDirectory(pdir)) return names;
-        try (Stream<Path> files = Files.list(pdir)) {
-            for (Path f : files.filter(Files::isRegularFile)
-                    .filter(p -> p.getFileName().toString().endsWith(".txt")).toList()) {
+        if (!fileStore.isDirectory(pdir)) return names;
+        try {
+            for (Path f : fileStore.list(pdir)) {
+                if (!fileStore.isRegularFile(f) || !f.getFileName().toString().endsWith(".txt")) continue;
                 String fn = f.getFileName().toString();
                 names.add(fn.substring(0, fn.length() - 4));
             }
@@ -469,9 +468,9 @@ final class DraftScaffoldService {
     }
 
     private JsonNode readJsonObjectStrict(Path file, String label) throws Exception {
-        if (!Files.isRegularFile(file)) throw new IllegalArgumentException("Missing " + label);
+        if (!fileStore.isRegularFile(file)) throw new IllegalArgumentException("Missing " + label);
         try {
-            JsonNode node = om.readTree(file.toFile());
+            JsonNode node = om.readTree(fileStore.readString(file));
             if (!(node instanceof ObjectNode)) throw new IllegalArgumentException(label + " must be a JSON object");
             return node;
         } catch (IllegalArgumentException e) {
@@ -491,8 +490,8 @@ final class DraftScaffoldService {
         Set<String> ids = new LinkedHashSet<>();
         try {
             Path worldFile = dir.resolve("world/world.json");
-            if (Files.isRegularFile(worldFile)) {
-                JsonNode world = om.readTree(worldFile.toFile());
+            if (fileStore.isRegularFile(worldFile)) {
+                JsonNode world = om.readTree(fileStore.readString(worldFile));
                 for (String key : List.of("regions", "factions")) {
                     for (JsonNode n : world.path(key)) {
                         if (n.path("id").asText("").isBlank()) continue;
@@ -503,27 +502,28 @@ final class DraftScaffoldService {
         } catch (Exception ignored) { }
         for (String sub : List.of("world/regions", "world/factions")) {
             Path splitDir = dir.resolve(sub);
-            if (!Files.isDirectory(splitDir)) continue;
-            try (Stream<Path> files = Files.list(splitDir)) {
-                for (Path f : files.filter(Files::isRegularFile)
-                        .filter(p -> p.getFileName().toString().endsWith(".json")).toList()) {
+            if (!fileStore.isDirectory(splitDir)) continue;
+            try {
+                for (Path f : fileStore.list(splitDir)) {
+                    if (!fileStore.isRegularFile(f) || !f.getFileName().toString().endsWith(".json")) continue;
                     try {
-                        String eid = om.readTree(f.toFile()).path("id").asText("");
+                        String eid = om.readTree(fileStore.readString(f)).path("id").asText("");
                         if (!eid.isBlank()) ids.add(eid);
                     } catch (Exception ignored) { }
                 }
             } catch (Exception ignored) { }
         }
         Path charsDir = dir.resolve("characters");
-        if (Files.isDirectory(charsDir)) {
-            try (Stream<Path> dirs = Files.list(charsDir)) {
-                for (Path d : dirs.filter(Files::isDirectory).toList()) {
+        if (fileStore.isDirectory(charsDir)) {
+            try {
+                for (Path d : fileStore.list(charsDir)) {
+                    if (!fileStore.isDirectory(d)) continue;
                     ids.add(d.getFileName().toString());
                     for (String fn : List.of("public.json", "card.json")) {
                         Path f = d.resolve(fn);
-                        if (!Files.isRegularFile(f)) continue;
+                        if (!fileStore.isRegularFile(f)) continue;
                         try {
-                            String cid = om.readTree(f.toFile()).path("id").asText("");
+                            String cid = om.readTree(fileStore.readString(f)).path("id").asText("");
                             if (!cid.isBlank()) ids.add(cid);
                         } catch (Exception ignored) { }
                     }
@@ -531,16 +531,18 @@ final class DraftScaffoldService {
             } catch (Exception ignored) { }
         }
         Path arcsDir = dir.resolve("arcs");
-        if (Files.isDirectory(arcsDir)) {
-            try (Stream<Path> dirs = Files.list(arcsDir)) {
-                for (Path d : dirs.filter(Files::isDirectory).toList()) {
+        if (fileStore.isDirectory(arcsDir)) {
+            try {
+                for (Path d : fileStore.list(arcsDir)) {
+                    if (!fileStore.isDirectory(d)) continue;
                     ids.add(d.getFileName().toString());
                     Path af = d.resolve("arc.json");
-                    if (!Files.isRegularFile(af)) continue;
+                    if (!fileStore.isRegularFile(af)) continue;
                     try {
-                        String aid = om.readTree(af.toFile()).path("id").asText("");
+                        JsonNode arcNode = om.readTree(fileStore.readString(af));
+                        String aid = arcNode.path("id").asText("");
                         if (!aid.isBlank()) ids.add(aid);
-                        for (JsonNode n : om.readTree(af.toFile()).path("nodes")) {
+                        for (JsonNode n : arcNode.path("nodes")) {
                             String nid = n.path("id").asText("");
                             if (!nid.isBlank()) ids.add(nid);
                         }
@@ -576,13 +578,14 @@ final class DraftScaffoldService {
     private Set<String> collectSecretIds(Path dir) {
         Set<String> ids = new LinkedHashSet<>();
         Path charsDir = dir.resolve("characters");
-        if (!Files.isDirectory(charsDir)) return ids;
-        try (Stream<Path> dirs = Files.list(charsDir)) {
-            for (Path d : dirs.filter(Files::isDirectory).toList()) {
+        if (!fileStore.isDirectory(charsDir)) return ids;
+        try {
+            for (Path d : fileStore.list(charsDir)) {
+                if (!fileStore.isDirectory(d)) continue;
                 Path sf = d.resolve("secret.json");
-                if (!Files.isRegularFile(sf)) continue;
+                if (!fileStore.isRegularFile(sf)) continue;
                 try {
-                    for (JsonNode s : om.readTree(sf.toFile()).path("data").path("secrets")) {
+                    for (JsonNode s : om.readTree(fileStore.readString(sf)).path("data").path("secrets")) {
                         String sid = s.path("id").asText("");
                         if (!sid.isBlank()) ids.add(sid);
                     }

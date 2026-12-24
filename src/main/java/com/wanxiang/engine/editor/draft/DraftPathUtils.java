@@ -3,18 +3,13 @@ package com.wanxiang.engine.editor.draft;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.wanxiang.engine.service.store.FileStore;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.UUID;
-import java.util.stream.Stream;
 
 /** 草稿路径沙箱/相对路径工具，从 DraftService 抽离的静态路径逻辑。 */
 final class DraftPathUtils {
@@ -81,11 +76,11 @@ final class DraftPathUtils {
 
 
 
-    static List<Path> listVisibleFiles(Path root) {
+    static List<Path> listVisibleFiles(FileStore store, Path root) {
         List<Path> out = new ArrayList<>();
-        if (!Files.isDirectory(root)) return out;
-        try (Stream<Path> walk = Files.walk(root)) {
-            for (Path p : walk.filter(Files::isRegularFile).toList()) {
+        try {
+            for (Path p : store.walk(root)) {
+                if (!store.isRegularFile(p)) continue;
                 String rel = DraftPathUtils.relative(root, p);
                 if (!DraftPathUtils.isHiddenRelative(rel)) out.add(p);
             }
@@ -93,38 +88,36 @@ final class DraftPathUtils {
         return out;
     }
 
-    static void copyVisibleTree(Path source, Path target, boolean deleteExisting) throws Exception {
+    static void copyVisibleTree(FileStore store, Path source, Path target, boolean deleteExisting) throws Exception {
         Path srcBase = source.toAbsolutePath().normalize();
         Path dstBase = target.toAbsolutePath().normalize();
-        if (deleteExisting && Files.isDirectory(dstBase)) {
-            for (Path p : listVisibleFiles(dstBase)) Files.delete(p);
+        if (deleteExisting && store.isDirectory(dstBase)) {
+            for (Path p : listVisibleFiles(store, dstBase)) store.delete(p);
         }
-        if (!Files.isDirectory(srcBase)) return;
-        try (Stream<Path> walk = Files.walk(srcBase)) {
-            for (Path p : walk.sorted().toList()) {
-                String rel = DraftPathUtils.relative(srcBase, p);
-                if (rel.isEmpty()) continue;
-                if (DraftPathUtils.isHiddenRelative(rel)) continue;
-                Path out = dstBase.resolve(rel);
-                if (Files.isDirectory(p)) {
-                    Files.createDirectories(out);
-                } else if (Files.isRegularFile(p)) {
-                    Files.createDirectories(out.getParent());
-                    Files.copy(p, out, StandardCopyOption.REPLACE_EXISTING);
-                }
+        if (!store.isDirectory(srcBase)) return;
+        List<Path> paths = new ArrayList<>(store.walk(srcBase));
+        paths.sort(java.util.Comparator.naturalOrder());
+        for (Path p : paths) {
+            String rel = DraftPathUtils.relative(srcBase, p);
+            if (rel.isEmpty()) continue;
+            if (DraftPathUtils.isHiddenRelative(rel)) continue;
+            Path out = dstBase.resolve(rel);
+            if (store.isDirectory(p)) {
+                store.createDirectories(out);
+            } else if (store.isRegularFile(p)) {
+                store.createDirectories(out.getParent());
+                store.copy(p, out, true);
             }
         }
     }
 
-    static void pruneEmptyParents(Path dir, Path root) {
+    static void pruneEmptyParents(FileStore store, Path dir, Path root) {
         Path cur = dir;
         Path stop = root.toAbsolutePath().normalize();
         while (cur != null && !cur.equals(stop) && cur.startsWith(stop)) {
             try {
-                try (Stream<Path> list = Files.list(cur)) {
-                    if (list.findAny().isPresent()) break;
-                }
-                Files.deleteIfExists(cur);
+                if (!store.list(cur).isEmpty()) break;
+                store.deleteIfExists(cur);
             } catch (Exception e) {
                 break;
             }
@@ -132,33 +125,21 @@ final class DraftPathUtils {
         }
     }
 
-    static void atomicWrite(Path target, String content) throws Exception {
-        Files.createDirectories(target.getParent());
-        Path tmp = target.resolveSibling("." + target.getFileName() + "." + UUID.randomUUID().toString().substring(0, 8) + ".tmp");
-        Files.writeString(tmp, content, StandardCharsets.UTF_8);
-        try {
-            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } catch (Exception e) {
-            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
-        }
+    static void atomicWrite(FileStore store, Path target, String content) throws Exception {
+        store.writeStringAtomic(target, content);
     }
 
-    static JsonNode readOrEmptyObject(ObjectMapper om, Path file) {
+    static JsonNode readOrEmptyObject(ObjectMapper om, FileStore store, Path file) {
         try {
-            if (!Files.isRegularFile(file)) return om.createObjectNode();
-            JsonNode n = om.readTree(file.toFile());
+            if (!store.isRegularFile(file)) return om.createObjectNode();
+            JsonNode n = om.readTree(store.readString(file));
             return n instanceof ObjectNode ? n : om.createObjectNode();
         } catch (Exception e) {
             return om.createObjectNode();
         }
     }
 
-    static void deleteTree(Path path) {
-        if (path == null || !Files.exists(path)) return;
-        try (Stream<Path> walk = Files.walk(path)) {
-            walk.sorted(Comparator.reverseOrder()).forEach(p -> {
-                try { Files.deleteIfExists(p); } catch (Exception ignored) { }
-            });
-        } catch (Exception ignored) { }
+    static void deleteTree(FileStore store, Path path) {
+        store.deleteTree(path);
     }
 }

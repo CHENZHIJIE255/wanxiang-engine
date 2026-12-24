@@ -9,11 +9,12 @@ import com.wanxiang.engine.scenario.ValidationResult;
 import com.wanxiang.engine.service.LocalLogService;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
 import com.wanxiang.engine.service.scenario.ScenarioValidator;
+import com.wanxiang.engine.service.store.FileStore;
+import com.wanxiang.engine.service.store.LocalFileStore;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -25,7 +26,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Stream;
 
 /**
  * 编辑器草稿存储：位于 <scenariosRoot>/.drafts/<draftId>/。
@@ -44,6 +44,7 @@ public class DraftService {
     private final ScenarioRuntimePaths runtimePaths;
     private final ObjectMapper om;
     private final LocalLogService localLog;
+    private final FileStore fileStore;
 
     private final Map<String, Object> locks = new ConcurrentHashMap<>();
     private final DraftReferenceService referenceService;
@@ -54,10 +55,11 @@ public class DraftService {
 
     @Autowired
     public DraftService(ScenarioRuntimePaths runtimePaths, ObjectMapper om, LocalLogService localLog,
-                        DraftReferenceService referenceService) {
+                        DraftReferenceService referenceService, FileStore fileStore) {
         this.runtimePaths = runtimePaths;
         this.om = om;
         this.localLog = localLog;
+        this.fileStore = fileStore;
         this.referenceService = referenceService;
         this.revisionService = new DraftRevisionService(this, om, localLog);
         this.publishService = new DraftPublishService(this, runtimePaths, om, localLog);
@@ -66,7 +68,13 @@ public class DraftService {
     }
 
     public DraftService(ScenarioRuntimePaths runtimePaths, ObjectMapper om, LocalLogService localLog) {
-        this(runtimePaths, om, localLog, new DraftReferenceService(runtimePaths, om, localLog));
+        this(runtimePaths, om, localLog,
+                new DraftReferenceService(runtimePaths, om, localLog, new LocalFileStore()),
+                new LocalFileStore());
+    }
+
+    public FileStore fileStore() {
+        return fileStore;
     }
 
     // ================= 草稿列表 / CRUD =================
@@ -74,9 +82,10 @@ public class DraftService {
     public List<Map<String, Object>> listDrafts() {
         Path root = runtimePaths.draftsRoot();
         List<Map<String, Object>> out = new ArrayList<>();
-        if (!Files.isDirectory(root)) return out;
-        try (Stream<Path> dirs = Files.list(root)) {
-            for (Path dir : dirs.filter(Files::isDirectory).toList()) {
+        if (!fileStore.isDirectory(root)) return out;
+        try {
+            for (Path dir : fileStore.list(root)) {
+                if (!fileStore.isDirectory(dir)) continue;
                 String id = dir.getFileName().toString();
                 if (!runtimePaths.isValidId(id)) continue;
                 try {
@@ -99,7 +108,7 @@ public class DraftService {
         String draftId = generateDraftId();
         Path dir = runtimePaths.draftDir(draftId);
         synchronized (lockFor(draftId)) {
-            Files.createDirectories(dir);
+            fileStore.createDirectories(dir);
             boolean ok = false;
             try {
                 String language;
@@ -109,15 +118,15 @@ public class DraftService {
                     sourceId = str(body, "sourceId", "").trim();
                     if (sourceId.isEmpty()) throw new IllegalArgumentException("sourceId is required when copying a scenario");
                     Path sourceDir = resolveStaticScenario(sourceId);
-                    DraftPathUtils.copyVisibleTree(sourceDir, dir, false);
-                    JsonNode manifest = DraftPathUtils.readOrEmptyObject(om, dir.resolve("scenario.json"));
+                    DraftPathUtils.copyVisibleTree(fileStore, sourceDir, dir, false);
+                    JsonNode manifest = DraftPathUtils.readOrEmptyObject(om, fileStore, dir.resolve("scenario.json"));
                     if (!(manifest instanceof ObjectNode mo)) throw new IllegalArgumentException("Source scenario.json is not a JSON object");
                     String reqName = str(body, "name", "").trim();
                     if (!reqName.isEmpty()) mo.put("name", reqName);
                     String reqLang = normalizeLanguage(str(body, "language", ""), "");
                     if (!reqLang.isEmpty()) mo.put("language", reqLang);
                     if (!mo.hasNonNull("schemaVersion")) mo.put("schemaVersion", 1);
-                    DraftPathUtils.atomicWrite(dir.resolve("scenario.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(mo) + "\n");
+                    DraftPathUtils.atomicWrite(fileStore, dir.resolve("scenario.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(mo) + "\n");
                     language = normalizeLanguage(str(body, "language", ""), mo.path("language").asText("zh-CN"));
                     name = mo.path("name").asText("").trim();
                     if (name.isEmpty()) name = sourceId;
@@ -144,7 +153,7 @@ public class DraftService {
                 localLog.activity("editor", "create_draft", ctx("draftId", draftId, "mode", mode, "sourceId", sourceId, "language", language));
                 return getDraft(draftId);
             } finally {
-                if (!ok) DraftPathUtils.deleteTree(dir);
+                if (!ok) DraftPathUtils.deleteTree(fileStore, dir);
             }
         }
     }
@@ -162,7 +171,7 @@ public class DraftService {
     public void deleteDraft(String draftId) {
         synchronized (lockFor(draftId)) {
             Path dir = requireDraftDir(draftId);
-            DraftPathUtils.deleteTree(dir);
+            DraftPathUtils.deleteTree(fileStore, dir);
             locks.remove(draftId);
             localLog.activity("editor", "delete_draft", ctx("draftId", draftId));
         }
@@ -176,9 +185,9 @@ public class DraftService {
     public DraftMeta readMeta(String draftId) {
         Path dir = requireDraftDir(draftId);
         Path file = dir.resolve(".draft.json");
-        if (!Files.isRegularFile(file)) throw new IllegalArgumentException("Draft not found: " + draftId);
+        if (!fileStore.isRegularFile(file)) throw new IllegalArgumentException("Draft not found: " + draftId);
         try {
-            DraftMeta meta = om.readValue(file.toFile(), DraftMeta.class);
+            DraftMeta meta = om.readValue(fileStore.readString(file), DraftMeta.class);
             if (meta.getDraftId() == null || meta.getDraftId().isBlank()) meta.setDraftId(draftId);
             if (meta.getLanguage() == null || meta.getLanguage().isBlank()) meta.setLanguage("zh-CN");
             return meta;
@@ -332,9 +341,9 @@ public class DraftService {
 
     private void writeBlankSkeleton(Path dir, String draftId, String name, String language) throws Exception {
         boolean en = "en".equals(language);
-        Files.createDirectories(dir.resolve("world"));
-        Files.createDirectories(dir.resolve("characters/c_hero"));
-        Files.createDirectories(dir.resolve("arcs/a_main"));
+        fileStore.createDirectories(dir.resolve("world"));
+        fileStore.createDirectories(dir.resolve("characters/c_hero"));
+        fileStore.createDirectories(dir.resolve("arcs/a_main"));
         ObjectNode manifest = om.createObjectNode();
         manifest.put("schemaVersion", 1);
         manifest.put("language", language);
@@ -349,7 +358,7 @@ public class DraftService {
         entry.put("hour", 8);
         entry.put("minute", 0);
         entry.put("location", "r_start");
-        DraftPathUtils.atomicWrite(dir.resolve("scenario.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(manifest) + "\n");
+        DraftPathUtils.atomicWrite(fileStore, dir.resolve("scenario.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(manifest) + "\n");
 
         ObjectNode world = om.createObjectNode();
         ObjectNode region = world.putArray("regions").addObject();
@@ -359,8 +368,8 @@ public class DraftService {
         world.putArray("facts");
         ObjectNode docs = world.putObject("docs");
         docs.put("world", "world/overview.md");
-        DraftPathUtils.atomicWrite(dir.resolve("world/world.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(world) + "\n");
-        DraftPathUtils.atomicWrite(dir.resolve("world/overview.md"), en
+        DraftPathUtils.atomicWrite(fileStore, dir.resolve("world/world.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(world) + "\n");
+        DraftPathUtils.atomicWrite(fileStore, dir.resolve("world/overview.md"), en
                 ? "# World Overview\n\nDescribe the core setting, tone, rules and key locations here.\n"
                 : "# 世界总览\n\n在这里描述世界观核心设定、基调、规则与关键地点。\n");
 
@@ -375,7 +384,7 @@ public class DraftService {
         pd.put("role", en ? "Investigator" : "调查员");
         pd.putArray("aliases");
         pd.put("known", true);
-        DraftPathUtils.atomicWrite(dir.resolve("characters/c_hero/public.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(pub) + "\n");
+        DraftPathUtils.atomicWrite(fileStore, dir.resolve("characters/c_hero/public.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(pub) + "\n");
 
         ObjectNode sec = om.createObjectNode();
         sec.put("id", "c_hero");
@@ -400,8 +409,8 @@ public class DraftService {
         agenda.put("hoursPerStep", 1);
         agenda.putArray("steps");
         sec.putArray("beliefs");
-        DraftPathUtils.atomicWrite(dir.resolve("characters/c_hero/secret.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(sec) + "\n");
-        DraftPathUtils.atomicWrite(dir.resolve("characters/c_hero/relations.jsonl"), "");
+        DraftPathUtils.atomicWrite(fileStore, dir.resolve("characters/c_hero/secret.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(sec) + "\n");
+        DraftPathUtils.atomicWrite(fileStore, dir.resolve("characters/c_hero/relations.jsonl"), "");
 
         ObjectNode arc = om.createObjectNode();
         arc.put("id", "a_main");
@@ -427,25 +436,25 @@ public class DraftService {
         arc.putArray("endings");
         arc.putArray("clues");
         arc.putArray("threats");
-        DraftPathUtils.atomicWrite(dir.resolve("arcs/a_main/arc.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(arc) + "\n");
-        DraftPathUtils.atomicWrite(dir.resolve("arcs/a_main/cause.md"), "");
-        DraftPathUtils.atomicWrite(dir.resolve("arcs/a_main/truth.md"), "");
+        DraftPathUtils.atomicWrite(fileStore, dir.resolve("arcs/a_main/arc.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(arc) + "\n");
+        DraftPathUtils.atomicWrite(fileStore, dir.resolve("arcs/a_main/cause.md"), "");
+        DraftPathUtils.atomicWrite(fileStore, dir.resolve("arcs/a_main/truth.md"), "");
     }
 
     private Path resolveStaticScenario(String sourceId) {
         if (!runtimePaths.isValidId(sourceId)) throw new IllegalArgumentException("Invalid scenario ID: " + sourceId);
         Path lib = runtimePaths.scenarioDir(sourceId);
-        if (Files.isRegularFile(lib.resolve("scenario.json"))) return lib;
+        if (fileStore.isRegularFile(lib.resolve("scenario.json"))) return lib;
         if (sourceId.equals(runtimePaths.activeScenarioId())) {
             Path active = runtimePaths.activeScenarioDirOrNull();
-            if (active != null && Files.isRegularFile(active.resolve("scenario.json"))) return active;
+            if (active != null && fileStore.isRegularFile(active.resolve("scenario.json"))) return active;
         }
         throw new IllegalArgumentException("Scenario does not exist: " + sourceId);
     }
 
     Path requireDraftDir(String draftId) {
         Path dir = runtimePaths.draftDir(draftId);
-        if (!Files.isDirectory(dir)) throw new IllegalArgumentException("Draft not found: " + draftId);
+        if (!fileStore.isDirectory(dir)) throw new IllegalArgumentException("Draft not found: " + draftId);
         return dir;
     }
 
@@ -467,8 +476,8 @@ public class DraftService {
 
     void saveMeta(String draftId, DraftMeta meta) throws Exception {
         Path dir = draftDir(draftId);
-        Files.createDirectories(dir);
-        DraftPathUtils.atomicWrite(dir.resolve(".draft.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(meta) + "\n");
+        fileStore.createDirectories(dir);
+        DraftPathUtils.atomicWrite(fileStore, dir.resolve(".draft.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(meta) + "\n");
     }
 
     private Map<String, Object> metaSummary(DraftMeta meta) {
@@ -488,7 +497,7 @@ public class DraftService {
     void syncMetaFromManifest(DraftMeta meta) {
         try {
             Path manifestFile = draftDir(meta.getDraftId()).resolve("scenario.json");
-            if (!Files.isRegularFile(manifestFile)) return;
+            if (!fileStore.isRegularFile(manifestFile)) return;
             ScenarioManifest manifest = ScenarioPackage.readManifest(draftDir(meta.getDraftId()), om);
             if (manifest.getName() != null && !manifest.getName().isBlank()) meta.setName(manifest.getName());
             if (manifest.getLanguage() != null && !manifest.getLanguage().isBlank()) meta.setLanguage(manifest.getLanguage());

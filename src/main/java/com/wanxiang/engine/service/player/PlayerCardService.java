@@ -19,6 +19,7 @@ import com.wanxiang.engine.repo.TextBlockRepo;
 import com.wanxiang.engine.service.IdGen;
 import com.wanxiang.engine.service.character.CharacterDataSupport;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
+import com.wanxiang.engine.service.store.FileStore;
 import com.wanxiang.engine.service.turn.TurnPipeline;
 import com.wanxiang.engine.service.turn.TurnSnapshotService;
 import com.wanxiang.engine.service.state.ActorData;
@@ -27,8 +28,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -57,6 +56,7 @@ public class PlayerCardService {
     private final PlayerCardViewBuilder viewBuilder;
     private final PlayerCardValidationService validation;
     private final PlayerCardOverrideWriter overrideWriter;
+    private final FileStore fileStore;
 
     public Map<String, Object> getCard() {
         SaveState st = saveRepo.findById(TurnPipeline.SLOT)
@@ -98,10 +98,10 @@ public class PlayerCardService {
         Path staticCharDir = overrideWriter.findCharacterDir(playerId);
         Path overrideRoot = runtimePaths.overridesDir();
         Path writeDir = PlayerCardOverrideWriter.characterOverrideDir(overrideRoot, playerId);
-        boolean existingOverride = Files.exists(writeDir.resolve("public.json")) && Files.exists(writeDir.resolve("secret.json"));
+        boolean existingOverride = fileStore.exists(writeDir.resolve("public.json")) && fileStore.exists(writeDir.resolve("secret.json"));
         Path readDir = existingOverride ? writeDir : staticCharDir;
-        boolean newFormat = Files.exists(staticCharDir.resolve("public.json")) && Files.exists(staticCharDir.resolve("secret.json"));
-        Files.createDirectories(writeDir);
+        boolean newFormat = fileStore.exists(staticCharDir.resolve("public.json")) && fileStore.exists(staticCharDir.resolve("secret.json"));
+        fileStore.createDirectories(writeDir);
 
         Map<String, Object> existing = ActorData.of(player).toMapCopy();
         String oldName = player.getName();
@@ -200,8 +200,8 @@ public class PlayerCardService {
         if (newFormat) {
             overrideWriter.writeNewFormatFiles(readDir, writeDir, playerId, name, persona, data, oldName, card, roleChanged);
         } else {
-            Files.writeString(writeDir.resolve("card.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(card) + "\n", StandardCharsets.UTF_8);
-            Files.writeString(writeDir.resolve("persona.md"), persona, StandardCharsets.UTF_8);
+            fileStore.writeString(writeDir.resolve("card.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(card) + "\n");
+            fileStore.writeString(writeDir.resolve("persona.md"), persona);
         }
 
         // ---- 运行时文件：persona / examples / secrets 与 TextBlock（静态目录不改）----
@@ -349,7 +349,7 @@ public class PlayerCardService {
 
         Path overrideRoot = runtimePaths.overridesDir();
         Path customDir = PlayerCardOverrideWriter.characterOverrideDir(overrideRoot, customId);
-        Files.createDirectories(customDir);
+        fileStore.createDirectories(customDir);
 
         String coverPublicName = coverName.isBlank() ? name : coverName.replaceAll("[（(].*$", "").trim();
         if (coverPublicName.isBlank()) coverPublicName = name;
@@ -432,11 +432,11 @@ public class PlayerCardService {
         for (String c : constraints) cstr.add(c);
         sec.set("beliefs", om.valueToTree(beliefs));
 
-        Files.writeString(customDir.resolve("public.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(pub) + "\n", StandardCharsets.UTF_8);
-        Files.writeString(customDir.resolve("secret.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(sec) + "\n", StandardCharsets.UTF_8);
+        fileStore.writeString(customDir.resolve("public.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(pub) + "\n");
+        fileStore.writeString(customDir.resolve("secret.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(sec) + "\n");
         StringBuilder relText = new StringBuilder();
         for (Map<String, Object> r : relations) relText.append(om.writeValueAsString(r)).append("\n");
-        Files.writeString(customDir.resolve("relations.jsonl"), relText.toString(), StandardCharsets.UTF_8);
+        fileStore.writeString(customDir.resolve("relations.jsonl"), relText.toString());
 
         Map<String, Object> pubData = om.convertValue(pd, om.getTypeFactory().constructMapType(LinkedHashMap.class, String.class, Object.class));
         Map<String, Object> secData = om.convertValue(sd, om.getTypeFactory().constructMapType(LinkedHashMap.class, String.class, Object.class));
@@ -485,8 +485,8 @@ public class PlayerCardService {
         SaveStateData stateData = SaveStateData.of(st);
         if (!editing) {
             Path originalOverrideDir = PlayerCardOverrideWriter.characterOverrideDir(overrideRoot, originalId);
-            boolean originalOverrideExisted = Files.exists(originalOverrideDir.resolve("public.json"))
-                    && Files.exists(originalOverrideDir.resolve("secret.json"));
+            boolean originalOverrideExisted = fileStore.exists(originalOverrideDir.resolve("public.json"))
+                    && fileStore.exists(originalOverrideDir.resolve("secret.json"));
             Map<String, Object> marker = new LinkedHashMap<>();
             marker.put("mode", "new");
             marker.put("playerId", customId);
@@ -580,10 +580,10 @@ public class PlayerCardService {
                 || "true".equalsIgnoreCase(String.valueOf(sel.get("originalOverrideExisted")));
         if (originalOverrideExisted) {
             Path pubFile = PlayerCardOverrideWriter.characterOverrideDir(overrideRoot, originalId).resolve("public.json");
-            if (Files.isRegularFile(pubFile)) {
-                ObjectNode pub = (ObjectNode) om.readTree(pubFile.toFile());
+            if (fileStore.isRegularFile(pubFile)) {
+                ObjectNode pub = (ObjectNode) om.readTree(fileStore.readString(pubFile));
                 pub.put("control", "PLAYER");
-                Files.writeString(pubFile, om.writerWithDefaultPrettyPrinter().writeValueAsString(pub) + "\n", StandardCharsets.UTF_8);
+                fileStore.writeString(pubFile, om.writerWithDefaultPrettyPrinter().writeValueAsString(pub) + "\n");
             }
         }
         if (!originalOverrideExisted) {

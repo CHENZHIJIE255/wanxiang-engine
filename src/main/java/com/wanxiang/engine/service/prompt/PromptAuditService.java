@@ -3,6 +3,7 @@ package com.wanxiang.engine.service.prompt;
 import com.wanxiang.engine.ai.LlmRuntimeConfig;
 import com.wanxiang.engine.entity.SaveState;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
+import com.wanxiang.engine.service.store.FileStore;
 import com.wanxiang.engine.support.LogRedactor;
 import com.wanxiang.engine.service.state.SaveStateData;
 import lombok.RequiredArgsConstructor;
@@ -11,13 +12,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Comparator;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -31,6 +28,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class PromptAuditService {
 
     private final ScenarioRuntimePaths runtimePaths;
+    private final FileStore fileStore;
 
     @Value("${wanxiang.audit.prompts.enabled:true}")
     private boolean enabled;
@@ -59,7 +57,7 @@ public class PromptAuditService {
         try {
             synchronized (lock) {
                 Path dir = runtimePaths.auditDir().resolve("prompts");
-                Files.createDirectories(dir);
+                fileStore.createDirectories(dir);
                 int n = turnNo > 0 ? turnNo : (st == null ? 0 : SaveStateData.of(st).turnNo() + 1);
                 Path file = dir.resolve(String.format("turn-%04d.txt", n));
                 String apiKey = currentApiKey();
@@ -87,8 +85,7 @@ public class PromptAuditService {
                 sb.append("--- USER ---\n").append(usr).append("\n");
                 sb.append("--- RESPONSE ---\n").append(resp).append("\n");
                 if (safeError != null && !safeError.isBlank()) sb.append("--- ERROR ---\n").append(safeError).append("\n");
-                Files.writeString(file, sb.toString(), StandardCharsets.UTF_8,
-                        StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+                fileStore.appendString(file, sb.toString());
             }
         } catch (Exception e) {
             log.warn("写 prompt 审计文件失败：{}", LogRedactor.redact(e.getMessage(), currentApiKey()));
@@ -110,13 +107,7 @@ public class PromptAuditService {
         synchronized (lock) {
             try {
                 Path dir = runtimePaths.auditDir().resolve("prompts");
-                if (Files.isDirectory(dir)) {
-                    try (var walk = Files.walk(dir)) {
-                        walk.sorted(Comparator.reverseOrder()).forEach(p -> {
-                            try { Files.deleteIfExists(p); } catch (Exception ignored) { }
-                        });
-                    }
-                }
+                if (fileStore.isDirectory(dir)) fileStore.deleteTree(dir);
                 seq.set(0);
             } catch (Exception e) {
                 log.warn("清理 prompt 审计目录失败：{}", LogRedactor.redact(e.getMessage(), currentApiKey()));

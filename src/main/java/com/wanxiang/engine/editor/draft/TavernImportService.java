@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.wanxiang.engine.service.LocalLogService;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
+import com.wanxiang.engine.service.store.FileStore;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.imaging.Imaging;
@@ -15,7 +16,6 @@ import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -259,8 +259,9 @@ public class TavernImportService {
                                              List<String> warnings) throws Exception {
         Path worldFile = dir.resolve("world/world.json");
         ObjectNode world;
-        if (Files.isRegularFile(worldFile)) {
-            JsonNode parsed = om.readTree(worldFile.toFile());
+        FileStore store = draftService.fileStore();
+        if (store.isRegularFile(worldFile)) {
+            JsonNode parsed = om.readTree(store.readString(worldFile));
             if (parsed instanceof ObjectNode o) world = o;
             else throw new IllegalStateException("world/world.json is not a JSON object");
         } else {
@@ -407,21 +408,22 @@ public class TavernImportService {
     }
 
     private String generateUniqueCharacterId(Path dir, JsonNode card, String name) {
+        FileStore store = draftService.fileStore();
         String preferred = card.path("id").asText("").trim();
-        if (preferred.matches("^[A-Za-z0-9_]{1,16}$") && !Files.exists(dir.resolve("characters").resolve(preferred))) {
+        if (preferred.matches("^[A-Za-z0-9_]{1,16}$") && !store.exists(dir.resolve("characters").resolve(preferred))) {
             return preferred;
         }
         Set<String> used = new LinkedHashSet<>();
         Path chars = dir.resolve("characters");
-        if (Files.isDirectory(chars)) {
-            try (var s = Files.list(chars)) {
-                s.filter(Files::isDirectory).forEach(p -> used.add(p.getFileName().toString()));
+        if (store.isDirectory(chars)) {
+            try {
+                for (Path p : store.list(chars)) if (store.isDirectory(p)) used.add(p.getFileName().toString());
             } catch (Exception ignored) {
             }
         }
         for (int attempt = 0; attempt < 20; attempt++) {
             String id = "c_" + randomId(7);
-            if (!used.contains(id) && !Files.exists(chars.resolve(id))) return id;
+            if (!used.contains(id) && !draftService.fileStore().exists(chars.resolve(id))) return id;
         }
         return "c_" + randomId(10);
     }
@@ -516,7 +518,8 @@ public class TavernImportService {
     public String exportWorldbook(String draftId) throws Exception {
         Path dir = draftService.draftDirPath(draftId);
         Path worldFile = dir.resolve("world/world.json");
-        JsonNode world = Files.isRegularFile(worldFile) ? om.readTree(worldFile.toFile()) : om.createObjectNode();
+        FileStore store = draftService.fileStore();
+        JsonNode world = store.isRegularFile(worldFile) ? om.readTree(store.readString(worldFile)) : om.createObjectNode();
         ObjectNode root = om.createObjectNode();
         ObjectNode entries = root.putObject("entries");
         ArrayNode facts = world.path("facts").isArray() ? (ArrayNode) world.path("facts") : om.createArrayNode();
@@ -572,8 +575,9 @@ public class TavernImportService {
         // 附带世界事实作为 V2 character_book（entries 为数组格式）
         Path dir = draftService.draftDirPath(draftId);
         Path worldFile = dir.resolve("world/world.json");
-        if (Files.isRegularFile(worldFile)) {
-            JsonNode world = om.readTree(worldFile.toFile());
+        FileStore store = draftService.fileStore();
+        if (store.isRegularFile(worldFile)) {
+            JsonNode world = om.readTree(store.readString(worldFile));
             ArrayNode facts = world.path("facts").isArray() ? (ArrayNode) world.path("facts") : null;
             if (facts != null && !facts.isEmpty()) {
                 ObjectNode book = data.putObject("character_book");

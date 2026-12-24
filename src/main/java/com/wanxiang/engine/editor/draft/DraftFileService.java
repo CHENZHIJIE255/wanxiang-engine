@@ -1,9 +1,9 @@
 package com.wanxiang.engine.editor.draft;
 
 import com.wanxiang.engine.service.LocalLogService;
+import com.wanxiang.engine.service.store.FileStore;
 
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -11,31 +11,33 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Stream;
 
 /** 草稿文件级操作：列出/读取/批量写入/patch/删除/重命名/回滚文件。 */
 final class DraftFileService {
 
     private final DraftService draftService;
     private final LocalLogService localLog;
+    private final FileStore fileStore;
 
     DraftFileService(DraftService draftService, LocalLogService localLog) {
         this.draftService = draftService;
         this.localLog = localLog;
+        this.fileStore = draftService.fileStore();
     }
 
     public List<Map<String, Object>> listFiles(String draftId) {
         Path dir = draftService.requireDraftDir(draftId);
         List<Map<String, Object>> files = new ArrayList<>();
-        try (Stream<Path> walk = Files.walk(dir)) {
-            for (Path p : walk.filter(Files::isRegularFile).toList()) {
+        try {
+            for (Path p : fileStore.walk(dir)) {
+                if (!fileStore.isRegularFile(p)) continue;
                 String rel = DraftPathUtils.relative(dir, p);
                 if (DraftPathUtils.isHiddenRelative(rel)) continue;
                 Map<String, Object> item = new LinkedHashMap<>();
                 item.put("path", rel);
                 try {
-                    item.put("size", Files.size(p));
-                    item.put("modified", Files.getLastModifiedTime(p).toInstant().toString());
+                    item.put("size", fileStore.size(p));
+                    item.put("modified", fileStore.lastModified(p).toString());
                 } catch (Exception ignored) {
                     item.put("size", 0);
                 }
@@ -55,20 +57,20 @@ final class DraftFileService {
         Map<String, Object> out = new LinkedHashMap<>();
         String rel = DraftPathUtils.relative(dir, file);
         out.put("path", rel);
-        if (!Files.isRegularFile(file)) {
+        if (!fileStore.isRegularFile(file)) {
             out.put("exists", false);
             out.put("content", "");
             out.put("size", 0);
             return out;
         }
         try {
-            long size = Files.size(file);
+            long size = fileStore.size(file);
             if (size > DraftService.MAX_FILE_BYTES) throw new IllegalArgumentException("File is too large to edit: " + rel);
-            String content = Files.readString(file, StandardCharsets.UTF_8);
+            String content = fileStore.readString(file);
             out.put("exists", true);
             out.put("content", content);
             out.put("size", size);
-            out.put("modified", Files.getLastModifiedTime(file).toInstant().toString());
+            out.put("modified", fileStore.lastModified(file).toString());
             return out;
         } catch (IllegalArgumentException e) {
             throw e;
@@ -111,8 +113,8 @@ final class DraftFileService {
                 targets.put(file, text);
             }
             for (Map.Entry<Path, String> e : targets.entrySet()) {
-                Files.createDirectories(e.getKey().getParent());
-                DraftPathUtils.atomicWrite(e.getKey(), e.getValue());
+                fileStore.createDirectories(e.getKey().getParent());
+                DraftPathUtils.atomicWrite(fileStore, e.getKey(), e.getValue());
             }
             meta.setRevision(meta.getRevision() + 1);
             String now = Instant.now().toString();
@@ -180,9 +182,9 @@ final class DraftFileService {
             Path file = DraftPathUtils.resolveDraftFile(dir, relativePath);
             String rel = DraftPathUtils.relative(dir, file);
             if ("scenario.json".equals(rel)) throw new IllegalArgumentException("scenario.json cannot be deleted");
-            if (!Files.isRegularFile(file)) throw new IllegalArgumentException("File does not exist: " + rel);
-            Files.delete(file);
-            DraftPathUtils.pruneEmptyParents(file.getParent(), dir);
+            if (!fileStore.isRegularFile(file)) throw new IllegalArgumentException("File does not exist: " + rel);
+            fileStore.delete(file);
+            DraftPathUtils.pruneEmptyParents(fileStore, file.getParent(), dir);
             meta.setRevision(meta.getRevision() + 1);
             meta.setUpdatedAt(Instant.now().toString());
             draftService.saveMeta(draftId, meta);
@@ -207,11 +209,11 @@ final class DraftFileService {
             String toRel = DraftPathUtils.relative(dir, to);
             if (fromRel.equals(toRel)) throw new IllegalArgumentException("Source and destination are the same: " + fromRel);
             if ("scenario.json".equals(fromRel)) throw new IllegalArgumentException("scenario.json cannot be renamed or moved");
-            if (!Files.isRegularFile(from)) throw new IllegalArgumentException("File does not exist: " + fromRel);
-            if (Files.exists(to)) throw new IllegalArgumentException("Destination already exists: " + toRel);
-            Files.createDirectories(to.getParent());
-            Files.move(from, to);
-            DraftPathUtils.pruneEmptyParents(from.getParent(), dir);
+            if (!fileStore.isRegularFile(from)) throw new IllegalArgumentException("File does not exist: " + fromRel);
+            if (fileStore.exists(to)) throw new IllegalArgumentException("Destination already exists: " + toRel);
+            fileStore.createDirectories(to.getParent());
+            fileStore.move(from, to, false, false);
+            DraftPathUtils.pruneEmptyParents(fileStore, from.getParent(), dir);
             meta.setRevision(meta.getRevision() + 1);
             meta.setUpdatedAt(Instant.now().toString());
             draftService.saveMeta(draftId, meta);
@@ -237,12 +239,12 @@ final class DraftFileService {
                 Path file = DraftPathUtils.resolveDraftFile(dir, raw);
                 String rel = DraftPathUtils.relative(dir, file);
                 if ("scenario.json".equals(rel)) throw new IllegalArgumentException("scenario.json cannot be deleted");
-                if (!Files.isRegularFile(file)) throw new IllegalArgumentException("File does not exist: " + rel);
+                if (!fileStore.isRegularFile(file)) throw new IllegalArgumentException("File does not exist: " + rel);
                 targets.put(rel, file);
             }
             for (Map.Entry<String, Path> e : targets.entrySet()) {
-                Files.delete(e.getValue());
-                DraftPathUtils.pruneEmptyParents(e.getValue().getParent(), dir);
+                fileStore.delete(e.getValue());
+                DraftPathUtils.pruneEmptyParents(fileStore, e.getValue().getParent(), dir);
             }
             meta.setRevision(meta.getRevision() + 1);
             meta.setUpdatedAt(Instant.now().toString());
@@ -268,8 +270,8 @@ final class DraftFileService {
             Path revisionsDir = dir.resolve(".revisions").toAbsolutePath().normalize();
             Path snap = revisionsDir.resolve(String.valueOf(revision)).resolve(rel).normalize();
             if (!snap.startsWith(revisionsDir)) throw new IllegalArgumentException("Invalid revision file path");
-            if (!Files.isRegularFile(snap)) throw new IllegalArgumentException("File not found in revision " + revision + ": " + rel);
-            String content = Files.readString(snap, StandardCharsets.UTF_8);
+            if (!fileStore.isRegularFile(snap)) throw new IllegalArgumentException("File not found in revision " + revision + ": " + rel);
+            String content = fileStore.readString(snap);
             Map<String, Object> written = writeFile(draftId, rel, content, "revert " + rel + " to revision " + revision, author);
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("reverted", true);

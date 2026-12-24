@@ -20,6 +20,7 @@ import com.wanxiang.engine.scenario.CharacterDef;
 import com.wanxiang.engine.service.IdGen;
 import com.wanxiang.engine.service.character.CharacterDataSupport;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
+import com.wanxiang.engine.service.store.FileStore;
 import com.wanxiang.engine.service.turn.TurnPipeline;
 import com.wanxiang.engine.service.state.ActorData;
 import com.wanxiang.engine.service.state.SaveStateData;
@@ -27,14 +28,11 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Stream;
 
 /**
  * 运行时自定义主角覆盖：
@@ -57,20 +55,19 @@ public class PlayerCardOverrideService {
     private final TextBlockRepo textBlockRepo;
     private final SaveRepo saveRepo;
     private final IdGen idGen;
+    private final FileStore fileStore;
 
     public void applyActiveOverrides() {
         try {
             Path overrideRoot = runtimePaths.overridesDir();
             Path chars = overrideRoot.resolve("characters");
-            if (!Files.isDirectory(chars)) return;
-            try (Stream<Path> dirs = Files.list(chars)) {
-                for (Path dir : dirs.filter(Files::isDirectory).sorted().toList()) {
-                    String actorId = dir.getFileName().toString();
-                    try {
-                        applyCharacterOverride(actorId, dir);
-                    } catch (Exception e) {
-                        log.warn("应用主角运行时覆盖失败（{}）：{}", actorId, e.getMessage());
-                    }
+            if (!fileStore.isDirectory(chars)) return;
+            for (Path dir : fileStore.list(chars).stream().filter(fileStore::isDirectory).sorted().toList()) {
+                String actorId = dir.getFileName().toString();
+                try {
+                    applyCharacterOverride(actorId, dir);
+                } catch (Exception e) {
+                    log.warn("应用主角运行时覆盖失败（{}）：{}", actorId, e.getMessage());
                 }
             }
             applyPlayerSelection();
@@ -83,9 +80,9 @@ public class PlayerCardOverrideService {
         Actor actor = actorRepo.findById(actorId).orElse(null);
         Path pubFile = dir.resolve("public.json");
         Path secFile = dir.resolve("secret.json");
-        if (Files.isRegularFile(pubFile) && Files.isRegularFile(secFile)) {
-            CharacterDef.PublicFile pub = om.readValue(pubFile.toFile(), CharacterDef.PublicFile.class);
-            CharacterDef.SecretFile sec = om.readValue(secFile.toFile(), CharacterDef.SecretFile.class);
+        if (fileStore.isRegularFile(pubFile) && fileStore.isRegularFile(secFile)) {
+            CharacterDef.PublicFile pub = om.readValue(fileStore.readString(pubFile), CharacterDef.PublicFile.class);
+            CharacterDef.SecretFile sec = om.readValue(fileStore.readString(secFile), CharacterDef.SecretFile.class);
             Map<String, Object> pubData = om.convertValue(pub.getData() == null ? new CharacterDef.PublicData() : pub.getData(),
                     om.getTypeFactory().constructMapType(LinkedHashMap.class, String.class, Object.class));
             Map<String, Object> secData = om.convertValue(sec.getData() == null ? new CharacterDef.SecretData() : sec.getData(),
@@ -157,8 +154,8 @@ public class PlayerCardOverrideService {
                 }
             }
             log.info("已应用运行时主角覆盖：{}（{}）", name, actorId);
-        } else if (actor != null && Files.isRegularFile(dir.resolve("card.json"))) {
-            JsonNode card = om.readTree(dir.resolve("card.json").toFile());
+        } else if (actor != null && fileStore.isRegularFile(dir.resolve("card.json"))) {
+            JsonNode card = om.readTree(fileStore.readString(dir.resolve("card.json")));
             String name = card.path("name").asText(actor.getName());
             if (!name.isBlank()) actor.setName(name);
             if (card.hasNonNull("control") && !card.path("control").asText("").isBlank()) {
@@ -177,14 +174,14 @@ public class PlayerCardOverrideService {
             actorRepo.save(actor);
             for (String field : List.of("persona", "examples", "secrets")) {
                 Path md = dir.resolve(field + ".md");
-                if (Files.isRegularFile(md)) upsertTextBlock(actorId, field, Files.readString(md, StandardCharsets.UTF_8), "secrets".equals(field));
+                if (fileStore.isRegularFile(md)) upsertTextBlock(actorId, field, fileStore.readString(md), "secrets".equals(field));
             }
         }
 
         // 其他角色/主角的关系种子覆盖：只更新 initialRelations，保留当前运行时 relations/impressions
         Path relFile = dir.resolve("relations.jsonl");
-        if (Files.isRegularFile(relFile)) {
-            List<Map<String, Object>> seed = CharacterDataSupport.parseRelations(om, relFile);
+        if (fileStore.isRegularFile(relFile)) {
+            List<Map<String, Object>> seed = CharacterDataSupport.parseRelations(om, fileStore.readString(relFile));
             Actor latest = actorRepo.findById(actorId).orElse(null);
             if (latest != null) {
                 Map<String, Object> data = ActorData.of(latest).toMapCopy();
@@ -208,8 +205,8 @@ public class PlayerCardOverrideService {
     public Map<String, Object> readPlayerSelection() {
         try {
             Path file = playerSelectionFile();
-            if (!Files.isRegularFile(file)) return null;
-            Map<String, Object> m = om.readValue(file.toFile(), new TypeReference<Map<String, Object>>() {});
+            if (!fileStore.isRegularFile(file)) return null;
+            Map<String, Object> m = om.readValue(fileStore.readString(file), new TypeReference<Map<String, Object>>() {});
             return m == null || m.isEmpty() ? null : m;
         } catch (Exception e) {
             log.warn("读取新增主角选择元数据失败：{}", e.getMessage());
@@ -220,8 +217,8 @@ public class PlayerCardOverrideService {
     public void writePlayerSelection(Map<String, Object> selection) {
         try {
             Path file = playerSelectionFile();
-            Files.createDirectories(file.getParent());
-            Files.writeString(file, om.writerWithDefaultPrettyPrinter().writeValueAsString(selection) + "\n", StandardCharsets.UTF_8);
+            fileStore.createDirectories(file.getParent());
+            fileStore.writeString(file, om.writerWithDefaultPrettyPrinter().writeValueAsString(selection) + "\n");
         } catch (Exception e) {
             throw new IllegalStateException("Failed to save player selection: " + e.getMessage(), e);
         }
@@ -229,7 +226,7 @@ public class PlayerCardOverrideService {
 
     public void clearPlayerSelection() {
         try {
-            Files.deleteIfExists(playerSelectionFile());
+            fileStore.deleteIfExists(playerSelectionFile());
         } catch (Exception e) {
             log.warn("清理新增主角选择元数据失败：{}", e.getMessage());
         }

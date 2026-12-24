@@ -3,9 +3,8 @@ package com.wanxiang.engine.editor.draft;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.service.LocalLogService;
+import com.wanxiang.engine.service.store.FileStore;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -24,11 +23,13 @@ final class DraftRevisionService {
     private final DraftService draftService;
     private final ObjectMapper om;
     private final LocalLogService localLog;
+    private final FileStore fileStore;
 
     DraftRevisionService(DraftService draftService, ObjectMapper om, LocalLogService localLog) {
         this.draftService = draftService;
         this.om = om;
         this.localLog = localLog;
+        this.fileStore = draftService.fileStore();
     }
 
     Map<String, Object> listRevisions(String draftId) {
@@ -46,9 +47,9 @@ final class DraftRevisionService {
             DraftMeta meta = draftService.readMeta(draftId);
             Path dir = draftService.draftDir(draftId);
             Path snapDir = dir.resolve(".revisions").resolve(String.valueOf(revision));
-            if (!Files.isDirectory(snapDir)) throw new IllegalArgumentException("Revision not found: " + revision);
-            for (Path p : DraftPathUtils.listVisibleFiles(dir)) Files.delete(p);
-            DraftPathUtils.copyVisibleTree(snapDir, dir, false);
+            if (!fileStore.isDirectory(snapDir)) throw new IllegalArgumentException("Revision not found: " + revision);
+            for (Path p : DraftPathUtils.listVisibleFiles(fileStore, dir)) fileStore.delete(p);
+            DraftPathUtils.copyVisibleTree(fileStore, snapDir, dir, false);
             // 快照不包含 .draft.json，元信息以当前为准；恢复本身生成一个新的线性修订
             meta.setRevision(meta.getRevision() + 1);
             meta.setUpdatedAt(Instant.now().toString());
@@ -79,7 +80,7 @@ final class DraftRevisionService {
                 if (rn < revision && rn > prev) prev = rn;
             }
             Path toDir = revisionsDir.resolve(String.valueOf(revision));
-            if (!Files.isDirectory(toDir)) throw new IllegalArgumentException("Revision snapshot is missing: " + revision);
+            if (!fileStore.isDirectory(toDir)) throw new IllegalArgumentException("Revision snapshot is missing: " + revision);
             Path fromDir = prev >= 0 ? revisionsDir.resolve(String.valueOf(prev)) : null;
             return buildRangeDiff(fromDir, toDir, prev < 0 ? null : prev, revision, entry);
         }
@@ -97,9 +98,9 @@ final class DraftRevisionService {
             if (entry == null) throw new IllegalArgumentException("Revision not found: " + toRevision);
             if (fromRevision < 0) throw new IllegalArgumentException("from must be >= 0");
             Path toDir = revisionsDir.resolve(String.valueOf(toRevision));
-            if (!Files.isDirectory(toDir)) throw new IllegalArgumentException("Revision snapshot is missing: " + toRevision);
+            if (!fileStore.isDirectory(toDir)) throw new IllegalArgumentException("Revision snapshot is missing: " + toRevision);
             Path fromDir = revisionsDir.resolve(String.valueOf(fromRevision));
-            if (!Files.isDirectory(fromDir)) throw new IllegalArgumentException("Revision snapshot is missing: " + fromRevision);
+            if (!fileStore.isDirectory(fromDir)) throw new IllegalArgumentException("Revision snapshot is missing: " + fromRevision);
             return buildRangeDiff(fromDir, toDir, fromRevision, toRevision, entry);
         }
     }
@@ -152,13 +153,13 @@ final class DraftRevisionService {
 
     private Map<String, String> readSnapshotTexts(Path dir) {
         Map<String, String> out = new LinkedHashMap<>();
-        if (dir == null || !Files.isDirectory(dir)) return out;
-        for (Path p : DraftPathUtils.listVisibleFiles(dir)) {
+        if (dir == null || !fileStore.isDirectory(dir)) return out;
+        for (Path p : DraftPathUtils.listVisibleFiles(fileStore, dir)) {
             String rel = DraftPathUtils.relative(dir, p);
             try {
-                long size = Files.size(p);
+                long size = fileStore.size(p);
                 if (size > DraftService.MAX_FILE_BYTES) continue;
-                out.put(rel, Files.readString(p, StandardCharsets.UTF_8));
+                out.put(rel, fileStore.readString(p));
             } catch (Exception ignored) { }
         }
         return out;
@@ -166,9 +167,9 @@ final class DraftRevisionService {
 
     private List<Map<String, Object>> readRevisionIndex(String draftId) {
         Path index = draftService.draftDir(draftId).resolve(".revisions").resolve("index.json");
-        if (!Files.isRegularFile(index)) return List.of();
+        if (!fileStore.isRegularFile(index)) return List.of();
         try {
-            List<Map<String, Object>> list = om.readValue(index.toFile(), new TypeReference<List<Map<String, Object>>>() {});
+            List<Map<String, Object>> list = om.readValue(fileStore.readString(index), new TypeReference<List<Map<String, Object>>>() {});
             return list == null ? List.of() : list;
         } catch (Exception e) {
             return List.of();
@@ -179,9 +180,9 @@ final class DraftRevisionService {
         Path dir = draftService.draftDir(draftId);
         Path revisionsDir = dir.resolve(".revisions");
         Path snapDir = revisionsDir.resolve(String.valueOf(revision));
-        DraftPathUtils.deleteTree(snapDir);
-        Files.createDirectories(snapDir);
-        DraftPathUtils.copyVisibleTree(dir, snapDir, false);
+        DraftPathUtils.deleteTree(fileStore, snapDir);
+        fileStore.createDirectories(snapDir);
+        DraftPathUtils.copyVisibleTree(fileStore, dir, snapDir, false);
         List<Map<String, Object>> index = new ArrayList<>(readRevisionIndex(draftId));
         index.removeIf(e -> DraftService.num(e.get("revision"), -1) == revision);
         Map<String, Object> entry = new LinkedHashMap<>();
@@ -189,14 +190,14 @@ final class DraftRevisionService {
         entry.put("time", Instant.now().toString());
         entry.put("summary", summary == null ? "" : summary);
         entry.put("author", author == null ? "" : author);
-        entry.put("files", DraftPathUtils.listVisibleFiles(snapDir).size());
+        entry.put("files", DraftPathUtils.listVisibleFiles(fileStore, snapDir).size());
         index.add(entry);
         index.sort(Comparator.comparingInt(e -> DraftService.num(e.get("revision"), 0)));
         while (index.size() > MAX_REVISIONS) {
             Map<String, Object> old = index.remove(0);
-            DraftPathUtils.deleteTree(revisionsDir.resolve(String.valueOf(DraftService.num(old.get("revision"), 0))));
+            DraftPathUtils.deleteTree(fileStore, revisionsDir.resolve(String.valueOf(DraftService.num(old.get("revision"), 0))));
         }
-        Files.createDirectories(revisionsDir);
-        DraftPathUtils.atomicWrite(revisionsDir.resolve("index.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(index) + "\n");
+        fileStore.createDirectories(revisionsDir);
+        DraftPathUtils.atomicWrite(fileStore, revisionsDir.resolve("index.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(index) + "\n");
     }
 }
