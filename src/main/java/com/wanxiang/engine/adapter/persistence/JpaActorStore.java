@@ -6,10 +6,12 @@ import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.service.store.ActorStore;
 import lombok.RequiredArgsConstructor;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /** ActorStore 的 JPA 适配器：领域 Actor 与 ActorEntity 通过 ActorMapper 隔离。 */
@@ -48,6 +50,9 @@ public class JpaActorStore implements ActorStore {
         ActorEntity existing = actor.getId() == null ? null : actorRepo.findById(actor.getId()).orElse(null);
         ActorEntity saved;
         if (existing != null) {
+            if (actor.getVersion() != null && !Objects.equals(actor.getVersion(), existing.getVersion())) {
+                throw new ObjectOptimisticLockingFailureException(ActorEntity.class, actor.getId());
+            }
             mapper.copyInto(actor, existing);
             saved = actorRepo.save(existing);
         } else {

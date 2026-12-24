@@ -5,7 +5,7 @@ import com.wanxiang.engine.domain.state.SaveState;
 import java.util.List;
 import java.util.Optional;
 
-/** 存档状态写路径端口：回合落库、快照/回滚等通过该端口访问持久化存档。 */
+/** 存档状态写路径端口：读出的 SaveState 是独立领域副本，修改后必须显式 save；JPA 版本冲突由适配器检查。 */
 public interface SaveStateStore {
 
     Optional<SaveState> find(String slot);

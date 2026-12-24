@@ -36,10 +36,10 @@ class ScenarioArchiveServiceTest {
     void zipExportExtractAndValidateRoundTrip(@TempDir Path dir) throws Exception {
         Path root = dir.resolve("scenario");
         writeScenario(root);
-        byte[] zip = ScenarioArchiveService.zipDirectory(root);
+        byte[] zip = FileScenarioPackageStore.zipDirectoryStatic(root);
         Path target = dir.resolve("extracted");
-        ScenarioArchiveService.extractZip(zip, target);
-        Path found = ScenarioArchiveService.findScenarioRoot(target);
+        FileScenarioPackageStore.extractZipStatic(zip, target);
+        Path found = FileScenarioPackageStore.findScenarioRootStatic(target);
         assertEquals("Test Scenario", ScenarioArchiveService.validateScenario(found, om));
         assertTrue(Files.exists(found.resolve("world/world.json")));
     }
@@ -65,10 +65,10 @@ class ScenarioArchiveServiceTest {
         Path outer = dir.resolve("ziproot");
         Path inner = outer.resolve("my-scenario");
         writeScenario(inner);
-        byte[] zip = ScenarioArchiveService.zipDirectory(outer);
+        byte[] zip = FileScenarioPackageStore.zipDirectoryStatic(outer);
         Path target = dir.resolve("extracted");
-        ScenarioArchiveService.extractZip(zip, target);
-        Path found = ScenarioArchiveService.findScenarioRoot(target);
+        FileScenarioPackageStore.extractZipStatic(zip, target);
+        Path found = FileScenarioPackageStore.findScenarioRootStatic(target);
         assertEquals("Test Scenario", ScenarioArchiveService.validateScenario(found, om));
     }
 
@@ -82,7 +82,7 @@ class ScenarioArchiveServiceTest {
         }
         Path target = dir.resolve("extracted");
         assertThrows(IllegalArgumentException.class,
-                () -> ScenarioArchiveService.extractZip(bytes.toByteArray(), target));
+                () -> FileScenarioPackageStore.extractZipStatic(bytes.toByteArray(), target));
         assertFalse(Files.exists(dir.resolve("evil.txt")));
     }
 

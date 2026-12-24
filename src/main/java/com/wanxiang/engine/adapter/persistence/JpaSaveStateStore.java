@@ -5,10 +5,12 @@ import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.repo.SaveRepo;
 import com.wanxiang.engine.service.store.SaveStateStore;
 import lombok.RequiredArgsConstructor;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /** SaveStateStore 的 JPA 适配器：领域 SaveState 与 SaveStateEntity 通过 SaveStateMapper 隔离。 */
@@ -36,6 +38,9 @@ public class JpaSaveStateStore implements SaveStateStore {
         SaveStateEntity existing = state.getSlot() == null ? null : saveRepo.findById(state.getSlot()).orElse(null);
         SaveStateEntity saved;
         if (existing != null) {
+            if (state.getVersion() != null && !Objects.equals(state.getVersion(), existing.getVersion())) {
+                throw new ObjectOptimisticLockingFailureException(SaveStateEntity.class, state.getSlot());
+            }
             mapper.copyInto(state, existing);
             saved = saveRepo.save(existing);
         } else {

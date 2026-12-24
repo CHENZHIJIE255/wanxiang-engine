@@ -90,11 +90,6 @@ public class ScenarioArchiveService {
         return abs;
     }
 
-    /** 把剧本目录打包成 zip（相对路径，UTF-8 文件名） */
-    static byte[] zipDirectory(Path root) throws Exception {
-        return FileScenarioPackageStore.zipDirectoryStatic(root);
-    }
-
     /**
      * 非破坏性导入：把 zip 校验后加入剧本库，自动生成不冲突的目录 ID。
      * 不切换活动剧本，不触碰数据库或任何剧本的运行时存档。
@@ -190,16 +185,6 @@ public class ScenarioArchiveService {
         } finally {
             packageStore.deleteTree(temp);
         }
-    }
-
-    /** 安全解压：拒绝 ../、绝对路径、盘符路径、超大文件与过多条目 */
-    static void extractZip(byte[] bytes, Path target) throws Exception {
-        FileScenarioPackageStore.extractZipStatic(bytes, target);
-    }
-
-    /** 支持 scenario.json 在 zip 根目录，或包在唯一一层顶级目录中 */
-    static Path findScenarioRoot(Path temp) throws Exception {
-        return FileScenarioPackageStore.findScenarioRootStatic(temp);
     }
 
     /** 导入前完整性校验：使用统一的 ScenarioValidator（入口/引用/ID 唯一性/字段长度/路径） */
