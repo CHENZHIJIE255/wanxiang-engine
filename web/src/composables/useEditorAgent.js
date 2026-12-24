@@ -20,7 +20,6 @@ const mentionMenuOpen = ref(false)
 const mentionMenuForced = ref(false)
 const mentionQuery = ref('')
 const expandedTools = ref({})
-const chatScrollEl = ref(null)
 let eventSource = null
 let pollTimer = null
 let lastSessionSig = ''
@@ -144,7 +143,6 @@ function applySession(s) {
       listItem.plan = s.plan || []
       listItem.usage = s.usage || {}
     }
-    scrollChat()
   }
 }
 
@@ -205,13 +203,6 @@ function selectMention(opt) {
 
 function removeMention(idx) {
   pendingMentions.value = pendingMentions.value.filter((_, i) => i !== idx)
-}
-
-function scrollChat() {
-  nextTick(() => {
-    const el = chatScrollEl.value
-    if (el) el.scrollTop = el.scrollHeight
-  })
 }
 
 function connectStream() {
@@ -362,10 +353,10 @@ watch(chatInput, (val) => {
   return {
     sessions, activeSessionId, session, chatInput, sending,
     mentionOptions, pendingMentions, mentionMenuOpen, mentionMenuForced, mentionQuery,
-    expandedTools, chatScrollEl,
+    expandedTools,
     isRunning, isWindow, statusType, mentionCatalog, filteredMentions, awaitingStageConfirm,
     loadSessions, closeStream, loadMentionOptions, mentionLabelFor, toggleMentionMenu, closeMentionMenu,
-    selectMention, removeMention, scrollChat, selectSession, createSession, deleteSession,
+    selectMention, removeMention, selectSession, createSession, deleteSession,
     sendChat, cancelChat, retryChat, useQuickPrompt, answerAsk, confirmNextStage, toggleTool,
     resetSessionSignature,
   }
