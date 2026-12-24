@@ -12,6 +12,8 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -38,10 +40,10 @@ class FlywayBaselineIntegrationTest {
                 .validateOnMigrate(true)
                 .load();
         MigrateResult result = flyway.migrate();
-        assertEquals(1, result.migrationsExecuted, "已有旧库应只建立 baseline v1 并执行后续 V2 迁移");
+        assertEquals(2, result.migrationsExecuted, "已有旧库应只建立 baseline v1 并执行后续 V2/V3 迁移");
         assertNotNull(flyway.info().current());
-        assertEquals("2", flyway.info().current().getVersion().getVersion());
-        assertEquals(2, flyway.info().applied().length);
+        assertEquals("3", flyway.info().current().getVersion().getVersion());
+        assertEquals(3, flyway.info().applied().length);
 
         try (Connection conn = DriverManager.getConnection(url, "sa", "")) {
             try (Statement st = conn.createStatement();
@@ -63,6 +65,14 @@ class FlywayBaselineIntegrationTest {
                 assertTrue(rs.next());
                 assertEquals(longTruth.length(), rs.getInt(1), "V2 迁移后 arc.truth 应支持超过 512 字的长文本");
             }
+            Set<String> expectedIndexes = Set.of("IDX_EA_EVENT", "IDX_TB_OWNER_FIELD", "IDX_OK_ORG_CLEARANCE");
+            Set<String> foundIndexes = new HashSet<>();
+            try (Statement st = conn.createStatement();
+                 ResultSet rs = st.executeQuery("select index_name from information_schema.indexes "
+                         + "where index_name in ('IDX_EA_EVENT','IDX_TB_OWNER_FIELD','IDX_OK_ORG_CLEARANCE')")) {
+                while (rs.next()) foundIndexes.add(rs.getString(1));
+            }
+            assertEquals(expectedIndexes, foundIndexes, "V3 迁移应补齐事件/文本块/组织知识查询索引");
         }
     }
 }
