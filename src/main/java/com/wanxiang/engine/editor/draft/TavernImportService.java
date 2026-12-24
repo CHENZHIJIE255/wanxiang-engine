@@ -432,6 +432,7 @@ public class TavernImportService {
             try {
                 for (Path p : store.list(chars)) if (store.isDirectory(p)) used.add(p.getFileName().toString());
             } catch (Exception ignored) {
+                log.debug("扫描角色目录失败（{}）：{}", chars, ignored.getMessage());
             }
         }
         for (int attempt = 0; attempt < 20; attempt++) {
@@ -494,6 +495,7 @@ public class TavernImportService {
                         try {
                             decoded = new String(Base64.getMimeDecoder().decode(raw), StandardCharsets.UTF_8);
                         } catch (IllegalArgumentException ignored) {
+                            // 非法 Base64 变体，尝试下一种解码失败则跳过该 chunk
                             continue;
                         }
                     }

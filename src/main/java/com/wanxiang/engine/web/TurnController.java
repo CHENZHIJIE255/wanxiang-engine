@@ -101,6 +101,7 @@ public class TurnController {
                 try {
                     emitter.complete();
                 } catch (Exception ignored) {
+                    // 客户端已断开时 complete 可能失败，忽略
                 }
             }
         };

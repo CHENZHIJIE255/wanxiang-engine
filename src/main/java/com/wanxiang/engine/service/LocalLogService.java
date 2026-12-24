@@ -99,7 +99,9 @@ public class LocalLogService {
                         m.forEach((k, val) -> copy.put(String.valueOf(k), val));
                         out.add(copy);
                     }
-                } catch (Exception ignored) { }
+                } catch (Exception ignored) {
+                    // best-effort：单条日志行解析失败时跳过
+                }
             }
         } catch (Exception e) {
             log.warn("读取错误日志失败：{}", e.getMessage());
@@ -135,6 +137,7 @@ public class LocalLogService {
             LlmRuntimeConfig.Settings s = runtimeConfig.current();
             return s == null ? null : s.getApiKey();
         } catch (Exception ignored) {
+            // best-effort：取不到 API key 时仍使用通用脱敏规则
             return null;
         }
     }
@@ -164,9 +167,13 @@ public class LocalLogService {
                 try {
                     LocalDate date = LocalDate.parse(m.group(1), DAY);
                     if (date.isBefore(cutoff)) fileStore.deleteIfExists(file);
-                } catch (Exception ignored) { }
+                } catch (Exception ignored) {
+                    // 非日志文件名的条目跳过
+                }
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) {
+            // best-effort：日志清理失败不影响主流程
+        }
     }
 
     private Path dir() {

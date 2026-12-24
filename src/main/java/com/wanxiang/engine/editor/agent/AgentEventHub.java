@@ -54,7 +54,7 @@ public class AgentEventHub {
                 emitter.send(SseEmitter.event().name("session").data(json));
             } catch (Exception e) {
                 remove(key, emitter);
-                try { emitter.complete(); } catch (Exception ignored) { }
+                try { emitter.complete(); } catch (Exception ignored) { /* 客户端已断开，忽略关闭失败 */ }
             }
         }
     }

@@ -217,7 +217,11 @@ public class TurnSnapshotService {
             } catch (Exception moveErr) {
                 fileStore.deleteTree(target);
                 if (hadTarget && fileStore.exists(backup)) {
-                    try { fileStore.move(backup, target, true, false); } catch (Exception ignored) { }
+                    try {
+                        fileStore.move(backup, target, true, false);
+                    } catch (Exception ignored) {
+                        log.warn("回滚快照目录失败：{} -> {}（{}）", backup, target, ignored.getMessage());
+                    }
                 }
                 throw moveErr;
             }
@@ -225,7 +229,11 @@ public class TurnSnapshotService {
         } catch (Exception e) {
             fileStore.deleteTree(tmp);
             if (hadTarget && fileStore.exists(backup) && !fileStore.exists(target)) {
-                try { fileStore.move(backup, target, true, false); } catch (Exception ignored) { }
+                try {
+                    fileStore.move(backup, target, true, false);
+                } catch (Exception ignored) {
+                    log.warn("恢复快照备份目录失败：{} -> {}（{}）", backup, target, ignored.getMessage());
+                }
             }
             throw e;
         }
@@ -429,7 +437,7 @@ public class TurnSnapshotService {
                 if (!fileStore.isDirectory(p)) continue;
                 Matcher m = TURN_DIR.matcher(p.getFileName().toString());
                 if (m.matches()) {
-                    try { out.add(Integer.parseInt(m.group(1))); } catch (Exception ignored) { }
+                    try { out.add(Integer.parseInt(m.group(1))); } catch (Exception ignored) { /* 非法快照目录名跳过 */ }
                 }
             }
         } catch (Exception e) {

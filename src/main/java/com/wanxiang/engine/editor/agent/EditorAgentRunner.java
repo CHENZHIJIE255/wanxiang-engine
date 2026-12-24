@@ -88,7 +88,11 @@ public class EditorAgentRunner {
                 s.setStatus("error");
                 s.setLastError("Failed to start task: " + e.getMessage());
                 sessions.appendStatusMessage(s, "Failed to start task: " + e.getMessage());
-                try { sessions.save(s); } catch (Exception ignored) { }
+                try {
+                    sessions.save(s);
+                } catch (Exception saveErr) {
+                    log.warn("保存启动失败会话状态失败：{}/{}（{}）", draftId, sessionId, saveErr.getMessage());
+                }
                 sessions.publish(draftId, sessionId, s);
             }
             throw new IllegalStateException("Failed to start chat task: " + e.getMessage(), e);
@@ -337,13 +341,17 @@ public class EditorAgentRunner {
                     Map.of("draftId", draftId, "sessionId", sessionId));
             try {
                 finishError(draftId, sessionId, msg, sessions);
-            } catch (Exception ignored) { }
+            } catch (Exception stateErr) {
+                log.warn("写入 Agent 失败状态失败：{}/{}（{}）", draftId, sessionId, stateErr.getMessage());
+            }
         } finally {
             activeRuns.remove(key, control);
             try {
                 AgentSession s = sessions.load(draftId, sessionId);
                 sessions.publish(draftId, sessionId, s);
-            } catch (Exception ignored) { }
+            } catch (Exception publishErr) {
+                log.warn("发布 Agent 会话状态失败：{}/{}（{}）", draftId, sessionId, publishErr.getMessage());
+            }
         }
     }
 
@@ -353,7 +361,9 @@ public class EditorAgentRunner {
         try {
             LlmRuntimeConfig.Settings s = runtimeConfig == null ? null : runtimeConfig.current();
             key = s == null ? null : s.getApiKey();
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) {
+            // best-effort：取不到 API key 时仍使用通用脱敏规则
+        }
         return LogRedactor.redact(msg, key);
     }
 
@@ -378,7 +388,11 @@ public class EditorAgentRunner {
         sessions.appendStatusMessage(s, "Task cancelled.");
         s.setStatus("cancelled");
         s.setLastError("Cancelled by user");
-        try { sessions.save(s); } catch (Exception ignored) { }
+        try {
+            sessions.save(s);
+        } catch (Exception saveErr) {
+            log.warn("保存取消会话状态失败：{}/{}（{}）", draftId, sessionId, saveErr.getMessage());
+        }
         sessions.publish(draftId, sessionId, s);
     }
 

@@ -598,7 +598,7 @@ public class LlmRuntimeConfig {
         int n = def;
         if (v instanceof Number num) n = num.intValue();
         else if (v != null) {
-            try { n = Integer.parseInt(String.valueOf(v).trim()); } catch (Exception ignored) { }
+            try { n = Integer.parseInt(String.valueOf(v).trim()); } catch (Exception ignored) { /* 非法数字使用默认值 */ }
         }
         return Math.max(min, Math.min(max, n));
     }
@@ -607,7 +607,7 @@ public class LlmRuntimeConfig {
         double n = def;
         if (v instanceof Number num) n = num.doubleValue();
         else if (v != null) {
-            try { n = Double.parseDouble(String.valueOf(v).trim()); } catch (Exception ignored) { }
+            try { n = Double.parseDouble(String.valueOf(v).trim()); } catch (Exception ignored) { /* 非法数字使用默认值 */ }
         }
         return Math.max(min, Math.min(max, n));
     }

@@ -279,6 +279,7 @@ public class PlayerCardAssistantService {
             if (content.isBlank()) return;
             sb.append("[").append(label).append("]\n").append(clip(content, 900)).append("\n");
         } catch (Exception ignored) {
+            log.debug("读取参考文档失败：{}（{}）", file == null ? "" : file.getFileName(), ignored.getMessage());
         }
     }
 

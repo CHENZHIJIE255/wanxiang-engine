@@ -14,8 +14,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeSet;
+import lombok.extern.slf4j.Slf4j;
 
 /** 草稿修订快照、恢复与差异计算，从 DraftService 抽离。 */
+@Slf4j
 final class DraftRevisionService {
 
     private static final int MAX_REVISIONS = 50;
@@ -160,7 +162,9 @@ final class DraftRevisionService {
                 long size = fileStore.size(p);
                 if (size > DraftService.MAX_FILE_BYTES) continue;
                 out.put(rel, fileStore.readString(p));
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) {
+                log.debug("读取修订快照文件失败：{}（{}）", p, ignored.getMessage());
+            }
         }
         return out;
     }

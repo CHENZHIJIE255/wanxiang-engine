@@ -26,7 +26,9 @@ public final class EditorMessageFactory {
                 msg.put("diffFrom", fromRevision);
                 msg.put("diffTo", toRevision);
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) {
+            // best-effort：无法读取修订号时仍返回消息
+        }
         return msg;
     }
 

@@ -175,7 +175,9 @@ public class ScenarioRuntimeService implements ApplicationRunner {
             }
             if (oldWasPreview && oldId != null) {
                 fileStore.deleteTree(runtimePaths.perScenarioDir(oldId));
-                try { fileStore.deleteIfExists(runtimePaths.previewOriginMarker()); } catch (Exception ignored) { }
+                try { fileStore.deleteIfExists(runtimePaths.previewOriginMarker()); } catch (Exception ignored) {
+                    log.debug("清理试玩来源标记失败：{}", ignored.getMessage());
+                }
             }
             log.info("已打开剧本：{}（{}）", targetId, restored ? "恢复存档" : "新开局");
             return openResult(targetId, name, restored, fresh, false);

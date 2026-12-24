@@ -98,6 +98,7 @@ public class PromptAuditService {
             LlmRuntimeConfig.Settings s = runtimeConfig.current();
             return s == null ? null : s.getApiKey();
         } catch (Exception ignored) {
+            // best-effort：取不到 API key 时仍使用通用脱敏规则
             return null;
         }
     }

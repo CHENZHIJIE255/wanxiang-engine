@@ -71,7 +71,7 @@ public class DraftMentionService {
                     if (!id.isEmpty()) out.add(option("faction", id, (f.getName() == null ? id : f.getName()) + " (" + id + ")", ""));
                 }
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { log.debug("忽略草稿引用解析失败：{}", ignored.getMessage()); }
         Path charsDir = root.resolve("characters");
         FileStore store = draftService.fileStore();
         if (store.isDirectory(charsDir)) {
@@ -86,7 +86,7 @@ public class DraftMentionService {
                     String hint = "PLAYER".equalsIgnoreCase(control) ? "PLAYER" : "";
                     out.add(option("character", id, name + " (" + id + ")", hint));
                 }
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) { log.debug("忽略草稿引用解析失败：{}", ignored.getMessage()); }
         }
         Path arcsDir = root.resolve("arcs");
         if (store.isDirectory(arcsDir)) {
@@ -98,7 +98,7 @@ public class DraftMentionService {
                     String title = arc.path("title").asText(id);
                     out.add(option("arc", id, title + " (" + id + ")", arc.path("kind").asText("")));
                 }
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) { log.debug("忽略草稿引用解析失败：{}", ignored.getMessage()); }
         }
         return out;
     }
@@ -317,7 +317,7 @@ public class DraftMentionService {
                 String relations = read(root, "characters/" + d.getFileName() + "/relations.jsonl", 800);
                 if (!relations.isBlank()) sb.append("relations.jsonl:\n").append(relations).append("\n");
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { log.debug("忽略草稿引用解析失败：{}", ignored.getMessage()); }
         return sb.toString();
     }
 
@@ -340,7 +340,7 @@ public class DraftMentionService {
                 if (!rel.isBlank()) sb.append("\n[relations.jsonl]\n").append(rel);
                 return sb.toString();
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { log.debug("忽略草稿引用解析失败：{}", ignored.getMessage()); }
         return "";
     }
 
@@ -369,7 +369,7 @@ public class DraftMentionService {
                 }
                 sb.append(om.writerWithDefaultPrettyPrinter().writeValueAsString(compact)).append("\n");
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { log.debug("忽略草稿引用解析失败：{}", ignored.getMessage()); }
         return sb.toString();
     }
 
@@ -399,7 +399,7 @@ public class DraftMentionService {
                 }
                 sb.append(om.writerWithDefaultPrettyPrinter().writeValueAsString(arc.path(part))).append("\n");
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { log.debug("忽略草稿引用解析失败：{}", ignored.getMessage()); }
         return sb.toString();
     }
 
@@ -414,7 +414,7 @@ public class DraftMentionService {
                 sb.append("\n## ").append(f.getFileName()).append("\n")
                         .append(read(root, "templates/" + f.getFileName(), 1500)).append("\n");
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { log.debug("忽略草稿引用解析失败：{}", ignored.getMessage()); }
         return sb.toString();
     }
 
@@ -434,7 +434,7 @@ public class DraftMentionService {
                 }
                 if (sb.length() > 5000) break;
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { log.debug("忽略草稿引用解析失败：{}", ignored.getMessage()); }
         return sb.toString();
     }
 

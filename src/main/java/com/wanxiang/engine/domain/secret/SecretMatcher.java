@@ -116,7 +116,9 @@ public final class SecretMatcher {
             Pattern p = Pattern.compile(regex.toString(), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
             Matcher m = p.matcher(out);
             if (m.find()) out = m.replaceAll(Matcher.quoteReplacement(rep));
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) {
+            // 非法/超长正则变体回退为仅原文替换
+        }
         return out;
     }
 }

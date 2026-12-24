@@ -115,7 +115,9 @@ public final class EditorWebSearchService {
         if (localLog == null) return;
         try {
             localLog.activity("editor", action, details);
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) {
+            log.debug("记录网页工具审计失败（{}）：{}", action, ignored.getMessage());
+        }
     }
 
     private int appendWikipediaSearchResults(StringBuilder sb, String query, String encodedQuery, int count) {
@@ -138,7 +140,9 @@ public final class EditorWebSearchService {
                 sb.append("\n");
             }
             if (count > before) sb.insert(0, "Wikipedia search results:\n");
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) {
+            log.debug("Wikipedia 搜索结果获取失败：{}", ignored.getMessage());
+        }
         return count;
     }
 
@@ -254,7 +258,7 @@ public final class EditorWebSearchService {
             boolean isRedirect = status == 301 || status == 302 || status == 303 || status == 307 || status == 308;
             String location = resp.headers().firstValue("location").orElse("");
             if (!isRedirect || location.isBlank()) return resp;
-            try { if (resp.body() != null) resp.body().close(); } catch (Exception ignored) { }
+            try { if (resp.body() != null) resp.body().close(); } catch (Exception ignored) { /* best-effort 关闭响应体 */ }
             if (redirect == MAX_REDIRECTS) throw new IllegalArgumentException("Too many redirects");
             current = resolveRedirect(current, location);
         }
@@ -317,16 +321,18 @@ public final class EditorWebSearchService {
                     }
                     if (out.size() >= maxBytes) break;
                 }
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) {
+                // best-effort：超时/中断时返回已读取的部分字节
+            }
             return null;
         });
         try {
             reader.get(timeoutMs, TimeUnit.MILLISECONDS);
         } catch (TimeoutException te) {
             timedOut = true;
-            try { stream.close(); } catch (Exception ignored) { }
+            try { stream.close(); } catch (Exception ignored) { /* best-effort 关闭流 */ }
             reader.cancel(true);
-            try { reader.get(300, TimeUnit.MILLISECONDS); } catch (Exception ignored) { }
+            try { reader.get(300, TimeUnit.MILLISECONDS); } catch (Exception ignored) { /* best-effort 等待读线程退出 */ }
         }
         byte[] bytes;
         synchronized (out) { bytes = out.toByteArray(); }
@@ -350,7 +356,9 @@ public final class EditorWebSearchService {
             try {
                 if (name.equalsIgnoreCase("gb2312") || name.equalsIgnoreCase("gbk")) return Charset.forName("GB18030");
                 return Charset.forName(name);
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) {
+                // 未识别 charset 时回退 UTF-8
+            }
         }
         return StandardCharsets.UTF_8;
     }
@@ -366,6 +374,7 @@ public final class EditorWebSearchService {
                 JsonNode node = mapper.readTree(trimmed);
                 return mapper.writerWithDefaultPrettyPrinter().writeValueAsString(node);
             } catch (Exception ignored) {
+                // 非法 JSON，直接返回原文
                 return trimmed;
             }
         }
@@ -383,7 +392,9 @@ public final class EditorWebSearchService {
                     return artTitle + "\n\n" + artText;
                 }
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) {
+            log.debug("测试 Readability 提取失败，回退 Jsoup：{}", ignored.getMessage());
+        }
         Document doc = Jsoup.parse(body, baseUrl == null ? "" : baseUrl);
         String title = doc.title() == null ? "" : doc.title().trim();
         doc.select("script, style, noscript, svg, canvas, iframe, header, footer, nav, aside, form, button, select, dialog, "
@@ -493,7 +504,9 @@ public final class EditorWebSearchService {
             try {
                 String v = System.getenv(n);
                 if (v != null && !v.isBlank()) return v.trim();
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) {
+                // 环境变量不可读时忽略该候选
+            }
         }
         return null;
     }
@@ -556,6 +569,7 @@ public final class EditorWebSearchService {
                 try {
                     return isPrivateAddress(InetAddress.getByAddress(Arrays.copyOfRange(bytes, 12, 16)));
                 } catch (Exception ignored) {
+                    // 无法解析 IPv4-mapped 地址时按私有地址拦截（fail-closed）
                     return true;
                 }
             }

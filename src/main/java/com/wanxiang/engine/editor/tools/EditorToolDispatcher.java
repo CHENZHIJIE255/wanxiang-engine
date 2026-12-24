@@ -45,7 +45,9 @@ public final class EditorToolDispatcher {
         boolean mutating = VALIDATED_WRITE_TOOLS.contains(tool);
         int beforeErrors = -1;
         if (mutating) {
-            try { beforeErrors = draftService.validate(draftId).getErrorCount(); } catch (Exception ignored) { }
+            try { beforeErrors = draftService.validate(draftId).getErrorCount(); } catch (Exception ignored) {
+                log.debug("写入前校验失败，按未知错误数继续：{}（{}）", draftId, ignored.getMessage());
+            }
         }
         try {
             ToolOutcome outcome = switch (tool) {
@@ -110,7 +112,9 @@ public final class EditorToolDispatcher {
                         outcome.result = EditorToolSupport.toJsonSafe(om, obj);
                         return;
                     }
-                } catch (Exception ignored) { }
+                } catch (Exception ignored) {
+                    log.debug("工具结果不是 JSON 对象，跳过 JSON 合并：{}", ignored.getMessage());
+                }
             }
             outcome.result = result + "\n[post_write_validation] " + EditorToolSupport.toJsonSafe(om, pv);
         } catch (Exception e) {

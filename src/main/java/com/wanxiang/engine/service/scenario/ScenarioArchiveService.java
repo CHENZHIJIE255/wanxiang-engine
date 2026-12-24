@@ -155,7 +155,9 @@ public class ScenarioArchiveService {
             try {
                 ScenarioManifest manifest = ScenarioPackage.readManifest(fileStore, dir, om);
                 if (manifest.getName() != null && !manifest.getName().isBlank()) name = manifest.getName();
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) {
+                log.debug("删除前读取剧本名称失败：{}（{}）", targetId, ignored.getMessage());
+            }
             packageStore.deleteTree(dir);
             Path runtimeDir = runtimePaths.perScenarioDir(targetId);
             if (fileStore.exists(runtimeDir)) fileStore.deleteTree(runtimeDir);

@@ -15,8 +15,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import lombok.extern.slf4j.Slf4j;
 
 /** 剧本结构化校验共享的常量、路径检查、错误收集器与跨校验器结果载体。 */
+@Slf4j
 final class ScenarioValidationSupport {
 
     static final int ID_MAX = 16;
@@ -52,7 +54,9 @@ final class ScenarioValidationSupport {
                 c.error("file_too_large", path, field,
                         label + " exceeds " + ScenarioFileLimits.MAX_TEXT_BYTES + " bytes limit (" + size + " bytes): " + rel);
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) {
+            log.debug("校验读取文档大小失败：{}（{}）", rel, ignored.getMessage());
+        }
     }
 
     static void checkDocMap(FileStore fileStore, Path root, Map<String, String> map, String label, Collector c) {

@@ -74,9 +74,14 @@ class FileSaveSlotStore implements SaveSlotStore {
         if (path == null || !Files.exists(path)) return;
         try (Stream<Path> walk = Files.walk(path)) {
             walk.sorted(Comparator.reverseOrder()).forEach(p -> {
-                try { Files.deleteIfExists(p); } catch (Exception ignored) { }
+                try { Files.deleteIfExists(p); } catch (Exception ignored) {
+                    log.warn("删除存档槽路径失败：{}（{}）", p, ignored.getMessage());
+                }
             });
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) {
+            log.warn("遍历存档槽待删除目录失败：{}（{}）", path, ignored.getMessage());
+        }
+        if (Files.exists(path)) log.warn("存档槽目录删除后仍存在：{}", path);
     }
 
     @Override
@@ -119,7 +124,9 @@ class FileSaveSlotStore implements SaveSlotStore {
         try {
             Map<String, Object> m = om.readValue(metaFile.toFile(), new TypeReference<Map<String, Object>>() {});
             if (m != null) out.putAll(m);
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) {
+            log.debug("读取存档包 meta.json 失败：{}（{}）", metaFile, ignored.getMessage());
+        }
         return out;
     }
 

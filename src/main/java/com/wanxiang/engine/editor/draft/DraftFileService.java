@@ -11,8 +11,10 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import lombok.extern.slf4j.Slf4j;
 
 /** 草稿文件级操作：列出/读取/批量写入/patch/删除/重命名/回滚文件。 */
+@Slf4j
 final class DraftFileService {
 
     private final DraftService draftService;
@@ -39,6 +41,7 @@ final class DraftFileService {
                     item.put("size", fileStore.size(p));
                     item.put("modified", fileStore.lastModified(p).toString());
                 } catch (Exception ignored) {
+                    log.debug("读取草稿文件元信息失败：{}（{}）", p, ignored.getMessage());
                     item.put("size", 0);
                 }
                 files.add(item);

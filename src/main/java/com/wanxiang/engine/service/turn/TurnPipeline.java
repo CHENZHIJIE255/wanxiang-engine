@@ -130,14 +130,18 @@ public class TurnPipeline {
                         "turnNo", applied.turnNo(),
                         "durationMs", (now - startedNanos) / 1_000_000L,
                         "stages", stageDurations));
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) {
+                // 活动日志写失败不能影响回合成功返回
+            }
             return responseAssembler.assemble(snapshot, draft, applied);
         } catch (Exception e) {
             long now = System.nanoTime();
             try {
                 localLogService.warn("turn", "turn_failed: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()),
                         Map.of("durationMs", (now - startedNanos) / 1_000_000L, "stages", stageDurations));
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) {
+                // 失败日志写失败不能覆盖原始异常
+            }
             throw e;
         }
     }

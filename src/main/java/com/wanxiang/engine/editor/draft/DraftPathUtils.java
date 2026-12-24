@@ -84,7 +84,9 @@ final class DraftPathUtils {
                 String rel = DraftPathUtils.relative(root, p);
                 if (!DraftPathUtils.isHiddenRelative(rel)) out.add(p);
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) {
+            // best-effort：相对路径计算失败时按非隐藏处理
+        }
         return out;
     }
 

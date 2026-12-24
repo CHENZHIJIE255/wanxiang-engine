@@ -16,9 +16,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import lombok.extern.slf4j.Slf4j;
 
 /** 草稿脚手架生成：快速新建结构化实体、文档与模板。 */
-final class DraftScaffoldService {
+final @Slf4j
+class DraftScaffoldService {
 
     private final DraftService draftService;
     private final ObjectMapper om;
@@ -119,7 +121,7 @@ final class DraftScaffoldService {
                                 try {
                                     String rid = om.readTree(fileStore.readString(f)).path("id").asText("");
                                     if (!rid.isBlank()) regionIds.add(rid);
-                                } catch (Exception ignored) { }
+                                } catch (Exception ignored) { log.debug("忽略草稿扫描/解析失败：{}", ignored.getMessage()); }
                             }
                         }
                         if (!regionIds.contains(parentId)) throw new IllegalArgumentException("Parent region does not exist: " + parentId);
@@ -349,7 +351,7 @@ final class DraftScaffoldService {
                 JsonNode items = om.readTree(fileStore.readString(worldFile)).path("docs").path("items");
                 items.fieldNames().forEachRemaining(keys::add);
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { log.debug("忽略草稿扫描/解析失败：{}", ignored.getMessage()); }
         return keys;
     }
 
@@ -365,9 +367,9 @@ final class DraftScaffoldService {
                 try {
                     String tid = om.readTree(fileStore.readString(f)).path("id").asText("");
                     if (!tid.isBlank()) ids.add(tid);
-                } catch (Exception ignored) { }
+                } catch (Exception ignored) { log.debug("忽略草稿扫描/解析失败：{}", ignored.getMessage()); }
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { log.debug("忽略草稿扫描/解析失败：{}", ignored.getMessage()); }
         return ids;
     }
 
@@ -381,7 +383,7 @@ final class DraftScaffoldService {
                 String fn = f.getFileName().toString();
                 names.add(fn.substring(0, fn.length() - 4));
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { log.debug("忽略草稿扫描/解析失败：{}", ignored.getMessage()); }
         return names;
     }
 
@@ -409,9 +411,9 @@ final class DraftScaffoldService {
                     try {
                         String eid = om.readTree(fileStore.readString(f)).path("id").asText("");
                         if (!eid.isBlank()) ids.add(eid);
-                    } catch (Exception ignored) { }
+                    } catch (Exception ignored) { log.debug("忽略草稿扫描/解析失败：{}", ignored.getMessage()); }
                 }
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) { log.debug("忽略草稿扫描/解析失败：{}", ignored.getMessage()); }
         }
         Path charsDir = dir.resolve("characters");
         if (fileStore.isDirectory(charsDir)) {
@@ -424,9 +426,9 @@ final class DraftScaffoldService {
                     try {
                         String cid = om.readTree(fileStore.readString(f)).path("id").asText("");
                         if (!cid.isBlank()) ids.add(cid);
-                    } catch (Exception ignored) { }
+                    } catch (Exception ignored) { log.debug("忽略草稿扫描/解析失败：{}", ignored.getMessage()); }
                 }
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) { log.debug("忽略草稿扫描/解析失败：{}", ignored.getMessage()); }
         }
         Path arcsDir = dir.resolve("arcs");
         if (fileStore.isDirectory(arcsDir)) {
@@ -444,9 +446,9 @@ final class DraftScaffoldService {
                             String nid = n.path("id").asText("");
                             if (!nid.isBlank()) ids.add(nid);
                         }
-                    } catch (Exception ignored) { }
+                    } catch (Exception ignored) { log.debug("忽略草稿扫描/解析失败：{}", ignored.getMessage()); }
                 }
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) { log.debug("忽略草稿扫描/解析失败：{}", ignored.getMessage()); }
         }
         if (manifest != null && !manifest.path("playerId").asText("").isBlank()) ids.add(manifest.path("playerId").asText());
         return ids;
@@ -487,9 +489,9 @@ final class DraftScaffoldService {
                         String sid = s.path("id").asText("");
                         if (!sid.isBlank()) ids.add(sid);
                     }
-                } catch (Exception ignored) { }
+                } catch (Exception ignored) { log.debug("忽略草稿扫描/解析失败：{}", ignored.getMessage()); }
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { log.debug("忽略草稿扫描/解析失败：{}", ignored.getMessage()); }
         return ids;
     }
 

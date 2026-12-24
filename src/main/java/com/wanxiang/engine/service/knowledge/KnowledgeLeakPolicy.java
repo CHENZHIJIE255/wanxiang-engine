@@ -59,7 +59,7 @@ final class KnowledgeLeakPolicy {
             for (ActorView a : actorReader.allIndividuals()) {
                 if (a == null) continue;
                 appendValue(raw, knowledgeService.publicInfoView(a));
-                try { appendValue(raw, knowledgeService.displayNameForView(observerId, a)); } catch (Exception ignored) { }
+                try { appendValue(raw, knowledgeService.displayNameForView(observerId, a)); } catch (Exception ignored) { /* best-effort 展示名 */ }
             }
             for (ActorView r : actorReader.regions()) {
                 if (r != null) appendValue(raw, r.name());
@@ -100,7 +100,7 @@ final class KnowledgeLeakPolicy {
             for (ActorView a : actorReader.allIndividuals()) {
                 if (a == null) continue;
                 appendValue(raw, knowledgeService.publicInfoView(a));
-                try { appendValue(raw, knowledgeService.displayNameForView(observerId, a)); } catch (Exception ignored) { }
+                try { appendValue(raw, knowledgeService.displayNameForView(observerId, a)); } catch (Exception ignored) { /* best-effort 展示名 */ }
             }
             for (ActorView r : actorReader.regions()) {
                 if (r != null) appendValue(raw, r.name());

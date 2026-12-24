@@ -364,6 +364,7 @@ public class PrivateMessageService {
                 }
             }
         } catch (Exception ignored) {
+            log.debug("读取共同事件联系人失败（{}）：{}", playerId, ignored.getMessage());
         }
         // 6) 同地区的公开已知角色，以及有远程联系手段的已知角色（例如远程技术支援）
         String playerRegion = actorLocationService.currentPlayerRegionId(st);

@@ -13,8 +13,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
+import lombok.extern.slf4j.Slf4j;
 
 /** 编辑器 Agent 读取/检索/大纲/差异类工具。 */
+@Slf4j
 final class EditorReadToolHandler {
 
     private final DraftService draftService;
@@ -54,7 +56,9 @@ final class EditorReadToolHandler {
                             line.append(", array[").append(n.size()).append("]");
                         }
                     }
-                } catch (Exception ignored) { }
+                } catch (Exception ignored) {
+                    log.debug("解析索引文件 ID 失败：{}", ignored.getMessage());
+                }
             }
             line.append(")");
             lines.add(line.toString());
@@ -299,7 +303,9 @@ final class EditorReadToolHandler {
                 if (!Boolean.TRUE.equals(r.get("exists"))) continue;
                 JsonNode root = om.readTree(String.valueOf(r.get("content")));
                 collectJsonIds(root, path, "", entries, maxEntries * 4);
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) {
+                log.debug("扫描草稿 JSON 失败：{}（{}）", path, ignored.getMessage());
+            }
             if (entries.size() > maxEntries * 4) break;
         }
         List<String> filtered = new ArrayList<>();

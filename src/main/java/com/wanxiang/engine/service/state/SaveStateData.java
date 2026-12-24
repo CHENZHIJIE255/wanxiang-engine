@@ -566,7 +566,9 @@ public final class SaveStateData {
         if (value != null) {
             try {
                 return Integer.parseInt(String.valueOf(value).trim());
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) {
+                // 非数字字符串使用默认值
+            }
         }
         return def;
     }

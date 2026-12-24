@@ -133,7 +133,9 @@ public final class EditorSessionStore {
                             log.warn("恢复 Agent 会话失败（{}）：{}", f.getFileName(), e.getMessage());
                         }
                     }
-                } catch (Exception ignored) { }
+                } catch (Exception ignored) {
+                    // 单个草稿目录扫描失败不影响其他草稿的恢复
+                }
             }
         } catch (Exception e) {
             log.warn("扫描 Agent 会话恢复失败：{}", e.getMessage());

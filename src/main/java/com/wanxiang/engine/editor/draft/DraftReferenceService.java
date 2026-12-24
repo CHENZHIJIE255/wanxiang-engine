@@ -116,7 +116,9 @@ public class DraftReferenceService {
             if (entry == null) return false;
             index.remove(entry);
             Path file = runtimePaths.draftReferencesDir(draftId).resolve("files").resolve(String.valueOf(entry.get("id")));
-            try { fileStore.deleteIfExists(file); } catch (Exception ignored) { }
+            try { fileStore.deleteIfExists(file); } catch (Exception ignored) {
+                log.debug("删除草稿参考文件失败：{}（{}）", file, ignored.getMessage());
+            }
             writeRefIndex(draftId, index);
             return true;
         }
@@ -190,7 +192,7 @@ public class DraftReferenceService {
 
     private static int num(Object v, int def) {
         if (v instanceof Number n) return n.intValue();
-        if (v != null) try { return Integer.parseInt(String.valueOf(v).trim()); } catch (Exception ignored) { }
+        if (v != null) try { return Integer.parseInt(String.valueOf(v).trim()); } catch (Exception ignored) { /* 非法数字使用默认值 */ }
         return def;
     }
 

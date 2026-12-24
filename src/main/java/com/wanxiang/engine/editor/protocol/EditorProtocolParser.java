@@ -109,7 +109,9 @@ public final class EditorProtocolParser {
                     if (msg.isBlank()) msg = n.path("content").asText(n.path("text").asText(""));
                     if (!msg.isBlank()) return finalAction(msg);
                 }
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) {
+                // 非 JSON 行，按普通文本处理
+            }
         }
         return finalAction(t);
     }

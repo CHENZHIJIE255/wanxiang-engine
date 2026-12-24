@@ -19,10 +19,12 @@ import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
+import lombok.extern.slf4j.Slf4j;
 
 /** ScenarioPackageStore 的文件系统适配器：沿用既有剧本包目录布局与 zip 安全校验。 */
 @Component
 @RequiredArgsConstructor
+@Slf4j
 class FileScenarioPackageStore implements ScenarioPackageStore {
 
     private static final long MAX_UNCOMPRESSED_BYTES = 100L * 1024 * 1024;
@@ -173,8 +175,13 @@ class FileScenarioPackageStore implements ScenarioPackageStore {
         if (path == null || !Files.exists(path)) return;
         try (Stream<Path> walk = Files.walk(path)) {
             walk.sorted(Comparator.reverseOrder()).forEach(p -> {
-                try { Files.deleteIfExists(p); } catch (Exception ignored) { }
+                try { Files.deleteIfExists(p); } catch (Exception ignored) {
+                    log.warn("删除剧本包路径失败：{}（{}）", p, ignored.getMessage());
+                }
             });
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) {
+            log.warn("遍历剧本包待删除目录失败：{}（{}）", path, ignored.getMessage());
+        }
+        if (Files.exists(path)) log.warn("剧本包目录删除后仍存在：{}", path);
     }
 }

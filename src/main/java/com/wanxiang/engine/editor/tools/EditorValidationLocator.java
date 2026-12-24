@@ -11,8 +11,10 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import lombok.extern.slf4j.Slf4j;
 
 /** 编辑器校验错误的 JSON 路径/行号定位工具，从 AgentService 抽离的纯函数。 */
+@Slf4j
 public final class EditorValidationLocator {
 
     private EditorValidationLocator() {}
@@ -30,7 +32,9 @@ public final class EditorValidationLocator {
                     map.putIfAbsent(ptr, line);
                 }
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) {
+            log.debug("构建 JSON 行号映射失败：{}", ignored.getMessage());
+        }
         return map;
     }
 

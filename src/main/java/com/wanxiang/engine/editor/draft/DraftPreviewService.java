@@ -236,7 +236,9 @@ public class DraftPreviewService {
     }
 
     private void clearOrigin() {
-        try { fileStore.deleteIfExists(runtimePaths.previewOriginMarker()); } catch (Exception ignored) { }
+        try { fileStore.deleteIfExists(runtimePaths.previewOriginMarker()); } catch (Exception ignored) {
+            log.debug("清理试玩来源标记失败：{}", ignored.getMessage());
+        }
     }
 
     private String readName(Path dir) {

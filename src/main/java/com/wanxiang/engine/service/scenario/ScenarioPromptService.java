@@ -86,7 +86,9 @@ public class ScenarioPromptService {
         String fallback = "prompts/" + name;
         try {
             return PromptComposer.composeResource(primary);
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) {
+            // 英文提示词不存在时回退到中文基础提示词
+        }
         try {
             return PromptComposer.composeResource(fallback);
         } catch (Exception e) {

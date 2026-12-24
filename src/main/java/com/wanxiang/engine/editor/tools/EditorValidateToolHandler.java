@@ -170,7 +170,9 @@ final class EditorValidateToolHandler {
                 if (!Boolean.TRUE.equals(r.get("exists"))) return null;
                 content = String.valueOf(r.get("content"));
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) {
+            // best-effort：读取失败时继续返回原始校验结果
+        }
         if (content == null) return null;
         String leaf = EditorValidationLocator.leafFieldName(issue.field());
         if (leaf.isBlank()) return null;

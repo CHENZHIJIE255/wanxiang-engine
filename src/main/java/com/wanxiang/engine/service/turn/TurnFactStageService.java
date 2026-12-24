@@ -238,7 +238,9 @@ public class TurnFactStageService {
         try {
             LlmRuntimeConfig.Settings settings = llmRuntimeConfig == null ? null : llmRuntimeConfig.current();
             key = settings == null ? null : settings.getApiKey();
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) {
+            // best-effort：取不到 API key 时仍使用通用脱敏规则
+        }
         return LogRedactor.redact(text, key);
     }
 

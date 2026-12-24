@@ -32,7 +32,7 @@ public final class EditorArgUtils {
         Object v = args.containsKey(key) ? args.get(key) : args.get(alt);
         if (v instanceof Number n) return n.intValue();
         if (v != null) {
-            try { return Integer.parseInt(String.valueOf(v).trim()); } catch (Exception ignored) { }
+            try { return Integer.parseInt(String.valueOf(v).trim()); } catch (Exception ignored) { /* 非法数字使用默认值 */ }
         }
         return def;
     }

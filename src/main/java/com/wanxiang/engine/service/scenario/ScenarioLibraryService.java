@@ -162,7 +162,9 @@ public class ScenarioLibraryService {
                     if (name.startsWith(".")) continue;
                     if (packageStore.isRegularFile(d.resolve("public.json"))) characters++;
                 }
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) {
+                log.debug("扫描角色目录失败：{}（{}）", charsDir, ignored.getMessage());
+            }
         }
         Path arcsDir = root.resolve("arcs");
         if (packageStore.isDirectory(arcsDir)) {
@@ -174,9 +176,13 @@ public class ScenarioLibraryService {
                         ArcDef arc = ScenarioPackage.readArc(fileStore, d, om);
                         nodes += arc.getNodes() == null ? 0 : arc.getNodes().size();
                         endings += arc.getEndings() == null ? 0 : arc.getEndings().size();
-                    } catch (Exception ignored) { }
+                    } catch (Exception ignored) {
+                        log.debug("读取支线结构失败：{}（{}）", d.getFileName(), ignored.getMessage());
+                    }
                 }
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) {
+                log.debug("扫描支线目录失败：{}（{}）", arcsDir, ignored.getMessage());
+            }
         }
         return new int[]{characters, arcs, nodes, endings};
     }

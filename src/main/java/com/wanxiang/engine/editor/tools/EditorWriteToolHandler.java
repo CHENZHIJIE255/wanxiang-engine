@@ -15,8 +15,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import lombok.extern.slf4j.Slf4j;
 
 /** 编辑器 Agent 写入/补丁/重命名/删除/回滚/克隆类工具。 */
+@Slf4j
 final class EditorWriteToolHandler {
 
     private final DraftService draftService;
@@ -244,7 +246,9 @@ final class EditorWriteToolHandler {
                 if (!pid.isBlank()) usedIds.add(pid);
                 if (!pj.path("name").asText("").isBlank()) usedNames.add(pj.path("name").asText(""));
                 if (baseId.equals(pid)) baseDir = path.substring(0, path.length() - "/public.json".length());
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) {
+                log.debug("扫描角色卡失败：{}（{}）", path, ignored.getMessage());
+            }
         }
         if (baseDir == null) return ToolOutcome.fail("FILE_NOT_FOUND", "Base character not found: " + baseId, "Call draft_index or list_files to see character ids.");
         if (usedNames.contains(name)) return ToolOutcome.fail("INVALID_ARGUMENT", "Character name already exists: " + name, "Choose a unique character name.");
@@ -330,7 +334,9 @@ final class EditorWriteToolHandler {
                         if (ro.has("subject") && baseId.equals(ro.get("subject").asText())) ro.put("subject", newId);
                     }
                     relOut.append(om.writeValueAsString(rn)).append("\n");
-                } catch (Exception ignored) { }
+                } catch (Exception ignored) {
+                    log.debug("跳过无法解析的关系行：{}", ignored.getMessage());
+                }
             }
             relContent = relOut.toString();
         }
