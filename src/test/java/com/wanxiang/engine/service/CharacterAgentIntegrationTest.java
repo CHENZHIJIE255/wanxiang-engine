@@ -22,6 +22,7 @@ import com.wanxiang.engine.support.TestLlmConfig;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.state.ActorData;
+import com.wanxiang.engine.service.state.SaveStateData;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -949,7 +950,7 @@ class CharacterAgentIntegrationTest {
         assertFalse(Files.exists(secretFile), "导入剧本后旧 current-secrets 不应残留");
         assertFalse(Files.exists(charFile), "导入剧本后旧角色知识派生文件不应残留");
         assertFalse(Files.exists(auditFile), "导入剧本后旧 prompt 审计不应残留");
-        assertEquals(0, StateData.turnNo(save()));
+        assertEquals(0, SaveStateData.of(save()).turnNo());
     }
 
     @Test
@@ -1061,7 +1062,7 @@ class CharacterAgentIntegrationTest {
         Map<String, Object> res = pipeline.rollback(1);
         assertEquals(0, res.get("turnNo"));
         SaveState st = save();
-        assertEquals(0, StateData.turnNo(st));
+        assertEquals(0, SaveStateData.of(st).turnNo());
         assertFalse(st.getData().containsKey("secretExposures"));
         assertFalse(knowledgeService.knowsSecret(contactActor.getId(), secretId, st));
         assertFalse(Files.exists(currentTxt), "回滚到 turn0 后应恢复 reset 后的无暴露状态文件");

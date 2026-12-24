@@ -107,7 +107,7 @@ public class PrivateMessageService {
 
     public void applyAgentOutputs(SaveState st, List<CharacterAgentService.AgentContribution> contributions, int turn) {
         if (st == null) return;
-        List<Map<String, Object>> messages = messageList(st, true);
+        List<Map<String, Object>> messages = SaveStateData.of(st).privateMessages();
         // AI 收件人的 pending 若跨回合仍未回复则过期，避免反复注入；发给主角的私聊不自动过期
         for (Map<String, Object> m : messages) {
             if (!"pending".equals(str(m.get("status")))) continue;
@@ -184,7 +184,7 @@ public class PrivateMessageService {
         if (st == null || actorId == null || actorId.isBlank()) return out;
         List<Map<String, Object>> fromPlayer = new ArrayList<>();
         List<Map<String, Object>> aiOnly = new ArrayList<>();
-        for (Map<String, Object> m : messageList(st, false)) {
+        for (Map<String, Object> m : SaveStateData.of(st).privateMessages()) {
             if (!"pending".equals(str(m.get("status")))) continue;
             if (!actorId.equals(str(m.get("toId")))) continue;
             Map<String, Object> v = new LinkedHashMap<>();
@@ -211,7 +211,7 @@ public class PrivateMessageService {
     public List<Map<String, Object>> sentMessagesFor(SaveState st, String actorId) {
         List<Map<String, Object>> out = new ArrayList<>();
         if (st == null || actorId == null || actorId.isBlank()) return out;
-        for (Map<String, Object> m : messageList(st, false)) {
+        for (Map<String, Object> m : SaveStateData.of(st).privateMessages()) {
             if (!actorId.equals(str(m.get("fromId")))) continue;
             Map<String, Object> v = new LinkedHashMap<>();
             for (String key : List.of("id", "channelId", "fromId", "fromName", "toId", "toName", "text",
@@ -228,7 +228,7 @@ public class PrivateMessageService {
     public Set<String> pendingTargetIds(SaveState st) {
         Set<String> ids = new LinkedHashSet<>();
         if (st == null) return ids;
-        for (Map<String, Object> m : messageList(st, false)) {
+        for (Map<String, Object> m : SaveStateData.of(st).privateMessages()) {
             if ("pending".equals(str(m.get("status"))) && m.get("toId") != null) ids.add(str(m.get("toId")));
         }
         return ids;
@@ -333,7 +333,7 @@ public class PrivateMessageService {
             }
         }
         // 3) 已有私聊线程
-        for (Map<String, Object> m : messageList(st, false)) {
+        for (Map<String, Object> m : SaveStateData.of(st).privateMessages()) {
             if (playerId.equals(str(m.get("fromId")))) {
                 ActorView a = actorReader.find(str(m.get("toId"))).orElse(null);
                 if (a != null) ids.add(a.id());
@@ -404,7 +404,7 @@ public class PrivateMessageService {
         String clean = limit(text, MAX_PLAYER_TEXT_LEN);
         if (clean.isBlank()) throw new IllegalArgumentException("message text is required");
         ensureNoLeak(st, to, clean);
-        List<Map<String, Object>> messages = messageList(st, true);
+        List<Map<String, Object>> messages = SaveStateData.of(st).privateMessages();
         int turn = SaveStateData.of(st).turnNo() + 1;
         for (Map<String, Object> old : messages) {
             if ("pending".equals(str(old.get("status"))) && to.id().equals(str(old.get("fromId")))
@@ -442,7 +442,7 @@ public class PrivateMessageService {
         String playerId = st.getPlayerId() == null ? "" : st.getPlayerId();
         String clean = limit(text, MAX_PLAYER_TEXT_LEN);
         if (clean.isBlank()) throw new IllegalArgumentException("reply text is required");
-        List<Map<String, Object>> messages = messageList(st, true);
+        List<Map<String, Object>> messages = SaveStateData.of(st).privateMessages();
         Map<String, Object> target = null;
         for (Map<String, Object> m : messages) {
             if (messageId != null && messageId.equals(str(m.get("id")))) { target = m; break; }
@@ -491,20 +491,11 @@ public class PrivateMessageService {
 
     // ================= 内部工具 =================
 
-    @SuppressWarnings("unchecked")
-    private List<Map<String, Object>> messageList(SaveState st, boolean create) {
-        Object raw = st.getData().get(KEY);
-        if (raw instanceof List<?> l) {
-            // 直接返回存档内的 live 列表：调用方会 add / 修改消息 map 状态，必须写回同一列表
-            return (List<Map<String, Object>>) l;
-        }
-        List<Map<String, Object>> list = new ArrayList<>();
-        if (create) st.getData().put(KEY, list);
-        return list;
-    }
-
     private void trimMessages(SaveState st, List<Map<String, Object>> messages) {
-        if (messages.size() <= 120) return;
+        if (messages.size() <= 120) {
+            SaveStateData.of(st).privateMessages(messages);
+            return;
+        }
         List<Map<String, Object>> pending = new ArrayList<>();
         List<Map<String, Object>> resolved = new ArrayList<>();
         for (Map<String, Object> m : messages) {
@@ -517,7 +508,7 @@ public class PrivateMessageService {
         if (resolved.size() > keepResolved) resolved = new ArrayList<>(resolved.subList(resolved.size() - keepResolved, resolved.size()));
         kept.addAll(resolved);
         kept.addAll(pending);
-        st.getData().put(KEY, kept);
+        SaveStateData.of(st).privateMessages(kept);
     }
 
     private static int pendingInboxCount(List<Map<String, Object>> messages, String toId) {

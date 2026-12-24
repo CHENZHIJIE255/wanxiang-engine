@@ -10,9 +10,9 @@ import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.read.DefaultActorReader;
 import com.wanxiang.engine.service.PrivateMessageService;
-import com.wanxiang.engine.service.StateData;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
 import com.wanxiang.engine.service.knowledge.ObserverTextSanitizer;
+import com.wanxiang.engine.service.state.SaveStateData;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -96,7 +96,7 @@ class CharacterGoalServiceTest {
         assertEquals(1, proposals.size());
         assertEquals("c_son", proposals.get(0).get("targetId"));
         service.applyAgentOutputs(st, List.of(contribution(mom, proposals, List.of())), 1);
-        Map<String, Object> pending = StateData.map(st, CharacterGoalService.PROPOSALS_KEY);
+        Map<String, Object> pending = SaveStateData.of(st).pendingProposals();
         assertEquals(1, pending.size());
         String pid = String.valueOf(pending.keySet().iterator().next());
         assertTrue(service.pendingProposalTargetIds(st).contains("c_son"));
@@ -128,7 +128,7 @@ class CharacterGoalServiceTest {
         assertEquals(1, updates.size());
         service.applyAgentOutputs(st, List.of(contribution(son, List.of(), updates)), 2);
 
-        Map<String, Object> p = (Map<String, Object>) StateData.map(st, CharacterGoalService.PROPOSALS_KEY).get(pid);
+        Map<String, Object> p = (Map<String, Object>) SaveStateData.of(st).pendingProposals().get(pid);
         assertEquals("conditional", p.get("status"));
         List<Map<String, Object>> goals = service.activeGoals(st, "c_son");
         assertEquals(1, goals.size());
@@ -186,7 +186,7 @@ class CharacterGoalServiceTest {
         service.applyAgentOutputs(st, List.of(contribution(mom, more, List.of())), 3);
         String oldPid = String.valueOf(service.pendingProposalsFor(st, "c_son").get(0).get("id"));
         service.applyAgentOutputs(st, List.of(), 6);
-        Map<String, Object> old = (Map<String, Object>) StateData.map(st, CharacterGoalService.PROPOSALS_KEY).get(oldPid);
+        Map<String, Object> old = (Map<String, Object>) SaveStateData.of(st).pendingProposals().get(oldPid);
         assertEquals("expired", old.get("status"));
         assertTrue(service.pendingProposalsFor(st, "c_son").isEmpty());
     }
@@ -210,14 +210,14 @@ class CharacterGoalServiceTest {
 
         List<Map<String, Object>> proposals = service.sanitizeProposals(st, mom, parsed.influenceProposals());
         service.applyAgentOutputs(st, List.of(contribution(mom, proposals, List.of())), 1);
-        assertEquals(1, StateData.map(st, CharacterGoalService.PROPOSALS_KEY).size());
+        assertEquals(1, SaveStateData.of(st).pendingProposals().size());
         // 同一对角色/同一主题重复提案被拒绝
         List<Map<String, Object>> dup = service.sanitizeProposals(st, mom, parsed.influenceProposals());
         assertTrue(dup.isEmpty());
-        String pid = String.valueOf(StateData.map(st, CharacterGoalService.PROPOSALS_KEY).keySet().iterator().next());
+        String pid = String.valueOf(SaveStateData.of(st).pendingProposals().keySet().iterator().next());
         Map<String, Object> reject = Map.of("proposalId", pid, "decision", "rejected", "reason", "我想留在原学校");
         service.applyAgentOutputs(st, List.of(contribution(son, List.of(), service.sanitizeGoalUpdates(st, son, List.of(reject)))), 2);
-        Map<String, Object> p = (Map<String, Object>) StateData.map(st, CharacterGoalService.PROPOSALS_KEY).get(pid);
+        Map<String, Object> p = (Map<String, Object>) SaveStateData.of(st).pendingProposals().get(pid);
         assertEquals("rejected", p.get("status"));
         assertTrue(service.activeGoals(st, "c_son").isEmpty());
         assertTrue(String.valueOf(st.getData().get(CharacterGoalService.NOTICES_KEY)).contains("拒绝了"));

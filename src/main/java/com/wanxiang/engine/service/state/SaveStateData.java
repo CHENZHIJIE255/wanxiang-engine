@@ -410,6 +410,10 @@ public final class SaveStateData {
         mutableRaw().put("goalNotices", copyStringList(notices));
     }
 
+    public void privateMessages(List<Map<String, Object>> messages) {
+        mutableRaw().put("privateMessages", copyMapList(messages));
+    }
+
     public void sideQuests(Map<String, Object> quests) {
         mutableRaw().put("sideQuests", map(quests));
     }

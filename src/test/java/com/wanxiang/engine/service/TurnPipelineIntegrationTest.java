@@ -178,9 +178,9 @@ class TurnPipelineIntegrationTest {
         assertEquals(true, res.get("rolledBack"));
         assertEquals(1, res.get("turnNo"));
         SaveState st1 = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
-        assertEquals(1, StateData.turnNo(st1));
-        assertTrue(Boolean.TRUE.equals(StateData.map(st1, "flags").get("rollback_flag_1")));
-        assertFalse(StateData.map(st1, "flags").containsKey("rollback_flag_2"));
+        assertEquals(1, SaveStateData.of(st1).turnNo());
+        assertTrue(Boolean.TRUE.equals(SaveStateData.of(st1).flags().get("rollback_flag_1")));
+        assertFalse(SaveStateData.of(st1).flags().containsKey("rollback_flag_2"));
         assertEquals(List.of("第一回合事件"),
                 eventRepo.findAllByOrderByDayDescHourDescMinuteDesc().stream().map(e -> e.getSummary()).toList());
         assertEquals(1, memoryRepo.count());
@@ -190,8 +190,8 @@ class TurnPipelineIntegrationTest {
         Map<String, Object> res0 = pipeline.rollback(1);
         assertEquals(0, res0.get("turnNo"));
         SaveState st0 = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
-        assertEquals(0, StateData.turnNo(st0));
-        assertTrue(StateData.map(st0, "flags").isEmpty());
+        assertEquals(0, SaveStateData.of(st0).turnNo());
+        assertTrue(SaveStateData.of(st0).flags().isEmpty());
         assertEquals(0, eventRepo.count());
         assertEquals(0, memoryRepo.count());
         assertEquals(0, attitudeRepo.count());
@@ -202,8 +202,8 @@ class TurnPipelineIntegrationTest {
         scriptTurn(factResponse(Map.of("time", "+10m", "flags", Map.of("replay_flag", true))), "回滚后重玩。");
         pipeline.run("回滚后行动");
         SaveState replayed = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
-        assertEquals(1, StateData.turnNo(replayed));
-        assertTrue(Boolean.TRUE.equals(StateData.map(replayed, "flags").get("replay_flag")));
+        assertEquals(1, SaveStateData.of(replayed).turnNo());
+        assertTrue(Boolean.TRUE.equals(SaveStateData.of(replayed).flags().get("replay_flag")));
     }
 
     @Test
@@ -287,7 +287,7 @@ class TurnPipelineIntegrationTest {
             d2.put("new_facts", List.of("存档槽分支二"));
             scriptTurn(factResponse(d2), "存档槽第二回合。");
             pipeline.run("第二回合行动");
-            assertEquals(2, StateData.turnNo(saveRepo.findById(TurnPipeline.SLOT).orElseThrow()));
+            assertEquals(2, SaveStateData.of(saveRepo.findById(TurnPipeline.SLOT).orElseThrow()).turnNo());
 
             // 覆盖导入出来的存档槽为当前第 2 回合
             Map<String, Object> overwritten = saveSlotService.overwrite(importedId);
@@ -299,9 +299,9 @@ class TurnPipelineIntegrationTest {
             assertEquals(true, loaded.get("loaded"));
             assertEquals(1, ((Number) loaded.get("turnNo")).intValue());
             SaveState restored = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
-            assertEquals(1, StateData.turnNo(restored));
-            assertTrue(StateData.stringList(restored, "facts").contains("存档槽分支一"));
-            assertFalse(StateData.stringList(restored, "facts").contains("存档槽分支二"));
+            assertEquals(1, SaveStateData.of(restored).turnNo());
+            assertTrue(SaveStateData.of(restored).facts().contains("存档槽分支一"));
+            assertFalse(SaveStateData.of(restored).facts().contains("存档槽分支二"));
             assertEquals(0, ((Number) pipeline.snapshotInfo().get("availableSteps")).intValue());
             assertThrows(IllegalArgumentException.class, () -> saveSlotService.rename(slotId, Map.of("name", "")));
 
@@ -346,7 +346,7 @@ class TurnPipelineIntegrationTest {
             pipeline.run("travel to Codex City");
             SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
             assertEquals("r_cx_city", st.getLocationId());
-            List<String> visited = StateData.stringList(st, "visitedRegions");
+            List<String> visited = SaveStateData.of(st).visitedRegions();
             assertTrue(visited.contains("r_cx_city"));
             assertTrue(visited.contains("r_cx_prov"));
 
@@ -611,7 +611,7 @@ class TurnPipelineIntegrationTest {
                 narrativeResponse("Rewritten draft."), "{\"time\":\"+10m\"}", failReview, "{\"pass\":true}");
         assertThrows(IllegalStateException.class, () -> pipeline.run("act"));
         SaveState saved = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
-        assertEquals(0, StateData.turnNo(saved), "二次审校失败时不得落库回合状态");
+        assertEquals(0, SaveStateData.of(saved).turnNo(), "二次审校失败时不得落库回合状态");
     }
 
     @Test
@@ -620,7 +620,7 @@ class TurnPipelineIntegrationTest {
                 "not-json-review", "{\"pass\":true}");
         assertThrows(IllegalStateException.class, () -> pipeline.run("act"));
         SaveState saved = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
-        assertEquals(0, StateData.turnNo(saved), "任一必需审校组缺失时都必须阻断落库");
+        assertEquals(0, SaveStateData.of(saved).turnNo(), "任一必需审校组缺失时都必须阻断落库");
     }
 
     @Test
@@ -667,7 +667,7 @@ class TurnPipelineIntegrationTest {
                 "not-json-review", "also-not-json-review");
         assertThrows(IllegalStateException.class, () -> pipeline.run("act"));
         SaveState saved = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
-        assertEquals(0, StateData.turnNo(saved), "审校无有效结果时不得跳过审校直接落库");
+        assertEquals(0, SaveStateData.of(saved).turnNo(), "审校无有效结果时不得跳过审校直接落库");
     }
 
     @Test
@@ -1141,7 +1141,7 @@ class TurnPipelineIntegrationTest {
                         "args", Map.of("query", "工具检索测试", "limit", 2)))));
         scriptedLlm.enqueue(toolCall, factResponse(deltas), narrativeResponse("工具查询后的叙事。"), "{\"time\":\"+10m\"}", "{\"pass\":true}");
         pipeline.run("检查历史线索");
-        assertEquals(1, StateData.turnNo(saveRepo.findById(TurnPipeline.SLOT).orElseThrow()));
+        assertEquals(1, SaveStateData.of(saveRepo.findById(TurnPipeline.SLOT).orElseThrow()).turnNo());
         assertTrue(scriptedLlm.prompts().stream().anyMatch(p -> p.contains("GM 工具结果") && p.contains("工具检索测试")),
                 "事实层应收到工具返回的历史事件结果");
         assertTrue(scriptedLlm.prompts().stream().anyMatch(p -> p.contains("工具查询后的叙事") || p.contains("e_tool_test")),

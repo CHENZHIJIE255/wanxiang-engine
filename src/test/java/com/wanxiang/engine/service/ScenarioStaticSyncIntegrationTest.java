@@ -19,6 +19,7 @@ import com.wanxiang.engine.repo.WorldFactRepo;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimeService;
 import com.wanxiang.engine.service.turn.TurnPipeline;
+import com.wanxiang.engine.service.state.SaveStateData;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -247,7 +248,7 @@ class ScenarioStaticSyncIntegrationTest {
 
         // 运行时状态保留
         SaveState after = save();
-        assertEquals(3, StateData.turnNo(after));
+        assertEquals(3, SaveStateData.of(after).turnNo());
         assertEquals("KEEP_RUNTIME", after.getData().get("runtimeMarker"));
         assertEquals("alpha", after.getData().get("scenarioKey"));
         Actor playerAfter = actorRepo.findById(playerId).orElseThrow();

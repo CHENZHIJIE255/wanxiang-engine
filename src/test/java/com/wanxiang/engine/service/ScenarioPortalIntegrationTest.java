@@ -14,6 +14,7 @@ import com.wanxiang.engine.service.turn.TurnPipeline;
 import com.wanxiang.engine.service.turn.TurnSnapshotService;
 import com.wanxiang.engine.support.ScriptedLlm;
 import com.wanxiang.engine.support.TestLlmConfig;
+import com.wanxiang.engine.service.state.SaveStateData;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -159,7 +160,7 @@ class ScenarioPortalIntegrationTest {
 
         // alpha 游玩 1 回合
         playOneTurn("alpha action", "ALPHA_MARKER_FACT");
-        assertTrue(StateData.stringList(save(), "facts").contains("ALPHA_MARKER_FACT"));
+        assertTrue(SaveStateData.of(save()).facts().contains("ALPHA_MARKER_FACT"));
         Path alphaDir = runtimePaths.perScenarioDir("alpha");
         Files.writeString(runtimePaths.secretsDir().resolve("scenario-marker.txt"), "ALPHA_SECRET_FILE", StandardCharsets.UTF_8);
         assertTrue(Files.exists(alphaDir.resolve("audit/prompts/turn-0001.txt")));
@@ -172,9 +173,9 @@ class ScenarioPortalIntegrationTest {
         assertEquals(true, openedBeta.get("fresh"));
         assertEquals("beta", runtimePaths.activeScenarioId());
         SaveState beta0 = save();
-        assertEquals(0, StateData.turnNo(beta0));
+        assertEquals(0, SaveStateData.of(beta0).turnNo());
         assertEquals("Beta Scenario", beta0.getData().get("scenarioName"));
-        assertFalse(StateData.stringList(beta0, "facts").contains("ALPHA_MARKER_FACT"));
+        assertFalse(SaveStateData.of(beta0).facts().contains("ALPHA_MARKER_FACT"));
         Path betaDir = runtimePaths.perScenarioDir("beta");
         assertTrue(Files.exists(betaDir.resolve("snapshots/turn-0000")));
         assertFalse(Files.exists(betaDir.resolve("secrets/scenario-marker.txt")));
@@ -192,8 +193,8 @@ class ScenarioPortalIntegrationTest {
 
         // beta 游玩 1 回合
         playOneTurn("beta action", "BETA_MARKER_FACT");
-        assertTrue(StateData.stringList(save(), "facts").contains("BETA_MARKER_FACT"));
-        assertFalse(StateData.stringList(save(), "facts").contains("ALPHA_MARKER_FACT"));
+        assertTrue(SaveStateData.of(save()).facts().contains("BETA_MARKER_FACT"));
+        assertFalse(SaveStateData.of(save()).facts().contains("ALPHA_MARKER_FACT"));
         Files.writeString(runtimePaths.secretsDir().resolve("scenario-marker.txt"), "BETA_SECRET_FILE", StandardCharsets.UTF_8);
         assertTrue(Files.exists(betaDir.resolve("audit/prompts/turn-0001.txt")));
         assertTrue(Files.readString(betaDir.resolve("audit/prompts/turn-0001.txt")).contains("beta action"));
@@ -219,10 +220,10 @@ class ScenarioPortalIntegrationTest {
         assertEquals(true, openedAlpha.get("restored"));
         assertEquals("alpha", runtimePaths.activeScenarioId());
         SaveState alpha1 = save();
-        assertEquals(1, StateData.turnNo(alpha1));
+        assertEquals(1, SaveStateData.of(alpha1).turnNo());
         assertEquals("Alpha Scenario", alpha1.getData().get("scenarioName"));
-        assertTrue(StateData.stringList(alpha1, "facts").contains("ALPHA_MARKER_FACT"));
-        assertFalse(StateData.stringList(alpha1, "facts").contains("BETA_MARKER_FACT"));
+        assertTrue(SaveStateData.of(alpha1).facts().contains("ALPHA_MARKER_FACT"));
+        assertFalse(SaveStateData.of(alpha1).facts().contains("BETA_MARKER_FACT"));
         assertTrue(Files.readString(alphaDir.resolve("audit/prompts/turn-0001.txt")).contains("alpha action"));
         assertFalse(Files.exists(alphaDir.resolve("audit/prompts/turn-0002.txt")));
         assertEquals("ALPHA_SECRET_FILE", Files.readString(alphaDir.resolve("secrets/scenario-marker.txt")));
@@ -236,14 +237,14 @@ class ScenarioPortalIntegrationTest {
         // 再次点击当前剧本：不重新加载，保持进度
         Map<String, Object> again = runtimeService.openScenario("alpha");
         assertEquals(true, again.get("noop"));
-        assertEquals(1, StateData.turnNo(save()));
+        assertEquals(1, SaveStateData.of(save()).turnNo());
 
         // 打开不存在/非法剧本：报错且不破坏当前活动剧本
         assertThrows(IllegalArgumentException.class, () -> runtimeService.openScenario("no_such_scenario"));
         assertThrows(IllegalArgumentException.class, () -> runtimeService.openScenario("../alpha"));
         assertEquals("alpha", runtimePaths.activeScenarioId());
-        assertEquals(1, StateData.turnNo(save()));
-        assertTrue(StateData.stringList(save(), "facts").contains("ALPHA_MARKER_FACT"));
+        assertEquals(1, SaveStateData.of(save()).turnNo());
+        assertTrue(SaveStateData.of(save()).facts().contains("ALPHA_MARKER_FACT"));
 
         // 非破坏性导入 zip：加入剧本库但不切换、不影响存档；重复导入自动改名
         byte[] zip = archiveService.exportZip("beta");
@@ -255,7 +256,7 @@ class ScenarioPortalIntegrationTest {
         assertNotEquals("beta", importId1);
         assertEquals(true, imp1.get("imported"));
         assertEquals("alpha", runtimePaths.activeScenarioId());
-        assertEquals(1, StateData.turnNo(save()));
+        assertEquals(1, SaveStateData.of(save()).turnNo());
         assertTrue(libraryService.list().stream().anyMatch(m -> importId1.equals(m.get("id"))));
         assertTrue(libraryService.list().stream().anyMatch(m -> importId2.equals(m.get("id"))));
         assertFalse(Files.exists(runtimePaths.perScenarioDir(importId1).resolve("saves/current/save_state.json")));
@@ -263,11 +264,11 @@ class ScenarioPortalIntegrationTest {
         // 打开新导入剧本：新开局 turn0；再切回 alpha 仍恢复第 1 回合
         Map<String, Object> openedImport = runtimeService.openScenario(importId1);
         assertEquals(true, openedImport.get("fresh"));
-        assertEquals(0, StateData.turnNo(save()));
+        assertEquals(0, SaveStateData.of(save()).turnNo());
         assertEquals("Beta Scenario", save().getData().get("scenarioName"));
         Map<String, Object> backAlpha = runtimeService.openScenario("alpha");
         assertEquals(true, backAlpha.get("restored"));
-        assertEquals(1, StateData.turnNo(save()));
-        assertTrue(StateData.stringList(save(), "facts").contains("ALPHA_MARKER_FACT"));
+        assertEquals(1, SaveStateData.of(save()).turnNo());
+        assertTrue(SaveStateData.of(save()).facts().contains("ALPHA_MARKER_FACT"));
     }
 }

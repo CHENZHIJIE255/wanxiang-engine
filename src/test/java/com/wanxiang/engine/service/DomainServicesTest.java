@@ -21,6 +21,7 @@ import com.wanxiang.engine.service.read.DefaultActorReader;
 import com.wanxiang.engine.service.turn.FactValidator;
 import com.wanxiang.engine.service.turn.TurnStateApplier;
 import com.wanxiang.engine.service.state.ActorData;
+import com.wanxiang.engine.service.state.SaveStateData;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -615,13 +616,16 @@ class DomainServicesTest {
         SaveState st = save();
         svc.registerNewActors(om.readTree("[{\"name\":\"TempB\",\"role\":\"guide\"}]"), st);
 
-        Map<String, Object> pst = StateData.map(st, "partyStatus");
+        SaveStateData stateData = SaveStateData.of(st);
+        Map<String, Object> pst = new LinkedHashMap<>(stateData.partyStatus());
         pst.put("TempB", new LinkedHashMap<>(Map.of("mode", "with", "where", "guiding")));
+        stateData.partyStatus(pst);
         st.getData().put("turnNo", 4);
         svc.expireTransientActors(st);
         assertFalse(store.isEmpty());
 
         pst.remove("TempB");
+        stateData.partyStatus(pst);
         svc.expireTransientActors(st);
         assertTrue(store.isEmpty());
     }
