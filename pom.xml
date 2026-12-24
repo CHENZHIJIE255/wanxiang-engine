@@ -17,6 +17,14 @@
   <name>wanxiang-engine</name>
   <description>Wanxiang Engine (万象引擎) - local text TRPG scenario portal and AI narrative engine</description>
 
+  <licenses>
+    <license>
+      <name>Apache License, Version 2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+
   <properties>
     <java.version>17</java.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
