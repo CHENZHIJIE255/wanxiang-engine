@@ -1,10 +1,10 @@
 package com.wanxiang.engine.service.store;
 
-import com.wanxiang.engine.entity.Membership;
-import com.wanxiang.engine.entity.OrgKnowledge;
-import com.wanxiang.engine.entity.Template;
-import com.wanxiang.engine.entity.TextBlock;
-import com.wanxiang.engine.entity.WorldFact;
+import com.wanxiang.engine.domain.content.Membership;
+import com.wanxiang.engine.domain.content.OrgKnowledge;
+import com.wanxiang.engine.domain.content.Template;
+import com.wanxiang.engine.domain.content.TextBlock;
+import com.wanxiang.engine.domain.content.WorldFact;
 
 import java.util.List;
 import java.util.Optional;
@@ -25,6 +25,8 @@ public interface ScenarioContentStore {
     List<Membership> findMembershipsByActorId(String actorId);
 
     Membership saveMembership(Membership membership);
+
+    void deleteMembership(Membership membership);
 
     void deleteAllMemberships();
 

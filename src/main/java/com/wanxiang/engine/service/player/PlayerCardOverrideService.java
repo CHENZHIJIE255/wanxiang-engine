@@ -10,7 +10,7 @@ import com.wanxiang.engine.entity.BeliefLayer;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.OwnerType;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.entity.TextBlock;
+import com.wanxiang.engine.domain.content.TextBlock;
 import com.wanxiang.engine.entity.TruthValue;
 import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.store.BeliefStore;

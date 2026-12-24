@@ -2,7 +2,7 @@ package com.wanxiang.engine.service.player;
 
 import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.domain.actor.Belief;
-import com.wanxiang.engine.entity.TextBlock;
+import com.wanxiang.engine.domain.content.TextBlock;
 import com.wanxiang.engine.service.store.BeliefStore;
 import com.wanxiang.engine.service.store.ScenarioContentStore;
 import com.wanxiang.engine.service.state.ActorData;

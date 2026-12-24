@@ -7,12 +7,11 @@ import com.wanxiang.engine.domain.arc.Arc;
 import com.wanxiang.engine.domain.actor.Belief;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.entity.TextBlock;
+import com.wanxiang.engine.domain.content.TextBlock;
 import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.store.ArcStore;
 import com.wanxiang.engine.service.store.SaveStateStore;
-import com.wanxiang.engine.repo.TextBlockRepo;
-import com.wanxiang.engine.repo.WorldFactRepo;
+import com.wanxiang.engine.service.store.ScenarioContentStore;
 import com.wanxiang.engine.service.character.CharacterInputBuilder;
 import com.wanxiang.engine.service.character.CharacterViewBuilder;
 import com.wanxiang.engine.service.context.ContextBuilder;
@@ -63,10 +62,9 @@ class ContextBuilderTest {
     @Autowired SaveStateStore saveRepo;
     @Autowired ActorStore actorRepo;
     @Autowired ActorReader actorReader;
-    @Autowired TextBlockRepo textBlockRepo;
+    @Autowired ScenarioContentStore contentStore;
     @Autowired ArcStore arcStore;
-    @Autowired WorldFactRepo worldFactRepo;
-    @Autowired KnowledgeService knowledgeService;
+        @Autowired KnowledgeService knowledgeService;
     @Autowired CharacterViewBuilder characterViewBuilder;
     @Autowired CharacterInputBuilder characterInputBuilder;
     @Autowired PlayerReadController playerReadController;
@@ -158,12 +156,12 @@ class ContextBuilderTest {
         String playerName = actorReader.find(playerId).map(ActorView::name).orElse(playerId);
         assertTrue(knowledgeBase.docContent("角色:" + playerId).contains(playerName));
 
-        TextBlock persona = textBlockRepo.findAll().stream()
+        TextBlock persona = contentStore.findAllTextBlocks().stream()
                 .filter(tb -> "persona".equals(tb.getField())).findFirst().orElseThrow();
         Actor personaActor = actorRepo.findById(persona.getOwnerId()).orElseThrow();
         assertTrue(knowledgeBase.docContent(personaActor.getId() + ":persona").contains(personaActor.getName()));
 
-        TextBlock itemDoc = textBlockRepo.findAll().stream()
+        TextBlock itemDoc = contentStore.findAllTextBlocks().stream()
                 .filter(tb -> "lore".equals(tb.getField()) && tb.getOwnerId() != null && tb.getOwnerId().startsWith("i_"))
                 .findFirst().orElseThrow();
         String itemKey = itemDoc.getOwnerId().substring(2);
@@ -470,7 +468,7 @@ class ContextBuilderTest {
     }
 
     @Test void freshImportPreservesWorldFactKeywords() {
-        assertTrue(worldFactRepo.findAll().stream()
+        assertTrue(contentStore.findAllWorldFacts().stream()
                 .anyMatch(f -> f.getLockedUntil() != null && f.getKeywords() != null && !f.getKeywords().isBlank()));
     }
 

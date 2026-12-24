@@ -7,7 +7,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.OwnerType;
-import com.wanxiang.engine.entity.TextBlock;
+import com.wanxiang.engine.domain.content.TextBlock;
 import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.store.ScenarioContentStore;
 import com.wanxiang.engine.service.IdGen;

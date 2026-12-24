@@ -1,13 +1,18 @@
-package com.wanxiang.engine.entity;
+package com.wanxiang.engine.adapter.persistence.entity;
 
+import com.wanxiang.engine.entity.OwnerType;
 import jakarta.persistence.*;
 import lombok.*;
 
-/** 长文本：人物散文、例子、支线起因/真相/场景；Markdown */
+/** text_blocks 表的 JPA 实体；领域模型为 domain.content.TextBlock。 */
 @Entity
 @Table(name = "text_blocks", indexes = @Index(name = "idx_tb_owner", columnList = "ownerType,ownerId"))
-@Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
-public class TextBlock {
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class TextBlockEntity {
 
     @Id
     @Column(length = 16)
@@ -20,7 +25,6 @@ public class TextBlock {
     @Column(length = 16)
     private String ownerId;
 
-    /** persona / examples / secrets / cause / truth / scene */
     @Column(nullable = false, length = 32)
     private String field;
 
@@ -28,6 +32,5 @@ public class TextBlock {
     @Column(nullable = false)
     private String content;
 
-    /** 只给 GM 看（如 secrets） */
     private boolean gmOnly;
 }

@@ -6,6 +6,7 @@ import com.wanxiang.engine.domain.actor.Actor;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.entity.*;
+import com.wanxiang.engine.domain.content.TextBlock;
 import com.wanxiang.engine.domain.actor.Attitude;
 import com.wanxiang.engine.domain.actor.Belief;
 import com.wanxiang.engine.domain.event.EventActor;

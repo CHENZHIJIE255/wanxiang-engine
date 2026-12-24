@@ -8,7 +8,7 @@ import com.wanxiang.engine.domain.arc.Arc;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.domain.event.Event;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.entity.Template;
+import com.wanxiang.engine.domain.content.Template;
 import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.store.ArcStore;
 import com.wanxiang.engine.service.store.ScenarioContentStore;

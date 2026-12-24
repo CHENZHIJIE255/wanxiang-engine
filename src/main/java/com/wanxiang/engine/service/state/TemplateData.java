@@ -1,6 +1,6 @@
 package com.wanxiang.engine.service.state;
 
-import com.wanxiang.engine.entity.Template;
+import com.wanxiang.engine.domain.content.Template;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;

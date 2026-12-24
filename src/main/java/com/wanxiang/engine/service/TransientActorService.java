@@ -5,7 +5,7 @@ import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.entity.Template;
+import com.wanxiang.engine.domain.content.Template;
 import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.store.ScenarioContentStore;
 import com.wanxiang.engine.service.read.ActorReader;

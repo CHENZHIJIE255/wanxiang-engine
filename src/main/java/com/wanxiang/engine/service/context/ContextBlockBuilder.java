@@ -6,6 +6,7 @@ import com.wanxiang.engine.domain.state.SaveState;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.wanxiang.engine.entity.*;
+import com.wanxiang.engine.domain.content.WorldFact;
 import com.wanxiang.engine.domain.arc.Arc;
 import com.wanxiang.engine.domain.arc.ArcNode;
 import com.wanxiang.engine.service.store.ArcStore;

@@ -6,14 +6,12 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.entity.TextBlock;
+import com.wanxiang.engine.domain.content.TextBlock;
 import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.store.ArcStore;
 import com.wanxiang.engine.service.store.BeliefStore;
 import com.wanxiang.engine.service.store.SaveStateStore;
-import com.wanxiang.engine.repo.TemplateRepo;
-import com.wanxiang.engine.repo.TextBlockRepo;
-import com.wanxiang.engine.repo.WorldFactRepo;
+import com.wanxiang.engine.service.store.ScenarioContentStore;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimeService;
 import com.wanxiang.engine.service.turn.TurnPipeline;
@@ -83,9 +81,7 @@ class ScenarioStaticSyncIntegrationTest {
     @Autowired ScenarioRuntimePaths runtimePaths;
     @Autowired SaveStateStore saveRepo;
     @Autowired ActorStore actorRepo;
-    @Autowired WorldFactRepo worldFactRepo;
-    @Autowired TemplateRepo templateRepo;
-    @Autowired TextBlockRepo textBlockRepo;
+    @Autowired ScenarioContentStore contentStore;
     @Autowired ArcStore arcStore;
     @Autowired BeliefStore beliefRepo;
     @Autowired ObjectMapper om;
@@ -251,26 +247,26 @@ class ScenarioStaticSyncIntegrationTest {
         assertEquals("KEEP_ACTOR_RUNTIME", playerAfter.getData().get("runtimeMarker"));
 
         // 模板：删除旧文件 → 数据库删除；更新/新增生效
-        assertTrue(templateRepo.findById(removedTemplateId).isEmpty(), "删除模板文件后应从数据库移除");
-        assertTrue(templateRepo.findById("t_sync_fr").isPresent(), "新增模板应导入数据库");
-        assertEquals("UPDATED_TEMPLATE_DESC", templateRepo.findById(updatedTemplateId).orElseThrow().getData().get("description"));
+        assertTrue(contentStore.findTemplateById(removedTemplateId).isEmpty(), "删除模板文件后应从数据库移除");
+        assertTrue(contentStore.findTemplateById("t_sync_fr").isPresent(), "新增模板应导入数据库");
+        assertEquals("UPDATED_TEMPLATE_DESC", contentStore.findTemplateById(updatedTemplateId).orElseThrow().getData().get("description"));
 
         // 世界事实/地区/文档
-        assertTrue(worldFactRepo.findById(removedFactId).isEmpty());
-        assertEquals("UPDATED_FACT_TEXT", worldFactRepo.findById(updatedFactId).orElseThrow().getText());
-        assertEquals("NEW_SYNC_FACT", worldFactRepo.findById("f_syncnew").orElseThrow().getText());
+        assertTrue(contentStore.findWorldFactById(removedFactId).isEmpty());
+        assertEquals("UPDATED_FACT_TEXT", contentStore.findWorldFactById(updatedFactId).orElseThrow().getText());
+        assertEquals("NEW_SYNC_FACT", contentStore.findWorldFactById("f_syncnew").orElseThrow().getText());
         assertEquals("Updated Region Name", actorRepo.findById(updatedRegionId).orElseThrow().getName());
         assertTrue(actorRepo.findById(removedRegionId).isEmpty());
         assertTrue(actorRepo.findById("r_syncnew").isPresent());
-        assertTrue(textBlockRepo.findByOwnerIdAndField("r_syncnew", "lore").orElseThrow().getContent().contains("NEW_DOC_CONTENT"));
-        assertTrue(textBlockRepo.findByOwnerIdAndField("i_" + removedItemKey, "lore").isEmpty(), "删除文档映射后旧文档应清除");
+        assertTrue(contentStore.findTextBlockByOwnerIdAndField("r_syncnew", "lore").orElseThrow().getContent().contains("NEW_DOC_CONTENT"));
+        assertTrue(contentStore.findTextBlockByOwnerIdAndField("i_" + removedItemKey, "lore").isEmpty(), "删除文档映射后旧文档应清除");
 
         // 角色：更新、新增、删除
         Actor updated = actorRepo.findById(updatedCharId).orElseThrow();
         assertEquals("UPDATED_ROLE", updated.getData().get("role"));
-        assertEquals("UPDATED_PERSONA", textBlockRepo.findByOwnerIdAndField(updatedCharId, "persona").orElseThrow().getContent());
+        assertEquals("UPDATED_PERSONA", contentStore.findTextBlockByOwnerIdAndField(updatedCharId, "persona").orElseThrow().getContent());
         Actor syncNew = actorRepo.findById("c_syncnew").orElseThrow();
-        assertEquals("NEW_PERSONA", textBlockRepo.findByOwnerIdAndField("c_syncnew", "persona").orElseThrow().getContent());
+        assertEquals("NEW_PERSONA", contentStore.findTextBlockByOwnerIdAndField("c_syncnew", "persona").orElseThrow().getContent());
         assertEquals(false, beliefRepo.findByHolderId("c_syncnew").stream()
                 .filter(b -> "FALSIFIABLE_FALSE".equals(b.getText())).findFirst().orElseThrow().isFalsifiable(),
                 "beliefs[].falsifiable=false 必须被加载保留");

@@ -9,7 +9,7 @@ import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.store.BeliefStore;
 import com.wanxiang.engine.service.store.SaveStateStore;
-import com.wanxiang.engine.repo.TextBlockRepo;
+import com.wanxiang.engine.service.store.ScenarioContentStore;
 import com.wanxiang.engine.service.context.ContextBuilder;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
 import com.wanxiang.engine.service.player.PlayerCardOverrideService;
@@ -75,7 +75,7 @@ class PlayerCardServiceTest {
 
     @Autowired PlayerCardService service;
     @Autowired ActorStore actorRepo;
-    @Autowired TextBlockRepo textBlockRepo;
+    @Autowired ScenarioContentStore contentStore;
     @Autowired BeliefStore beliefRepo;
     @Autowired SaveStateStore saveRepo;
     @Autowired TurnPipeline pipeline;
@@ -129,7 +129,7 @@ class PlayerCardServiceTest {
         assertEquals("Custom investigator", player.getData().get("role"));
         assertEquals(List.of("deduction", "lockpicking"), player.getData().get("abilities"));
         assertEquals("Find the truth", service.getCard().get("currentGoal"));
-        assertTrue(textBlockRepo.findByOwnerIdAndField(playerId, "persona").orElseThrow().getContent()
+        assertTrue(contentStore.findTextBlockByOwnerIdAndField(playerId, "persona").orElseThrow().getContent()
                 .contains("Test Protagonist"));
 
         Path charDir;
@@ -357,8 +357,8 @@ class PlayerCardServiceTest {
         List<Belief> savedBeliefs = beliefRepo.findByHolderId(customId);
         assertEquals(1, savedBeliefs.size());
         assertEquals("This world is not my home", savedBeliefs.get(0).getText());
-        assertTrue(textBlockRepo.findByOwnerIdAndField(customId, "examples").orElseThrow().getContent().contains("watches first"));
-        assertTrue(textBlockRepo.findByOwnerIdAndField(customId, "secrets").orElseThrow().getContent().contains("another universe"));
+        assertTrue(contentStore.findTextBlockByOwnerIdAndField(customId, "examples").orElseThrow().getContent().contains("watches first"));
+        assertTrue(contentStore.findTextBlockByOwnerIdAndField(customId, "secrets").orElseThrow().getContent().contains("another universe"));
         SaveState st = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         assertEquals(25, ((Number) ((Map<?, ?>) ((List<?>) st.getData().get("inventory")).get(1)).get("count")).intValue());
 

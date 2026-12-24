@@ -1,10 +1,10 @@
 package com.wanxiang.engine.adapter.persistence;
 
-import com.wanxiang.engine.entity.Membership;
-import com.wanxiang.engine.entity.OrgKnowledge;
-import com.wanxiang.engine.entity.Template;
-import com.wanxiang.engine.entity.TextBlock;
-import com.wanxiang.engine.entity.WorldFact;
+import com.wanxiang.engine.domain.content.Membership;
+import com.wanxiang.engine.domain.content.OrgKnowledge;
+import com.wanxiang.engine.domain.content.Template;
+import com.wanxiang.engine.domain.content.TextBlock;
+import com.wanxiang.engine.domain.content.WorldFact;
 import com.wanxiang.engine.repo.MembershipRepo;
 import com.wanxiang.engine.repo.OrgKnowledgeRepo;
 import com.wanxiang.engine.repo.TemplateRepo;
@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 import java.util.Optional;
 
-/** ScenarioContentStore 的 JPA 适配器。 */
+/** ScenarioContentStore 的 JPA 适配器：五类静态内容均映射为领域模型。 */
 @Component
 @RequiredArgsConstructor
 public class JpaScenarioContentStore implements ScenarioContentStore {
@@ -27,26 +27,32 @@ public class JpaScenarioContentStore implements ScenarioContentStore {
     private final OrgKnowledgeRepo orgKnowledgeRepo;
     private final WorldFactRepo worldFactRepo;
     private final TextBlockRepo textBlockRepo;
+    private final TemplateMapper templateMapper;
+    private final MembershipMapper membershipMapper;
+    private final OrgKnowledgeMapper orgKnowledgeMapper;
+    private final WorldFactMapper worldFactMapper;
+    private final TextBlockMapper textBlockMapper;
 
     @Override
     public Optional<Template> findTemplateById(String id) {
         if (id == null || id.isBlank()) return Optional.empty();
-        return templateRepo.findById(id);
+        return templateRepo.findById(id).map(templateMapper::toDomain);
     }
 
     @Override
     public List<Template> findAllTemplates() {
-        return templateRepo.findAll();
+        return templateRepo.findAll().stream().map(templateMapper::toDomain).toList();
     }
 
     @Override
     public Template saveTemplate(Template template) {
-        return templateRepo.save(template);
+        return templateMapper.toDomain(templateRepo.save(templateMapper.toEntity(template)));
     }
 
     @Override
     public void deleteTemplate(Template template) {
-        templateRepo.delete(template);
+        if (template == null || template.getId() == null) return;
+        templateRepo.findById(template.getId()).ifPresent(templateRepo::delete);
     }
 
     @Override
@@ -57,12 +63,18 @@ public class JpaScenarioContentStore implements ScenarioContentStore {
     @Override
     public List<Membership> findMembershipsByActorId(String actorId) {
         if (actorId == null || actorId.isBlank()) return List.of();
-        return membershipRepo.findByActorId(actorId);
+        return membershipRepo.findByActorId(actorId).stream().map(membershipMapper::toDomain).toList();
     }
 
     @Override
     public Membership saveMembership(Membership membership) {
-        return membershipRepo.save(membership);
+        return membershipMapper.toDomain(membershipRepo.save(membershipMapper.toEntity(membership)));
+    }
+
+    @Override
+    public void deleteMembership(Membership membership) {
+        if (membership == null || membership.getId() == null) return;
+        membershipRepo.findById(membership.getId()).ifPresent(membershipRepo::delete);
     }
 
     @Override
@@ -73,12 +85,13 @@ public class JpaScenarioContentStore implements ScenarioContentStore {
     @Override
     public List<OrgKnowledge> findOrgKnowledgeByOrgIdAndMinClearanceLessThanEqual(String orgId, int clearance) {
         if (orgId == null || orgId.isBlank()) return List.of();
-        return orgKnowledgeRepo.findByOrgIdAndMinClearanceLessThanEqual(orgId, clearance);
+        return orgKnowledgeRepo.findByOrgIdAndMinClearanceLessThanEqual(orgId, clearance)
+                .stream().map(orgKnowledgeMapper::toDomain).toList();
     }
 
     @Override
     public OrgKnowledge saveOrgKnowledge(OrgKnowledge knowledge) {
-        return orgKnowledgeRepo.save(knowledge);
+        return orgKnowledgeMapper.toDomain(orgKnowledgeRepo.save(orgKnowledgeMapper.toEntity(knowledge)));
     }
 
     @Override
@@ -89,22 +102,23 @@ public class JpaScenarioContentStore implements ScenarioContentStore {
     @Override
     public Optional<WorldFact> findWorldFactById(String id) {
         if (id == null || id.isBlank()) return Optional.empty();
-        return worldFactRepo.findById(id);
+        return worldFactRepo.findById(id).map(worldFactMapper::toDomain);
     }
 
     @Override
     public List<WorldFact> findAllWorldFacts() {
-        return worldFactRepo.findAll();
+        return worldFactRepo.findAll().stream().map(worldFactMapper::toDomain).toList();
     }
 
     @Override
     public WorldFact saveWorldFact(WorldFact fact) {
-        return worldFactRepo.save(fact);
+        return worldFactMapper.toDomain(worldFactRepo.save(worldFactMapper.toEntity(fact)));
     }
 
     @Override
     public void deleteWorldFact(WorldFact fact) {
-        worldFactRepo.delete(fact);
+        if (fact == null || fact.getId() == null) return;
+        worldFactRepo.findById(fact.getId()).ifPresent(worldFactRepo::delete);
     }
 
     @Override
@@ -115,22 +129,23 @@ public class JpaScenarioContentStore implements ScenarioContentStore {
     @Override
     public Optional<TextBlock> findTextBlockByOwnerIdAndField(String ownerId, String field) {
         if (ownerId == null || field == null) return Optional.empty();
-        return textBlockRepo.findByOwnerIdAndField(ownerId, field);
+        return textBlockRepo.findByOwnerIdAndField(ownerId, field).map(textBlockMapper::toDomain);
     }
 
     @Override
     public List<TextBlock> findAllTextBlocks() {
-        return textBlockRepo.findAll();
+        return textBlockRepo.findAll().stream().map(textBlockMapper::toDomain).toList();
     }
 
     @Override
     public TextBlock saveTextBlock(TextBlock block) {
-        return textBlockRepo.save(block);
+        return textBlockMapper.toDomain(textBlockRepo.save(textBlockMapper.toEntity(block)));
     }
 
     @Override
     public void deleteTextBlock(TextBlock block) {
-        textBlockRepo.delete(block);
+        if (block == null || block.getId() == null) return;
+        textBlockRepo.findById(block.getId()).ifPresent(textBlockRepo::delete);
     }
 
     @Override

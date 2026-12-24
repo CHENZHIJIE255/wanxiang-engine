@@ -4,7 +4,7 @@ import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.domain.arc.ArcNode;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.entity.WorldFact;
+import com.wanxiang.engine.domain.content.WorldFact;
 import com.wanxiang.engine.service.store.ArcStore;
 import com.wanxiang.engine.service.store.ScenarioContentStore;
 import com.wanxiang.engine.service.read.ActorReader;

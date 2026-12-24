@@ -4,6 +4,11 @@ import com.wanxiang.engine.domain.actor.Actor;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.entity.*;
+import com.wanxiang.engine.domain.content.Template;
+import com.wanxiang.engine.domain.content.Membership;
+import com.wanxiang.engine.domain.content.OrgKnowledge;
+import com.wanxiang.engine.domain.content.TextBlock;
+import com.wanxiang.engine.domain.content.WorldFact;
 import com.wanxiang.engine.scenario.ScenarioFileLimits;
 import com.wanxiang.engine.scenario.ScenarioPackage;
 import com.wanxiang.engine.scenario.TemplateDef;

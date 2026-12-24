@@ -6,24 +6,21 @@ import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.domain.arc.Arc;
 import com.wanxiang.engine.domain.arc.ArcNode;
 import com.wanxiang.engine.domain.actor.Belief;
-import com.wanxiang.engine.entity.Membership;
+import com.wanxiang.engine.domain.content.Membership;
 import com.wanxiang.engine.entity.OwnerType;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.entity.Template;
-import com.wanxiang.engine.entity.TextBlock;
+import com.wanxiang.engine.domain.content.Template;
+import com.wanxiang.engine.domain.content.TextBlock;
 import com.wanxiang.engine.entity.TruthValue;
-import com.wanxiang.engine.entity.WorldFact;
+import com.wanxiang.engine.domain.content.WorldFact;
 import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.store.AttitudeStore;
 import com.wanxiang.engine.service.store.BeliefStore;
 import com.wanxiang.engine.service.store.ArcStore;
 import com.wanxiang.engine.service.store.EventStore;
-import com.wanxiang.engine.repo.MembershipRepo;
 import com.wanxiang.engine.service.store.MemoryStore;
 import com.wanxiang.engine.service.store.SaveStateStore;
-import com.wanxiang.engine.repo.TemplateRepo;
-import com.wanxiang.engine.repo.TextBlockRepo;
-import com.wanxiang.engine.repo.WorldFactRepo;
+import com.wanxiang.engine.service.store.ScenarioContentStore;
 import com.wanxiang.engine.service.context.ContextBuilder;
 import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
@@ -81,7 +78,6 @@ class TurnPipelineIntegrationTest {
     @Autowired SaveStateStore saveRepo;
     @Autowired ActorStore actorRepo;
     @Autowired ArcStore arcStore;
-    @Autowired TemplateRepo templateRepo;
     @Autowired BeliefStore beliefRepo;
     @Autowired AttitudeStore attitudeRepo;
     @Autowired ActorReader actorReader;
@@ -93,9 +89,7 @@ class TurnPipelineIntegrationTest {
     @Autowired SaveSlotService saveSlotService;
     @Autowired ScenarioRuntimeService runtimeService;
     @Autowired ContextBuilder contextBuilder;
-    @Autowired MembershipRepo membershipRepo;
-    @Autowired TextBlockRepo textBlockRepo;
-    @Autowired WorldFactRepo worldFactRepo;
+    @Autowired ScenarioContentStore contentStore;
     @Autowired ObjectMapper om;
 
     private String playerId;
@@ -329,10 +323,10 @@ class TurnPipelineIntegrationTest {
         actorRepo.saveAll(List.of(province, city, unseen, faction));
         Membership membership = Membership.builder().id("m_cx_1").actorId(playerId).orgId("f_cx_guild")
                 .role("Member").clearance(3).sinceDay(1).build();
-        membershipRepo.save(membership);
+        contentStore.saveMembership(membership);
         TextBlock itemDoc = TextBlock.builder().id("tb_cx_item").ownerType(OwnerType.WORLD).ownerId("i_cx_token")
                 .field("lore").gmOnly(false).content("# Codex Token\n\nA token issued by the Codex Guild.").build();
-        textBlockRepo.save(itemDoc);
+        contentStore.saveTextBlock(itemDoc);
         try {
             Map<String, Object> deltas = new LinkedHashMap<>();
             deltas.put("time", "+10m");
@@ -372,8 +366,9 @@ class TurnPipelineIntegrationTest {
             assertTrue(people.stream().anyMatch(p -> Boolean.TRUE.equals(p.get("player"))));
             assertTrue(people.stream().noneMatch(p -> String.valueOf(p).contains("Codex Guild")));
         } finally {
-            membershipRepo.deleteById("m_cx_1");
-            textBlockRepo.deleteById("tb_cx_item");
+            contentStore.findMembershipsByActorId(playerId).stream()
+                    .filter(m -> "m_cx_1".equals(m.getId())).forEach(contentStore::deleteMembership);
+            contentStore.findTextBlockByOwnerIdAndField("i_cx_token", "lore").ifPresent(contentStore::deleteTextBlock);
             actorRepo.delete(faction);
             actorRepo.delete(city);
             actorRepo.delete(province);
@@ -412,7 +407,7 @@ class TurnPipelineIntegrationTest {
 
     @Test
     void tempFollowerUsesTemplateSurvivesWhileWithAndExpiresAfterGone() throws Exception {
-        String templateId = templateRepo.findAll().stream()
+        String templateId = contentStore.findAllTemplates().stream()
                 .filter(t -> Boolean.TRUE.equals(t.getData().get("transientBase")))
                 .map(Template::getId).findFirst().orElseThrow();
 
@@ -623,7 +618,7 @@ class TurnPipelineIntegrationTest {
     void lockedFactGuardNormalizesNarrationAndRewrites() throws Exception {
         WorldFact locked = WorldFact.builder().id("wf_lock_norm").text("Locked truth")
                 .lockedUntil("n_future_lock").keywords("秘密词").build();
-        worldFactRepo.save(locked);
+        contentStore.saveWorldFact(locked);
         try {
             scriptedLlm.enqueue(factResponse(Map.of("time", "+10m")),
                     narrativeResponse("他低声说出秘 密 词。"),
@@ -633,7 +628,7 @@ class TurnPipelineIntegrationTest {
             assertEquals("安全叙事内容。", result.get("narration"));
             assertEquals(6, scriptedLlm.calls(), "锁定事实归一化命中后应触发 narrative_hard_rewrite");
         } finally {
-            worldFactRepo.deleteById("wf_lock_norm");
+            contentStore.findWorldFactById("wf_lock_norm").ifPresent(contentStore::deleteWorldFact);
         }
     }
 
@@ -641,7 +636,7 @@ class TurnPipelineIntegrationTest {
     void lockedFactGuardChecksOptionTexts() throws Exception {
         WorldFact locked = WorldFact.builder().id("wf_lock_opt").text("Locked truth")
                 .lockedUntil("n_future_lock").keywords("禁选项").build();
-        worldFactRepo.save(locked);
+        contentStore.saveWorldFact(locked);
         try {
             String unsafeOptions = om.writeValueAsString(Map.of(
                     "narration", "安全的叙事。",
@@ -653,7 +648,7 @@ class TurnPipelineIntegrationTest {
             assertEquals("选项已重写。", result.get("narration"));
             assertEquals(6, scriptedLlm.calls(), "锁定事实命中选项文本时也应触发硬重写");
         } finally {
-            worldFactRepo.deleteById("wf_lock_opt");
+            contentStore.findWorldFactById("wf_lock_opt").ifPresent(contentStore::deleteWorldFact);
         }
     }
 
