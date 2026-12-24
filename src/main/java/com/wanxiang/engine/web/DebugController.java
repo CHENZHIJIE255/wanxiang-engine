@@ -5,6 +5,7 @@ import com.wanxiang.engine.repo.SaveRepo;
 import com.wanxiang.engine.service.context.ContextBuilder;
 import com.wanxiang.engine.service.knowledge.KnowledgeBase;
 import com.wanxiang.engine.service.turn.TurnPipeline;
+import com.wanxiang.engine.service.state.SaveStateData;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -36,7 +37,7 @@ public class DebugController {
     @GetMapping("/prompts")
     public Map<String, Object> debugPrompts(@RequestParam(required = false) String narration) throws Exception {
         SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow(() -> new IllegalStateException("没有存档"));
-        String last = narration != null ? narration : String.valueOf(st.getData().getOrDefault("lastScene", "（等待本回合叙事）"));
+        String last = narration != null ? narration : SaveStateData.of(st).lastSceneOr("（等待本回合叙事）");
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("gm", contextBuilder.build(st, "（预览输入）"));
         m.put("state", contextBuilder.buildStateInput(st, last, "（预览输入）"));

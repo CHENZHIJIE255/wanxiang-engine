@@ -94,6 +94,11 @@ public final class SaveStateData {
         return v == null ? "" : String.valueOf(v);
     }
 
+    public String lastSceneOr(String fallback) {
+        Object v = raw().get("lastScene");
+        return v == null ? fallback : String.valueOf(v);
+    }
+
     public List<String> facts() {
         return stringList(raw().get("facts"));
     }
@@ -104,6 +109,10 @@ public final class SaveStateData {
 
     public boolean hasParty() {
         return raw().containsKey("party");
+    }
+
+    public boolean hasPartyStatus() {
+        return raw().get("partyStatus") instanceof Map<?, ?>;
     }
 
     public boolean hasInitialInventory() {
@@ -478,6 +487,14 @@ public final class SaveStateData {
 
     public void clearGoalNotices() {
         mutableRaw().remove("goalNotices");
+    }
+
+    public void clearScheduledState() {
+        Map<String, Object> data = mutableRaw();
+        data.remove("scheduledEvents");
+        data.remove("scheduledNotices");
+        data.remove("anchorsFired");
+        data.remove("anchorNotices");
     }
 
     public void summary(String value) {

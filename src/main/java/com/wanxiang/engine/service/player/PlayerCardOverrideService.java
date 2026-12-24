@@ -278,14 +278,14 @@ public class PlayerCardOverrideService {
             changed = true;
         }
         if (original != null) {
-            Object rawParty = st.getData().get("party");
+            List<String> oldParty = stateData.hasParty() ? stateData.party() : null;
             List<String> party = new ArrayList<>(stateData.party());
             boolean hadCustom = party.remove(customId);
             boolean wantParty = "party".equalsIgnoreCase(keep);
             boolean hadOriginal = party.contains(originalId);
             if (wantParty && !hadOriginal) party.add(originalId);
             if (!wantParty && hadOriginal) party.remove(originalId);
-            if (hadCustom || wantParty != hadOriginal || !party.equals(rawParty)) {
+            if (hadCustom || wantParty != hadOriginal || !party.equals(oldParty)) {
                 stateData.party(party);
                 changed = true;
             }

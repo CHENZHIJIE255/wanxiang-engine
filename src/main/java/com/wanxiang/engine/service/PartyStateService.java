@@ -60,8 +60,8 @@ public class PartyStateService {
     /** 合并队友位置/状态：partyStatus: {角色名: {mode: with|away|remote|gone, where: "..."}} */
     public void applyPartyStatus(SaveState st, JsonNode ps) {
         boolean hasPs = ps != null && ps.isObject();
-        if (!hasPs && !(st.getData().get("partyStatus") instanceof Map<?, ?>)) return;
         SaveStateData stateData = SaveStateData.of(st);
+        if (!hasPs && !stateData.hasPartyStatus()) return;
         Map<String, Object> all = new LinkedHashMap<>(stateData.partyStatus());
         purgeInvalidEntries(st, all);
         if (hasPs) applyStatusTo(st, all, ps);

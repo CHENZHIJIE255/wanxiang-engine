@@ -29,7 +29,8 @@ public class EventReactionService {
     private final ObjectMapper om;
 
     public void apply(SaveState st, JsonNode deltas) {
-        if (!(st.getData().get("eventReactions") instanceof List<?> rules) || rules.isEmpty()) return;
+        List<Object> rules = SaveStateData.of(st).eventReactions();
+        if (rules.isEmpty()) return;
         List<String> summaries = new ArrayList<>();
         for (JsonNode ne : deltas.path("newEvents")) {
             String summary = ne.path("summary").asText("");

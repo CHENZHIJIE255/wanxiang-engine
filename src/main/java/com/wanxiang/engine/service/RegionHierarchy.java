@@ -127,8 +127,7 @@ public final class RegionHierarchy {
     public static boolean locationMatches(SaveState st, String token, List<Actor> regions) {
         String tok = token == null ? "" : token.trim();
         if (tok.isEmpty()) return false;
-        String loc = st.getData() != null && st.getData().get("location") != null
-                ? String.valueOf(st.getData().get("location")) : "";
+        String loc = st == null ? "" : SaveStateData.of(st).locationOrDefault("");
         if (!loc.isBlank() && loc.contains(tok)) return true;
         String locId = st.getLocationId() == null ? "" : st.getLocationId().trim();
         if (tok.equals(locId)) return true;

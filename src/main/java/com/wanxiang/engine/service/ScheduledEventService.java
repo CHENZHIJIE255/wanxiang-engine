@@ -156,8 +156,8 @@ public class ScheduledEventService {
         List<String> scheduledNotices = new ArrayList<>(stateData.scheduledNotices());
 
         // 1) 剧本静态时间锚点
-        Object rawAnchors = st.getData().get("anchors");
-        if (rawAnchors instanceof List<?> anchors && !anchors.isEmpty()) {
+        List<Object> anchors = stateData.anchors();
+        if (!anchors.isEmpty()) {
             List<String> fired = new ArrayList<>(stateData.anchorsFired());
             boolean changed = false;
             int idx = 0;
@@ -308,10 +308,7 @@ public class ScheduledEventService {
 
     public void clear(SaveState st) {
         if (st == null) return;
-        st.getData().remove(KEY);
-        st.getData().remove(NOTICES_KEY);
-        st.getData().remove("anchorsFired");
-        st.getData().remove("anchorNotices");
+        SaveStateData.of(st).clearScheduledState();
     }
 
     // ================= 内部工具 =================
