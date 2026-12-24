@@ -1,6 +1,7 @@
 # Wanxiang Engine
 
 [![CI](https://github.com/CHENZHIJIE255/wanxiang-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/CHENZHIJIE255/wanxiang-engine/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/CHENZHIJIE255/wanxiang-engine)](https://github.com/CHENZHIJIE255/wanxiang-engine/releases/latest)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 English | [中文](README.md)
@@ -70,7 +71,7 @@ A local AI tabletop RPG engine. A deterministic rules engine owns world state, c
 
 ### Windows portable package
 
-Download `Wanxiang-Engine-*-Windows.zip` from [Releases](https://github.com/CHENZHIJIE255/wanxiang-engine/releases), extract it, and double-click `run.bat` (or run `scripts\run.ps1`). Open:
+Download the latest `Wanxiang-Engine-*-Windows.zip` from [Releases](https://github.com/CHENZHIJIE255/wanxiang-engine/releases/latest), extract it, and double-click `run.bat` (or run `scripts\run.ps1`). Open:
 
 ```text
 http://localhost:18080
@@ -278,7 +279,7 @@ mvn -q -DskipTests package
 
 ## Contributing
 
-Issues and pull requests are welcome:
+Issues and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first; report security issues privately as described in [SECURITY.md](SECURITY.md) rather than opening a public issue:
 
 - When reporting a problem, include the version, OS, reproduction steps, and relevant logs; redact API keys, real saves, and secret content first
 - Before submitting, run `mvn verify`, and `cd web && npm run test:unit && npm run check:i18n && npm run build`; frontend E2E is available via `cd web && npm run test:e2e`

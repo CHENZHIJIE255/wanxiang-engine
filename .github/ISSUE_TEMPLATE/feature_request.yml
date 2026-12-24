@@ -1,0 +1,56 @@
+name: 功能建议 / Feature Request
+description: 提出改进建议或新功能想法 / Suggest an improvement or new feature
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢建议！请尽量说明使用场景与问题，而不只是功能名称。
+  - type: dropdown
+    id: area
+    attributes:
+      label: 相关模块 / Area
+      options:
+        - 游玩与叙事 / Play & narrative
+        - 剧本编辑器 / Scenario editor
+        - 模型接入与设置 / LLM settings
+        - 存档、快照与回滚 / Saves & rollback
+        - 界面与多语言 / UI & i18n
+        - 文档、部署与打包 / Docs, deployment & packaging
+        - 其他 / Other
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: 想解决的问题 / Problem
+      description: 目前哪里不方便？在什么场景下遇到？
+      placeholder: 我在 ... 时，需要 ...，但现在 ...
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: 建议方案 / Proposed solution
+      description: 你希望它如何工作？
+      placeholder: 如果增加 ...，流程会变成 ...
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 备选方案或现状绕过 / Alternatives or workarounds
+      placeholder: 目前只能 ...；也可以考虑 ...
+  - type: textarea
+    id: context
+    attributes:
+      label: 补充上下文 / Additional context
+      description: 截图、相关剧本类型、参考项目等
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交检查 / Checklist
+      options:
+        - label: 我已搜索现有 Issue，确认没有相同建议
+          required: true

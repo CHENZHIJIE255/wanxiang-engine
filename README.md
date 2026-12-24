@@ -1,6 +1,7 @@
 # 万象引擎（Wanxiang Engine）
 
 [![CI](https://github.com/CHENZHIJIE255/wanxiang-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/CHENZHIJIE255/wanxiang-engine/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/CHENZHIJIE255/wanxiang-engine)](https://github.com/CHENZHIJIE255/wanxiang-engine/releases/latest)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 [English](README.en.md) | 中文
@@ -70,7 +71,7 @@
 
 ### Windows 便携版
 
-从 [Releases](https://github.com/CHENZHIJIE255/wanxiang-engine/releases) 下载 `Wanxiang-Engine-*-Windows.zip`，解压后双击 `run.bat`（或运行 `scripts\run.ps1`），浏览器打开：
+从 [Releases](https://github.com/CHENZHIJIE255/wanxiang-engine/releases/latest) 下载最新 `Wanxiang-Engine-*-Windows.zip`，解压后双击 `run.bat`（或运行 `scripts\run.ps1`），浏览器打开：
 
 ```text
 http://localhost:18080
@@ -287,7 +288,7 @@ mvn -q -DskipTests package
 
 ## 参与贡献
 
-欢迎提交 Issue 和 Pull Request：
+欢迎提交 Issue 和 Pull Request；提交前请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md)，安全漏洞请按 [SECURITY.md](SECURITY.md) 私下报告，不要公开提交：
 
 - 报告问题时请附上版本、操作系统、复现步骤和相关日志（先脱敏，不要贴 API Key、真实存档或秘密内容）
 - 提交前运行 `mvn verify`，以及 `cd web && npm run test:unit && npm run check:i18n && npm run build`；前端 E2E 可用 `cd web && npm run test:e2e`

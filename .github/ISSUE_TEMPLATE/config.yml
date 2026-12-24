@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全漏洞 / Security vulnerability
+    url: https://github.com/CHENZHIJIE255/wanxiang-engine/security/advisories/new
+    about: 请私下报告安全问题，不要在公开 Issue 中披露细节。
+  - name: 下载最新版本 / Latest release
+    url: https://github.com/CHENZHIJIE255/wanxiang-engine/releases/latest
+    about: 下载 Windows 便携版或查看 Release 说明。
