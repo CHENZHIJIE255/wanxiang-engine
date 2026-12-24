@@ -2,10 +2,10 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useMessage } from 'naive-ui'
-import { NButton, NAlert, NSpin, NTag } from 'naive-ui'
+import { NButton, NAlert, NSpin, NTag, NPopconfirm } from 'naive-ui'
 import {
   LibraryBig, RefreshCw, Upload, Download, Play, BookOpen,
-  Map, Users, GitBranch, Flag, Clock3, Sparkles, Feather, KeyRound
+  Map, Users, GitBranch, Flag, Clock3, Sparkles, Feather, KeyRound, Trash2
 } from 'lucide-vue-next'
 import LanguageSwitch from './LanguageSwitch.vue'
 import { api } from '../api'
@@ -19,6 +19,7 @@ const health = ref(null)
 const llmSettings = ref(null)
 const loading = ref(false)
 const openingId = ref('')
+const deletingId = ref('')
 const importing = ref(false)
 const notice = ref({ kind: '', text: '' })
 const fileInput = ref(null)
@@ -83,6 +84,26 @@ async function openScenario(s) {
     message.error(e.message)
   } finally {
     if (openingId.value === s.id) openingId.value = ''
+  }
+}
+
+function explainActiveDelete(s) {
+  notice.value = { kind: 'info', text: t('portal.deleteActiveHint') }
+}
+
+async function deleteScenario(s) {
+  if (!s || deletingId.value) return
+  deletingId.value = s.id
+  notice.value = { kind: '', text: '' }
+  try {
+    const d = await api(`/api/scenarios/${encodeURIComponent(s.id)}`, { method: 'DELETE' })
+    await loadPortal()
+    notice.value = { kind: 'success', text: t('portal.deleteSuccess', { name: d?.scenario || scenarioName(s) }) }
+  } catch (e) {
+    notice.value = { kind: 'error', text: t('portal.deleteError', { msg: e.message }) }
+    message.error(e.message)
+  } finally {
+    deletingId.value = ''
   }
 }
 
@@ -273,6 +294,28 @@ onMounted(() => {
             <a class="ghost-link small" :href="`/api/scenarios/${encodeURIComponent(s.id)}/export`" download>
               <Download :size="13" /> {{ t('portal.exportZip') }}
             </a>
+            <NPopconfirm
+              v-if="!s.active"
+              :positive-text="t('portal.deleteConfirm')"
+              :negative-text="t('common.cancel')"
+              @positive-click="deleteScenario(s)"
+            >
+              <template #trigger>
+                <button class="ghost-link small danger" type="button" :disabled="deletingId === s.id">
+                  <Trash2 :size="13" /> {{ deletingId === s.id ? t('portal.deleting') : t('portal.delete') }}
+                </button>
+              </template>
+              {{ t('portal.deleteConfirmText', { name: scenarioName(s) }) }}
+            </NPopconfirm>
+            <button
+              v-else
+              class="ghost-link small danger"
+              type="button"
+              :title="t('portal.deleteActiveHint')"
+              @click="explainActiveDelete(s)"
+            >
+              <Trash2 :size="13" /> {{ t('portal.delete') }}
+            </button>
           </div>
         </article>
       </div>

@@ -46,7 +46,14 @@ export default {
     "importedKeep": "Imported \"{name}\" into the library (ID: {id}). The active scenario did not change.",
     "importedClick": "Imported \"{name}\" into the library (ID: {id}). Click its card to enter.",
     "importError": "Import failed: {msg}",
-    "unnamed": "Unnamed Scenario"
+    "unnamed": "Unnamed Scenario",
+    "delete": "Delete",
+    "deleting": "Deleting…",
+    "deleteConfirm": "Delete",
+    "deleteConfirmText": "Delete scenario \"{name}\"? Its folder and isolated runtime saves, snapshots and secret records will also be removed permanently.",
+    "deleteSuccess": "Deleted scenario \"{name}\".",
+    "deleteError": "Failed to delete scenario: {msg}",
+    "deleteActiveHint": "The active scenario cannot be deleted directly. Open another scenario first."
   },
   "play": {
     "defaultTitle": "Wanxiang Engine",

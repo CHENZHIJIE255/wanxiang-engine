@@ -134,6 +134,44 @@ public class ScenarioArchiveService {
         }
     }
 
+    /**
+     * 删除剧本库中的非活动剧本：同时删除剧本目录与独立运行时目录（存档/快照/秘密/审计/override）。
+     * 活动剧本禁止删除，避免破坏数据库活动剧本归属与存档；需先在门户切换到其他剧本。
+     */
+    public Map<String, Object> deleteScenario(String id) throws Exception {
+        if (id == null || id.isBlank()) throw new IllegalArgumentException("Scenario ID is required");
+        String targetId = runtimePaths.requireSafeId(id);
+        if (runtimePaths.isPreviewRuntimeId(targetId)) {
+            throw new IllegalArgumentException("Cannot delete a preview runtime: " + id);
+        }
+        if (targetId.equals(runtimePaths.activeScenarioId())) {
+            throw new IllegalArgumentException("Cannot delete the active scenario; open another scenario first");
+        }
+        return coordinator.withTurnLock(() -> {
+            if (targetId.equals(runtimePaths.activeScenarioId())) {
+                throw new IllegalArgumentException("Cannot delete the active scenario; open another scenario first");
+            }
+            Path dir = runtimePaths.scenarioDir(targetId);
+            if (!packageStore.isRegularFile(dir.resolve("scenario.json"))) {
+                throw new IllegalArgumentException("Scenario does not exist: " + id);
+            }
+            String name = targetId;
+            try {
+                ScenarioManifest manifest = ScenarioPackage.readManifest(fileStore, dir, om);
+                if (manifest.getName() != null && !manifest.getName().isBlank()) name = manifest.getName();
+            } catch (Exception ignored) { }
+            packageStore.deleteTree(dir);
+            Path runtimeDir = runtimePaths.perScenarioDir(targetId);
+            if (fileStore.exists(runtimeDir)) fileStore.deleteTree(runtimeDir);
+            Map<String, Object> res = new LinkedHashMap<>();
+            res.put("deleted", true);
+            res.put("id", targetId);
+            res.put("scenario", name);
+            log.info("剧本已删除：{}（{}）", targetId, name);
+            return res;
+        });
+    }
+
     /** 旧接口兼容：把 zip 替换当前活动剧本目录，并重置该剧本存档与运行时文件 */
     public Map<String, Object> importZip(byte[] bytes) throws Exception {
         if (bytes == null || bytes.length == 0) throw new IllegalArgumentException("Uploaded zip is empty");

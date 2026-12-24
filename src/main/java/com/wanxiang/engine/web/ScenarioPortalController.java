@@ -8,6 +8,7 @@ import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -21,7 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** 多剧本门户：剧本列表、进入/切换、导入新剧本、导出指定剧本 */
+/** 多剧本门户：剧本列表、进入/切换、导入新剧本、导出与删除指定剧本 */
 @RestController
 @RequestMapping("/api/scenarios")
 @RequiredArgsConstructor
@@ -56,6 +57,12 @@ public class ScenarioPortalController {
     public Map<String, Object> importNew(@RequestParam("file") MultipartFile file) throws Exception {
         if (file == null || file.isEmpty()) throw new IllegalArgumentException("Please choose a zip file to import");
         return archiveService.importAsNew(file.getBytes());
+    }
+
+    /** 删除剧本库中的非活动剧本（含其独立运行时存档/快照/秘密/审计目录） */
+    @DeleteMapping("/{id}")
+    public Map<String, Object> delete(@PathVariable String id) throws Exception {
+        return archiveService.deleteScenario(id);
     }
 
     /** 导出剧本库中的指定剧本 */

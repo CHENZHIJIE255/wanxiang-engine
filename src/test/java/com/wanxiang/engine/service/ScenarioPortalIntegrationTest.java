@@ -270,5 +270,20 @@ class ScenarioPortalIntegrationTest {
         assertEquals(true, backAlpha.get("restored"));
         assertEquals(1, SaveStateData.of(save()).turnNo());
         assertTrue(SaveStateData.of(save()).facts().contains("ALPHA_MARKER_FACT"));
+
+        // 删除非活动剧本：静态目录与独立运行时目录一并移除，不影响当前活动剧本
+        assertThrows(IllegalArgumentException.class, () -> archiveService.deleteScenario("alpha"));
+        assertThrows(IllegalArgumentException.class, () -> archiveService.deleteScenario("no_such_scenario"));
+        assertThrows(IllegalArgumentException.class, () -> archiveService.deleteScenario("../alpha"));
+        Map<String, Object> deleted = archiveService.deleteScenario("beta");
+        assertEquals(true, deleted.get("deleted"));
+        assertEquals("beta", deleted.get("id"));
+        assertEquals("Beta Scenario", deleted.get("scenario"));
+        assertTrue(libraryService.list().stream().noneMatch(m -> "beta".equals(m.get("id"))));
+        assertFalse(Files.exists(libraryRoot.resolve("beta")));
+        assertFalse(Files.exists(runtimePaths.perScenarioDir("beta")));
+        assertEquals("alpha", runtimePaths.activeScenarioId());
+        assertEquals(1, SaveStateData.of(save()).turnNo());
+        assertThrows(IllegalArgumentException.class, () -> archiveService.deleteScenario("beta"));
     }
 }

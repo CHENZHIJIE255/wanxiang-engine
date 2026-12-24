@@ -101,6 +101,7 @@ public class ApiInfoService {
             add(map, "POST /api/scenarios/{id}/open", "进入/切换剧本：保存当前进度并加载目标剧本（恢复各自存档）");
             add(map, "POST /api/scenarios/import", "导入新剧本 zip 到剧本库（multipart 字段 file，不切换当前剧本）");
             add(map, "GET /api/scenarios/{id}/export", "导出剧本库中的指定剧本为 zip");
+            add(map, "DELETE /api/scenarios/{id}", "删除剧本库中的非活动剧本及其独立运行时数据（活动剧本需先切换）");
             add(map, "GET /api/scenario/export", "导出当前剧本为 zip");
             add(map, "POST /api/scenario/import", "兼容旧接口：导入剧本 zip 并替换当前剧本（会清空当前剧本存档）");
             add(map, "GET /api/player-card", "读取主角卡（开局自定义表单）");

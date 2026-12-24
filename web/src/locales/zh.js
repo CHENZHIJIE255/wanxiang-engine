@@ -46,7 +46,14 @@ export default {
     "importedKeep": "已导入「{name}」到剧本库（ID: {id}），当前活动剧本未改变。",
     "importedClick": "已导入「{name}」到剧本库（ID: {id}），点击卡片即可进入。",
     "importError": "导入失败：{msg}",
-    "unnamed": "未命名剧本"
+    "unnamed": "未命名剧本",
+    "delete": "删除",
+    "deleting": "删除中…",
+    "deleteConfirm": "确认删除",
+    "deleteConfirmText": "确定删除剧本「{name}」吗？该剧本的目录与独立运行时存档、快照、秘密记录将一并删除，且不可恢复。",
+    "deleteSuccess": "已删除剧本「{name}」。",
+    "deleteError": "删除剧本失败：{msg}",
+    "deleteActiveHint": "当前运行中的剧本不能直接删除，请先进入其他剧本"
   },
   "play": {
     "defaultTitle": "万象引擎",
