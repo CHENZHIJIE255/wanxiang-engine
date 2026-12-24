@@ -1,4 +1,5 @@
 target/
+runtime/
 data/
 config/application.yml
 config/llm-settings.json

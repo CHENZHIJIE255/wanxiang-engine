@@ -7,6 +7,8 @@ PORT="${PORT:-18080}"
 BUILD_WEB="${BUILD_WEB:-1}"
 export PORT
 JAR="target/wanxiang-engine-0.1.0.jar"
+RUN_JAR="${WANXIANG_RUN_JAR:-runtime/wanxiang-engine-0.1.0.jar}"
+export WANXIANG_RUN_JAR="$RUN_JAR"
 LOG="${WANXIANG_LOG:-/tmp/wanxiang-run.log}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 BACKUP_DIR="backups/$STAMP"
@@ -51,11 +53,17 @@ wait_health() {
 restore_backup() {
   echo "部署失败，尝试恢复旧版本..." >&2
   stop_port
-  if [ ! -f "$BACKUP_DIR/wanxiang-engine-old.jar" ] && [ ! -d "$BACKUP_DIR/data" ]; then
+  if [ ! -f "$BACKUP_DIR/wanxiang-engine-old.jar" ] && [ ! -f "$BACKUP_DIR/wanxiang-engine-running-old.jar" ] && [ ! -d "$BACKUP_DIR/data" ]; then
     echo "没有可用备份，无法自动恢复" >&2
     return 0
   fi
   if [ -f "$BACKUP_DIR/wanxiang-engine-old.jar" ]; then cp -a "$BACKUP_DIR/wanxiang-engine-old.jar" "$JAR"; fi
+  mkdir -p "$(dirname "$RUN_JAR")"
+  if [ -f "$BACKUP_DIR/wanxiang-engine-running-old.jar" ]; then
+    cp -a "$BACKUP_DIR/wanxiang-engine-running-old.jar" "$RUN_JAR"
+  elif [ -f "$BACKUP_DIR/wanxiang-engine-old.jar" ]; then
+    cp -a "$BACKUP_DIR/wanxiang-engine-old.jar" "$RUN_JAR"
+  fi
   if [ -d "$BACKUP_DIR/data" ]; then rm -rf data && cp -a "$BACKUP_DIR/data" data; fi
   start_service || true
   if wait_health; then echo "已恢复旧版本并通过健康检查" >&2; else echo "恢复后健康检查仍失败，请人工检查 $LOG" >&2; fi
@@ -66,6 +74,7 @@ stop_port
 mkdir -p "$BACKUP_DIR"
 if [ -d data ]; then cp -a data "$BACKUP_DIR/data"; fi
 if [ -f "$JAR" ]; then cp -a "$JAR" "$BACKUP_DIR/wanxiang-engine-old.jar"; fi
+if [ -f "$RUN_JAR" ]; then cp -a "$RUN_JAR" "$BACKUP_DIR/wanxiang-engine-running-old.jar"; fi
 echo "备份已保存：$BACKUP_DIR"
 
 if [ "$BUILD_WEB" != "0" ] && [ -f web/package.json ]; then
@@ -88,6 +97,14 @@ fi
 
 if ! mvn -q -DskipTests package; then
   echo "打包失败" >&2
+  restore_backup
+  exit 1
+fi
+
+echo "复制可运行 jar 到稳定路径：$RUN_JAR"
+mkdir -p "$(dirname "$RUN_JAR")"
+if ! cp -f "$JAR" "$RUN_JAR"; then
+  echo "复制 jar 失败" >&2
   restore_backup
   exit 1
 fi
