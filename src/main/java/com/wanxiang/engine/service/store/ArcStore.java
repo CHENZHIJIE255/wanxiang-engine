@@ -1,8 +1,8 @@
 package com.wanxiang.engine.service.store;
 
-import com.wanxiang.engine.entity.Arc;
-import com.wanxiang.engine.entity.ArcClue;
-import com.wanxiang.engine.entity.ArcNode;
+import com.wanxiang.engine.domain.arc.Arc;
+import com.wanxiang.engine.domain.arc.ArcClue;
+import com.wanxiang.engine.domain.arc.ArcNode;
 
 import java.util.List;
 import java.util.Optional;

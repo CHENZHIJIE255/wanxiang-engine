@@ -3,7 +3,7 @@ package com.wanxiang.engine.service.turn;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.ai.LlmRuntimeConfig;
-import com.wanxiang.engine.entity.ArcNode;
+import com.wanxiang.engine.domain.arc.ArcNode;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.WorldFact;
 import com.wanxiang.engine.service.store.ArcStore;

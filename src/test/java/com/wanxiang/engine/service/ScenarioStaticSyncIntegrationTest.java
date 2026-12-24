@@ -8,9 +8,7 @@ import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.TextBlock;
 import com.wanxiang.engine.service.store.ActorStore;
-import com.wanxiang.engine.repo.ArcClueRepo;
-import com.wanxiang.engine.repo.ArcNodeRepo;
-import com.wanxiang.engine.repo.ArcRepo;
+import com.wanxiang.engine.service.store.ArcStore;
 import com.wanxiang.engine.repo.BeliefRepo;
 import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.repo.TemplateRepo;
@@ -88,9 +86,7 @@ class ScenarioStaticSyncIntegrationTest {
     @Autowired WorldFactRepo worldFactRepo;
     @Autowired TemplateRepo templateRepo;
     @Autowired TextBlockRepo textBlockRepo;
-    @Autowired ArcRepo arcRepo;
-    @Autowired ArcNodeRepo arcNodeRepo;
-    @Autowired ArcClueRepo arcClueRepo;
+    @Autowired ArcStore arcStore;
     @Autowired BeliefRepo beliefRepo;
     @Autowired ObjectMapper om;
 
@@ -237,9 +233,9 @@ class ScenarioStaticSyncIntegrationTest {
         newClue.put("content", "SYNC_NEW_CLUE");
         om.writerWithDefaultPrettyPrinter().writeValue(arcDir.resolve("arc.json").toFile(), arc);
 
-        var existingClue = arcClueRepo.findById(existingClueId).orElseThrow();
+        var existingClue = arcStore.findClueById(existingClueId).orElseThrow();
         existingClue.setUnlocked(true);
-        arcClueRepo.save(existingClue);
+        arcStore.saveClue(existingClue);
 
         // 切到 beta（保存 alpha 旧存档包），再切回 alpha（旧存档包恢复 → 用最新静态文件覆盖）
         runtimeService.openScenario("beta");
@@ -285,13 +281,13 @@ class ScenarioStaticSyncIntegrationTest {
         assertTrue(beliefRepo.findByHolderId(removedCharId).isEmpty(), "被移除角色的运行时信念/孤儿记录应清理");
 
         // 支线：节点/线索/标题更新，运行时解锁状态保留
-        assertEquals("UPDATED_ARC_TITLE", arcRepo.findById(arc.path("id").asText()).orElseThrow().getTitle());
-        assertEquals("UPDATED_SCENE", arcNodeRepo.findById(firstNodeId).orElseThrow().getScene());
-        assertTrue(arcNodeRepo.findById("n_syncnew").isPresent());
-        assertTrue(arcClueRepo.findById("cl_syncnew").isPresent());
-        assertFalse(arcClueRepo.findById("cl_syncnew").orElseThrow().isUnlocked());
-        assertTrue(arcClueRepo.findById(removedClueId).isEmpty());
-        assertTrue(arcClueRepo.findById(existingClueId).orElseThrow().isUnlocked(), "已解锁线索的运行时状态应保留");
+        assertEquals("UPDATED_ARC_TITLE", arcStore.findArcById(arc.path("id").asText()).orElseThrow().getTitle());
+        assertEquals("UPDATED_SCENE", arcStore.findNodeById(firstNodeId).orElseThrow().getScene());
+        assertTrue(arcStore.findNodeById("n_syncnew").isPresent());
+        assertTrue(arcStore.findClueById("cl_syncnew").isPresent());
+        assertFalse(arcStore.findClueById("cl_syncnew").orElseThrow().isUnlocked());
+        assertTrue(arcStore.findClueById(removedClueId).isEmpty());
+        assertTrue(arcStore.findClueById(existingClueId).orElseThrow().isUnlocked(), "已解锁线索的运行时状态应保留");
     }
 
     private static void deleteTree(Path path) throws Exception {

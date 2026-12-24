@@ -1,6 +1,6 @@
 package com.wanxiang.engine.service.state;
 
-import com.wanxiang.engine.entity.Arc;
+import com.wanxiang.engine.domain.arc.Arc;
 
 import java.util.ArrayList;
 import java.util.List;

@@ -1,8 +1,8 @@
 package com.wanxiang.engine.service.turn;
 
 import com.wanxiang.engine.domain.actor.Actor;
-import com.wanxiang.engine.entity.Arc;
-import com.wanxiang.engine.entity.ArcClue;
+import com.wanxiang.engine.domain.arc.Arc;
+import com.wanxiang.engine.domain.arc.ArcClue;
 import com.wanxiang.engine.entity.Attitude;
 import com.wanxiang.engine.entity.Belief;
 import com.wanxiang.engine.domain.event.Event;

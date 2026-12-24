@@ -3,13 +3,13 @@ package com.wanxiang.engine.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
-import com.wanxiang.engine.entity.Arc;
+import com.wanxiang.engine.domain.arc.Arc;
 import com.wanxiang.engine.entity.Belief;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.TextBlock;
 import com.wanxiang.engine.service.store.ActorStore;
-import com.wanxiang.engine.repo.ArcRepo;
+import com.wanxiang.engine.service.store.ArcStore;
 import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.repo.TextBlockRepo;
 import com.wanxiang.engine.repo.WorldFactRepo;
@@ -64,7 +64,7 @@ class ContextBuilderTest {
     @Autowired ActorStore actorRepo;
     @Autowired ActorReader actorReader;
     @Autowired TextBlockRepo textBlockRepo;
-    @Autowired ArcRepo arcRepo;
+    @Autowired ArcStore arcStore;
     @Autowired WorldFactRepo worldFactRepo;
     @Autowired KnowledgeService knowledgeService;
     @Autowired CharacterViewBuilder characterViewBuilder;
@@ -444,7 +444,7 @@ class ContextBuilderTest {
     @Test void factContextIncludesKeyFlagHints() throws Exception {
         SaveState st = save();
         String arcId = String.valueOf(st.getData().get("activeArc"));
-        Arc arc = arcRepo.findById(arcId).orElseThrow();
+        Arc arc = arcStore.findArcById(arcId).orElseThrow();
         String flagKey = null;
         if (arc.getData().get("endings") instanceof List<?> endings) {
             outer:

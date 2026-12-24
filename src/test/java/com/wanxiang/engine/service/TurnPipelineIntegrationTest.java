@@ -3,8 +3,8 @@ package com.wanxiang.engine.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
-import com.wanxiang.engine.entity.Arc;
-import com.wanxiang.engine.entity.ArcNode;
+import com.wanxiang.engine.domain.arc.Arc;
+import com.wanxiang.engine.domain.arc.ArcNode;
 import com.wanxiang.engine.entity.Belief;
 import com.wanxiang.engine.entity.Membership;
 import com.wanxiang.engine.entity.OwnerType;
@@ -14,8 +14,7 @@ import com.wanxiang.engine.entity.TextBlock;
 import com.wanxiang.engine.entity.TruthValue;
 import com.wanxiang.engine.entity.WorldFact;
 import com.wanxiang.engine.service.store.ActorStore;
-import com.wanxiang.engine.repo.ArcNodeRepo;
-import com.wanxiang.engine.repo.ArcRepo;
+import com.wanxiang.engine.service.store.ArcStore;
 import com.wanxiang.engine.repo.AttitudeRepo;
 import com.wanxiang.engine.repo.BeliefRepo;
 import com.wanxiang.engine.service.store.EventStore;
@@ -81,8 +80,7 @@ class TurnPipelineIntegrationTest {
     @Autowired ScriptedLlm scriptedLlm;
     @Autowired SaveStateStore saveRepo;
     @Autowired ActorStore actorRepo;
-    @Autowired ArcNodeRepo arcNodeRepo;
-    @Autowired ArcRepo arcRepo;
+    @Autowired ArcStore arcStore;
     @Autowired TemplateRepo templateRepo;
     @Autowired BeliefRepo beliefRepo;
     @Autowired AttitudeRepo attitudeRepo;
@@ -214,10 +212,10 @@ class TurnPipelineIntegrationTest {
         SaveState st = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         Actor player = actorRepo.findById(st.getPlayerId()).orElseThrow();
         assertTrue(player.getData().containsKey("publicInfo"), "v3 快照恢复后必须同步回角色静态信息");
-        Arc arc = arcRepo.findById(SaveStateData.of(st).activeArc()).orElseThrow();
+        Arc arc = arcStore.findArcById(SaveStateData.of(st).activeArc()).orElseThrow();
         assertFalse(arc.getTitle().isBlank(), "v3 快照恢复后必须同步回支线静态标题");
         assertNotNull(arc.getData().get("endings"), "v3 快照恢复后必须同步回支线结局配置");
-        assertFalse(arcNodeRepo.findByArcIdOrderByOrdAsc(arc.getId()).isEmpty(), "静态支线节点应按当前剧本重建");
+        assertFalse(arcStore.findNodesByArcIdOrderByOrdAsc(arc.getId()).isEmpty(), "静态支线节点应按当前剧本重建");
 
         scriptTurn(factResponse(Map.of("time", "+10m")), "Narration after v3 restore.");
         Map<String, Object> next = pipeline.run("continue after rollback");
@@ -726,13 +724,13 @@ class TurnPipelineIntegrationTest {
     void nodeAdvancesWhenConfiguredAdvanceFlagIsSet() throws Exception {
         SaveState st = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         String arcId = String.valueOf(st.getData().get("activeArc"));
-        ArcNode first = arcNodeRepo.findByArcIdOrderByOrdAsc(arcId).get(0);
+        ArcNode first = arcStore.findNodesByArcIdOrderByOrdAsc(arcId).get(0);
         Map<String, Object> original = first.getTrigger() == null ? new LinkedHashMap<>() : new LinkedHashMap<>(first.getTrigger());
         Map<String, Object> modified = new LinkedHashMap<>(original);
         String flag = "node_advance_test_flag";
         modified.put("advanceAnyFlags", List.of(flag));
         first.setTrigger(modified);
-        arcNodeRepo.save(first);
+        arcStore.saveNode(first);
         try {
             Map<String, Object> deltas = new LinkedHashMap<>();
             deltas.put("time", "+10m");
@@ -746,7 +744,7 @@ class TurnPipelineIntegrationTest {
                     "advanceAnyFlags 命中时应自动推进节点，不依赖模型手写 advance=true");
         } finally {
             first.setTrigger(original);
-            arcNodeRepo.save(first);
+            arcStore.saveNode(first);
             pipeline.reset();
         }
     }
@@ -755,12 +753,12 @@ class TurnPipelineIntegrationTest {
     void nodeAdvanceKeywordIgnoresNegatedUsage() throws Exception {
         SaveState st = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         String arcId = String.valueOf(st.getData().get("activeArc"));
-        ArcNode first = arcNodeRepo.findByArcIdOrderByOrdAsc(arcId).get(0);
+        ArcNode first = arcStore.findNodesByArcIdOrderByOrdAsc(arcId).get(0);
         Map<String, Object> original = first.getTrigger() == null ? new LinkedHashMap<>() : new LinkedHashMap<>(first.getTrigger());
         Map<String, Object> modified = new LinkedHashMap<>(original);
         modified.put("advanceAnyKeywords", List.of("开枪"));
         first.setTrigger(modified);
-        arcNodeRepo.save(first);
+        arcStore.saveNode(first);
         try {
             scriptedLlm.enqueue(factResponse(Map.of("time", "+10m")), narrativeResponse("他压着枪，没有开枪，只是继续等待。"),
                     "{\"time\":\"+10m\"}", "{\"pass\":true}");
@@ -775,7 +773,7 @@ class TurnPipelineIntegrationTest {
                     .getData().get("nodeOrd")).intValue());
         } finally {
             first.setTrigger(original);
-            arcNodeRepo.save(first);
+            arcStore.saveNode(first);
             pipeline.reset();
         }
     }

@@ -1,4 +1,4 @@
-package com.wanxiang.engine.entity;
+package com.wanxiang.engine.adapter.persistence.entity;
 
 import com.wanxiang.engine.convert.JsonMapConverter;
 import jakarta.persistence.*;
@@ -7,11 +7,15 @@ import lombok.*;
 import java.util.HashMap;
 import java.util.Map;
 
-/** 支线节点：按 ord 顺序推进 */
+/** arc_nodes 表的 JPA 实体；领域模型为 domain.arc.ArcNode。 */
 @Entity
 @Table(name = "arc_nodes", indexes = @Index(name = "idx_node_arc", columnList = "arcId"))
-@Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
-public class ArcNode {
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class ArcNodeEntity {
 
     @Id
     @Column(length = 16)
@@ -22,7 +26,6 @@ public class ArcNode {
 
     private int ord;
 
-    /** 触发条件：place / time / flags */
     @Convert(converter = JsonMapConverter.class)
     @Column(columnDefinition = "CLOB")
     @Builder.Default
@@ -31,7 +34,6 @@ public class ArcNode {
     @Column(columnDefinition = "CLOB")
     private String scene;
 
-    /** 附加 JSON：options(选项列表)等 */
     @Column(columnDefinition = "CLOB")
     private String raw;
 }

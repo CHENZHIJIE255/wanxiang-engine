@@ -2,6 +2,9 @@ package com.wanxiang.engine.service.scenario;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.entity.*;
+import com.wanxiang.engine.domain.arc.Arc;
+import com.wanxiang.engine.domain.arc.ArcNode;
+import com.wanxiang.engine.domain.arc.ArcClue;
 import com.wanxiang.engine.scenario.ArcDef;
 import com.wanxiang.engine.scenario.ScenarioFileLimits;
 import com.wanxiang.engine.scenario.ScenarioPackage;

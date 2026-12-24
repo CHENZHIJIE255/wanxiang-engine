@@ -1,13 +1,17 @@
-package com.wanxiang.engine.entity;
+package com.wanxiang.engine.adapter.persistence.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
 
-/** 支线线索：只在节点解锁后才可见 */
+/** arc_clues 表的 JPA 实体；领域模型为 domain.arc.ArcClue。 */
 @Entity
 @Table(name = "arc_clues", indexes = @Index(name = "idx_clue_arc", columnList = "arcId"))
-@Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
-public class ArcClue {
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class ArcClueEntity {
 
     @Id
     @Column(length = 16)
