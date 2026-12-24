@@ -224,8 +224,6 @@ This is an early 0.1.x release: APIs, scenario formats, and save formats may evo
 - Real-model narration quality depends on the chosen model; AI-generated content can be wrong, so use validation, review, and rollback
 - There is no dedicated mobile layout; it targets desktop browsers
 
-When upgrading from a pre-rename version, if `data/wanxiang.mv.db` does not exist yet and `data/lingdi.mv.db` is found, startup automatically copies the legacy database to `data/wanxiang.mv.db` (the old file is kept as a backup). Set `--wanxiang.migrate-legacy-data=false` to disable it.
-
 ## FAQ
 
 **It stays in Mock mode and never calls a model.**  

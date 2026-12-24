@@ -227,8 +227,6 @@ CI（GitHub Actions）会运行后端 `mvn verify`、前端单元测试 / i18n �
 - 真实模型的叙事质量取决于所选模型；AI 生成内容可能出错，建议使用校验、审校与回滚
 - 移动端没有专门适配，主要面向桌面浏览器
 
-从改名前的旧版本升级时，如果新数据库 `data/wanxiang.mv.db` 尚不存在且检测到旧 `data/lingdi.mv.db`，启动时会自动复制迁移旧库（保留旧文件作为备份）；如需关闭迁移可设置 `--wanxiang.migrate-legacy-data=false`。
-
 ## 常见问题
 
 **启动后一直是 Mock 模式 / 没有调用模型？**  
