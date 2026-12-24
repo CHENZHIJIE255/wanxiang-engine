@@ -36,18 +36,13 @@ public final class TemplateData {
         return desc == null ? "" : String.valueOf(desc).trim();
     }
 
-    /** 模板标签支持 tags 数组或逗号分隔字符串（兼容 matchKeywords 字段名）。 */
+    /** 模板标签列表（只接受 tags 数组）。 */
     public List<String> tags() {
         Object raw = raw().get("tags");
-        if (raw == null) raw = raw().get("matchKeywords");
         Set<String> out = new LinkedHashSet<>();
         if (raw instanceof List<?> list) {
             for (Object o : list) {
                 if (o != null && !String.valueOf(o).isBlank()) out.add(String.valueOf(o).trim());
-            }
-        } else if (raw != null) {
-            for (String s : String.valueOf(raw).split("[,，、;；]+")) {
-                if (!s.isBlank()) out.add(s.trim());
             }
         }
         return new ArrayList<>(out);
