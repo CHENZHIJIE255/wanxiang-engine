@@ -56,7 +56,7 @@ public class TurnReviewStageService {
 
     /**
      * 审校并应用白名单 patch；审校未通过时让叙事层重写。
-     * 默认走快速路径直接采纳已通过确定性校验的重写；开启严格模式后还会重录并执行第二轮双审校。
+     * 重写后始终重新记录状态并执行第二轮双组审校；任一必需审校组缺失/格式错误、重写失败或二次审校未通过都会抛出异常阻断本回合落库（fail-closed）。
      */
     public Result reviewAndPatch(SaveState st, String input, TurnFactStageService.Result fact,
                                  TurnCharacterStageService.Result characters,

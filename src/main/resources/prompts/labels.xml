@@ -675,7 +675,6 @@
 【上次输出未通过校验】]]></text>
     <text id="turn_pipeline.028"><![CDATA[
 请重新输出完整合法的 JSON。]]></text>
-    <text id="turn_pipeline.029"><![CDATA[叙事流式调用失败，回退非流式：{}]]></text>
     <text id="turn_pipeline.030"><![CDATA[硬性检查未通过：{}]]></text>
     <text id="turn_pipeline.031"><![CDATA[
 【硬性检查未通过，请重写叙事与选项并改正】
@@ -716,8 +715,8 @@
     <text id="turn_pipeline.061"><![CDATA[
 【上次输出不是合法 JSON，请只输出一个 JSON 对象】]]></text>
     <text id="turn_pipeline.062"><![CDATA[状态记录员调用失败，退回叙事层 deltas：{}]]></text>
-    <text id="turn_pipeline.063"><![CDATA[审校员输出格式不对，放行：{}]]></text>
-    <text id="turn_pipeline.064"><![CDATA[审校员调用失败（放行）：{}]]></text>
+    <text id="turn_pipeline.063"><![CDATA[审校员输出格式不对（将阻断本回合）：长度={}，片段：{}]]></text>
+    <text id="turn_pipeline.064"><![CDATA[审校员调用失败（将阻断本回合）：{}]]></text>
     <text id="turn_pipeline.065"><![CDATA[（原文：]]></text>
     <text id="turn_pipeline.066"><![CDATA[）
 ]]></text>
