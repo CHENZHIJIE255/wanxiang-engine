@@ -561,9 +561,9 @@ export default {
     "fileHelp": {
       "noFile": "从左侧选择一个文件可查看它的用途说明。",
       "scenario": "剧本总清单（必需）：剧本名称、语言、简介、开场时间与地点、主角角色 ID、起始支线 ID、初始队伍，以及可选的提示词补充配置。发布时会自动写入新的 scenarioId，不会覆盖旧剧本。",
-      "world": "世界总表（必需）：世界事实 facts、成员关系 memberships、组织知识 orgKnowledge、时间锚点 anchors（到点触发事件：id/day/hour/minute/event/missEffect，可选 visible/witnessedBy/notice/effects）、事件反应 reactions，以及世界文档索引 docs；地区 regions、派系 factions 仍可写在此文件的数组中，也推荐拆分为 world/regions/<id>.json、world/factions/<id>.json 单独文件（读取时会自动合并）。每个地区和派系都必须有 commonKnowledge 常识条目。",
-      "regionJson": "地区定义（拆分文件）：单个地区的 id、name、可选 parentId（上级地区）和 commonKnowledge 常识数组；文件名建议与 id 相同。与 world/world.json 的 regions 数组合并读取，同一 ID 不要重复定义。",
-      "factionJson": "派系定义（拆分文件）：单个派系的 id、name 和 commonKnowledge 常识数组；文件名建议与 id 相同。与 world/world.json 的 factions 数组合并读取，同一 ID 不要重复定义。",
+      "world": "世界总表（必需）：世界事实 facts、成员关系 memberships、组织知识 orgKnowledge、时间锚点 anchors（到点触发事件：id/day/hour/minute/event/missEffect，可选 visible/witnessedBy/notice/effects）、事件反应 reactions，以及世界文档索引 docs；地区与派系必须分别写在 world/regions/<id>.json、world/factions/<id>.json 独立文件中（world.json 不支持内嵌 regions/factions 数组）。每个地区和派系都必须有 commonKnowledge 常识条目。",
+      "regionJson": "地区定义：单个地区的 id、name、可选 parentId（上级地区）和 commonKnowledge 常识数组；放在 world/regions/<id>.json，文件名与 id 一致，同一 ID 不要重复定义。",
+      "factionJson": "派系定义：单个派系的 id、name 和 commonKnowledge 常识数组；放在 world/factions/<id>.json，文件名与 id 一致，同一 ID 不要重复定义。",
       "worldOverview": "世界总览文档（推荐）：整体世界观、时代背景、基调与规则摘要，供模型理解世界；在 world/world.json 的 docs.world 中引用。",
       "regionDoc": "地区设定文档：该地区的场景、地点、物价、规矩和常见人物；由 world/world.json 的 docs.regions 引用，模型需要时可按 key 查阅。",
       "factionDoc": "派系设定文档：组织目标、成员、手段、内部规矩与对外关系；由 world/world.json 的 docs.factions 引用。",
@@ -627,14 +627,6 @@ export default {
     "restoreConfirm": "确定恢复到修订 r{rev}？当前文件会回到该版本，并生成一个新的修订记录。",
     "restored": "已恢复到 r{rev}",
     "revisions": "修订快照",
-    "splitWorld": {
-      "button": "拆分内嵌地区/派系",
-      "title": "拆分 world.json 中的地区/派系",
-      "confirm": "将 world/world.json 数组中内嵌的地区和派系拆分为独立文件（world/regions/<id>.json、world/factions/<id>.json），并清空主文件对应数组。会生成一个修订快照，继续？",
-      "done": "已拆分 {count} 个地区/派系为独立文件",
-      "none": "world.json 中没有需要拆分的地区或派系",
-      "error": "拆分失败：{msg}"
-    },
     "scaffold": {
       "region": "所在地区（可选）",
       "regionPlaceholder": "选择角色所在地区",

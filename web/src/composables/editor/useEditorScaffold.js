@@ -8,8 +8,8 @@ function emptyScaffoldForm() {
   }
 }
 
-/** 编辑器脚手架区：地区/派系/物品/模板/提示词/角色/支线表单与 world.json 拆分。 */
-export function useEditorScaffold({ draftId, state, hooks, t, message, dialog }) {
+/** 编辑器脚手架区：地区/派系/物品/模板/提示词/角色/支线表单。 */
+export function useEditorScaffold({ draftId, state, hooks, t, message }) {
   async function loadScaffoldRegionOptions() {
     state.scaffoldRegionOptions.value = []
     if (!draftId.value) return
@@ -20,38 +20,6 @@ export function useEditorScaffold({ draftId, state, hooks, t, message, dialog })
         .filter(o => o && o.type === 'region' && o.id)
         .map(o => ({ label: o.label || o.id, value: o.id }))
     } catch (e) { /* world unreadable: leave empty */ }
-  }
-
-  async function confirmSplitWorld() {
-    if (!draftId.value) return
-    dialog.warning({
-      title: t('editor.splitWorld.title'),
-      content: t('editor.splitWorld.confirm'),
-      positiveText: t('common.confirm'),
-      negativeText: t('common.cancel'),
-      onPositiveClick: async () => {
-        try {
-          if (state.dirty.value && state.selectedPath.value) {
-            const ok = await hooks.saveFile(true)
-            if (!ok) return
-          }
-          const r = await postJson(`/api/editor/drafts/${encodeURIComponent(draftId.value)}/split-world`, {})
-          state.validation.value = null
-          await Promise.all([hooks.refreshDraftMeta(), hooks.loadRevisions()])
-          hooks.loadMentionOptions()
-          if (r.count > 0) {
-            message.success(t('editor.splitWorld.done', { count: r.count }))
-            if (!state.selectedPath.value || state.selectedPath.value === 'world/world.json') {
-              await hooks.openFile('world/world.json', true)
-            }
-          } else {
-            message.info(t('editor.splitWorld.none'))
-          }
-        } catch (e) {
-          message.error(t('editor.splitWorld.error', { msg: e.message }))
-        }
-      }
-    })
   }
 
   async function openScaffold(kind) {
@@ -117,5 +85,5 @@ export function useEditorScaffold({ draftId, state, hooks, t, message, dialog })
     }
   }
 
-  return { loadScaffoldRegionOptions, confirmSplitWorld, openScaffold, submitScaffold }
+  return { loadScaffoldRegionOptions, openScaffold, submitScaffold }
 }

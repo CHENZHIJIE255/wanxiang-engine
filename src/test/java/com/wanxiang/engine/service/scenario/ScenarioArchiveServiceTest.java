@@ -22,13 +22,16 @@ class ScenarioArchiveServiceTest {
     private final ObjectMapper om = new ObjectMapper();
 
     private void writeScenario(Path root) throws Exception {
-        Files.createDirectories(root.resolve("world"));
+        Files.createDirectories(root.resolve("world/regions"));
         Files.createDirectories(root.resolve("characters/c_hero"));
         Files.createDirectories(root.resolve("arcs/a_main"));
         Files.writeString(root.resolve("scenario.json"),
                 "{\"scenarioId\":\"s_test\",\"name\":\"Test Scenario\",\"playerId\":\"c_hero\",\"startArc\":\"a_main\",\"entry\":{\"location\":\"r_test\"}}");
         Files.writeString(root.resolve("world/world.json"),
-                "{\"regions\":[{\"id\":\"r_test\",\"name\":\"Test Region\"}]}");
+                "{\"facts\":[],\"docs\":{\"world\":\"world/overview.md\"}}");
+        Files.writeString(root.resolve("world/overview.md"), "# Overview\n");
+        Files.writeString(root.resolve("world/regions/r_test.json"),
+                "{\"id\":\"r_test\",\"name\":\"Test Region\"}");
         Files.writeString(root.resolve("characters/c_hero/public.json"),
                 "{\"id\":\"c_hero\",\"name\":\"Hero\",\"publicName\":\"Hero\",\"kind\":\"INDIVIDUAL\",\"control\":\"PLAYER\",\"templates\":[],\"data\":{\"role\":\"reporter\",\"known\":true}}");
         Files.writeString(root.resolve("characters/c_hero/secret.json"),
@@ -96,7 +99,7 @@ class ScenarioArchiveServiceTest {
     void invalidEntryLocationAndDuplicateTemplateIdRejected(@TempDir Path dir) throws Exception {
         Path root = dir.resolve("scenario");
         writeScenario(root);
-        Files.writeString(root.resolve("world/world.json"), "{\"regions\":[]}");
+        Files.delete(root.resolve("world/regions/r_test.json"));
         IllegalArgumentException entryErr = assertThrows(IllegalArgumentException.class,
                 () -> ScenarioArchiveService.validateScenario(FS, root, om));
         assertTrue(entryErr.getMessage().contains("entry.location"));
@@ -137,9 +140,8 @@ class ScenarioArchiveServiceTest {
         Path root = dir.resolve("scenario");
         writeScenario(root);
         Files.writeString(root.resolve("world/world.json"),
-                "{\"regions\":[{\"id\":\"r_test\",\"name\":\"Test Region\"}],"
-                        + "\"facts\":[{\"id\":\"f_bad\",\"text\":\"x\",\"lockedUntil\":\"n_missing\"}],"
-                        + "\"docs\":{\"regions\":{\"r_missing\":\"missing.md\"}}}");
+                "{\"facts\":[{\"id\":\"f_bad\",\"text\":\"x\",\"lockedUntil\":\"n_missing\"}],"
+                        + "\"docs\":{\"world\":\"world/overview.md\",\"regions\":{\"r_missing\":\"missing.md\"}}}");
         IllegalArgumentException refErr = assertThrows(IllegalArgumentException.class,
                 () -> ScenarioArchiveService.validateScenario(FS, root, om));
         assertTrue(refErr.getMessage().contains("lockedUntil references unknown node"));

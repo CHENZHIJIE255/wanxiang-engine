@@ -21,8 +21,10 @@ class BundledScenariosTest {
     void allBundledScenariosHaveValidStructureAndBilingualCoverage() throws Exception {
         boolean hasEnglish = false;
         boolean hasChinese = false;
+        // 只校验仓库内置示例；本地发布/导入的用户剧本不在提交范围内
         List<Path> scenarios = Files.list(Path.of("scenarios"))
                 .filter(Files::isDirectory)
+                .filter(p -> Files.isRegularFile(p.resolve(".bundled")))
                 .filter(p -> Files.isRegularFile(p.resolve("scenario.json")))
                 .sorted()
                 .toList();

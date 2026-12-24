@@ -132,7 +132,6 @@ public class ApiInfoService {
             add(map, "GET /api/editor/drafts/{draftId}/file", "编辑器：读取草稿文件内容");
             add(map, "POST /api/editor/drafts/{draftId}/file", "编辑器：保存草稿文件（产生修订）");
             add(map, "DELETE /api/editor/drafts/{draftId}/file", "编辑器：删除草稿文件（产生修订）");
-            add(map, "POST /api/editor/drafts/{draftId}/split-world", "编辑器：拆分 world.json 内嵌地区/派系为独立文件");
             add(map, "GET /api/editor/drafts/{draftId}/revisions", "编辑器：列出修订快照");
             add(map, "POST /api/editor/drafts/{draftId}/revisions/{revision}/restore", "编辑器：恢复到指定修订版本");
             add(map, "GET /api/editor/drafts/{draftId}/revisions/{revision}/diff", "编辑器：查看修订差异");

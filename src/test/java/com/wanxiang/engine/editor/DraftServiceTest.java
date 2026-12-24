@@ -305,45 +305,8 @@ class DraftServiceTest {
     }
 
     @Test
-    void splitWorldEntitiesMovesInlineEntriesAndItemScaffoldCreatesDoc() throws Exception {
-        String draftId = String.valueOf(svc.createDraft(Map.of("mode", "blank", "name", "Split World", "language", "en")).get("draftId"));
-        String worldJson = """
-                {
-                  "regions": [
-                    {"id":"r_start","name":"Start","commonKnowledge":["A quiet starting town","People greet strangers"]},
-                    {"id":"r_prov","name":"Province","commonKnowledge":["Province fact","Local rule"]},
-                    {"id":"r_city","name":"City","parentId":"r_prov","commonKnowledge":["City fact","City rule"]}
-                  ],
-                  "factions": [
-                    {"id":"f_guild","name":"Guild","commonKnowledge":["Guild controls trade","Guild meets on Fridays"]}
-                  ],
-                  "facts": [{"id":"fct_one","text":"A durable fact"}],
-                  "docs": {"world":"world/overview.md","regions":{},"factions":{},"items":{}}
-                }
-                """;
-        svc.writeFile(draftId, "world/world.json", worldJson, "inline world", "test");
-        svc.writeFile(draftId, "world/regions/r_prov.md", "# Region: Province\n", "existing doc", "test");
-
-        Map<String, Object> split = svc.splitWorldEntities(draftId);
-        assertEquals(4, split.get("count"));
-        List<?> moved = (List<?>) split.get("moved");
-        assertTrue(moved.contains("world/regions/r_start.json"));
-        assertTrue(moved.contains("world/regions/r_prov.json"));
-        assertTrue(moved.contains("world/regions/r_city.json"));
-        assertTrue(moved.contains("world/factions/f_guild.json"));
-        JsonNode city = om.readTree(paths.draftDir(draftId).resolve("world/regions/r_city.json").toFile());
-        assertEquals("r_prov", city.path("parentId").asText());
-        JsonNode world = om.readTree(paths.draftDir(draftId).resolve("world/world.json").toFile());
-        assertEquals(0, world.path("regions").size());
-        assertEquals(0, world.path("factions").size());
-        assertEquals("world/regions/r_prov.md", world.path("docs").path("regions").path("r_prov").asText());
-        assertTrue(world.path("facts").toString().contains("fct_one"));
-        ValidationResult afterSplit = svc.validate(draftId);
-        assertTrue(afterSplit.isValid(), () -> "errors=" + afterSplit.getErrors());
-
-        // 再次拆分应为空操作
-        Map<String, Object> again = svc.splitWorldEntities(draftId);
-        assertEquals(0, again.get("count"));
+    void itemAndTemplateScaffoldCreatesDocs() throws Exception {
+        String draftId = String.valueOf(svc.createDraft(Map.of("mode", "blank", "name", "Scaffold Docs", "language", "en")).get("draftId"));
 
         // 物品文档快速新建：写入 world/items/<key>.md 并登记 docs.items
         Map<String, Object> item = svc.scaffold(draftId, Map.of("kind", "item", "id", "future_brief",

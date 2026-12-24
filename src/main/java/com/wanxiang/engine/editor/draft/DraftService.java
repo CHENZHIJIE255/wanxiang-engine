@@ -228,10 +228,6 @@ public class DraftService {
         return scaffoldService.scaffold(draftId, req);
     }
 
-    public Map<String, Object> splitWorldEntities(String draftId) throws Exception {
-        return scaffoldService.splitWorldEntities(draftId);
-    }
-
     public Map<String, Object> patchFile(String draftId, String relativePath, String oldText, String newText,
                                          boolean replaceAll, String author) throws Exception {
         return fileService.patchFile(draftId, relativePath, oldText, newText, replaceAll, author);
@@ -347,6 +343,7 @@ public class DraftService {
 
     private void writeBlankSkeleton(Path dir, String draftId, String name, String language) throws Exception {
         fileStore.createDirectories(dir.resolve("world"));
+        fileStore.createDirectories(dir.resolve("world/regions"));
         fileStore.createDirectories(dir.resolve("characters/c_hero"));
         fileStore.createDirectories(dir.resolve("arcs/a_main"));
         ObjectNode manifest = om.createObjectNode();
@@ -365,11 +362,12 @@ public class DraftService {
         entry.put("location", "r_start");
         DraftPathUtils.atomicWrite(fileStore, dir.resolve("scenario.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(manifest) + "\n");
 
-        ObjectNode world = om.createObjectNode();
-        ObjectNode region = world.putArray("regions").addObject();
+        ObjectNode region = om.createObjectNode();
         region.put("id", "r_start");
         region.put("name", ResourceMessages.get("editor", language, "draft.skeleton.region_name"));
-        world.putArray("factions");
+        DraftPathUtils.atomicWrite(fileStore, dir.resolve("world/regions/r_start.json"),
+                om.writerWithDefaultPrettyPrinter().writeValueAsString(region) + "\n");
+        ObjectNode world = om.createObjectNode();
         world.putArray("facts");
         ObjectNode docs = world.putObject("docs");
         docs.put("world", "world/overview.md");

@@ -1,9 +1,13 @@
 package com.wanxiang.engine.scenario;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.AccessLevel;
 import lombok.Data;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -24,6 +28,34 @@ public class WorldDef extends Extensible {
     private List<AnchorDef> anchors = new ArrayList<>();
     private Docs docs = new Docs();
     private List<ReactionDef> reactions = new ArrayList<>();
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    @JsonIgnore
+    private boolean inlineRegionsPresent;
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    @JsonIgnore
+    private boolean inlineFactionsPresent;
+
+    @JsonIgnore
+    public boolean hasInlineRegions() {
+        return inlineRegionsPresent;
+    }
+
+    @JsonIgnore
+    public void setInlineRegionsPresent(boolean value) {
+        this.inlineRegionsPresent = value;
+    }
+
+    @JsonIgnore
+    public boolean hasInlineFactions() {
+        return inlineFactionsPresent;
+    }
+
+    @JsonIgnore
+    public void setInlineFactionsPresent(boolean value) {
+        this.inlineFactionsPresent = value;
+    }
 
     @Data
     @NoArgsConstructor

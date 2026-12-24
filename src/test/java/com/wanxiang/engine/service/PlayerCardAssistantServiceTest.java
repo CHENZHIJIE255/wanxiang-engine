@@ -49,6 +49,8 @@ class PlayerCardAssistantServiceTest {
     void setUp(@TempDir Path dir) throws Exception {
         scenarioDir = dir.resolve("scenario");
         Files.createDirectories(scenarioDir.resolve("world/items"));
+        Files.createDirectories(scenarioDir.resolve("world/regions"));
+        Files.createDirectories(scenarioDir.resolve("world/factions"));
         Files.createDirectories(scenarioDir.resolve("characters/c_hero"));
         Files.createDirectories(scenarioDir.resolve("arcs/a_main"));
         Files.writeString(scenarioDir.resolve("scenario.json"), """
@@ -56,11 +58,15 @@ class PlayerCardAssistantServiceTest {
                  "playerId":"c_hero","startArc":"a_main","entry":{"day":1,"hour":8,"minute":0,"location":"r_start"}}
                 """, StandardCharsets.UTF_8);
         Files.writeString(scenarioDir.resolve("world/world.json"), """
-                {"regions":[{"id":"r_start","name":"Start Town","currency":"银元","commonKnowledge":["Locals trade at dawn"]}],
-                 "factions":[{"id":"f_guild","name":"Dock Guild","commonKnowledge":["Guild runs the harbor"]}],
-                 "facts":[{"id":"fct_secret","text":"FACT_SECRET_MARKER"}],
+                {"facts":[{"id":"fct_secret","text":"FACT_SECRET_MARKER"}],
                  "anchors":[{"id":"an_1","day":1,"hour":16,"minute":0,"event":"ANCHOR_SECRET_MARKER","missEffect":"x"}],
                  "docs":{"world":"world/overview.md","items":{"future_watch":"world/items/future_watch.md"}}}
+                """, StandardCharsets.UTF_8);
+        Files.writeString(scenarioDir.resolve("world/regions/r_start.json"), """
+                {"id":"r_start","name":"Start Town","currency":"银元","commonKnowledge":["Locals trade at dawn"]}
+                """, StandardCharsets.UTF_8);
+        Files.writeString(scenarioDir.resolve("world/factions/f_guild.json"), """
+                {"id":"f_guild","name":"Dock Guild","commonKnowledge":["Guild runs the harbor"]}
                 """, StandardCharsets.UTF_8);
         Files.writeString(scenarioDir.resolve("world/overview.md"), "Public overview of Start Town.\n", StandardCharsets.UTF_8);
         Files.writeString(scenarioDir.resolve("world/items/future_watch.md"), "ITEM_DOC_SECRET_MARKER\n", StandardCharsets.UTF_8);

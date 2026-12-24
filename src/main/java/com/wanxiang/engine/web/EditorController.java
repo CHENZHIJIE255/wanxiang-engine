@@ -100,11 +100,6 @@ public class EditorController {
         return draftService.validate(draftId);
     }
 
-    @PostMapping("/drafts/{draftId}/split-world")
-    public Map<String, Object> splitWorld(@PathVariable String draftId) throws Exception {
-        return draftService.splitWorldEntities(draftId);
-    }
-
     @PostMapping("/drafts/{draftId}/publish")
     public Map<String, Object> publish(@PathVariable String draftId, @RequestBody(required = false) Map<String, Object> body) throws Exception {
         return draftService.publish(draftId, body);

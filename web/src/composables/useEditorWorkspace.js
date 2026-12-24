@@ -76,7 +76,7 @@ export function useEditorWorkspace({ emit, draftId, agent }) {
   state.dirty = files.dirty
   const revisions = useEditorRevisions({ draftId, state, hooks, t, message, dialog })
   const references = useEditorReferences({ draftId, state, hooks, t, message, dialog })
-  const scaffold = useEditorScaffold({ draftId, state, hooks, t, message, dialog })
+  const scaffold = useEditorScaffold({ draftId, state, hooks, t, message })
   const tavern = useEditorTavern({ draftId, state, hooks, t, message })
   const drafts = useEditorDrafts({ draftId, state, hooks, t, message, dialog, emit, agent })
 

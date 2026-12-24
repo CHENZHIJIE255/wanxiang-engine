@@ -561,9 +561,9 @@ export default {
     "fileHelp": {
       "noFile": "Pick a file on the left to see what it is for.",
       "scenario": "Scenario manifest (required): scenario name, language, description, opening time and location, protagonist character ID, starting arc ID, initial party, and optional prompt extras. Publishing automatically writes a new scenarioId and never overwrites old scenarios.",
-      "world": "World master file (required): world facts, memberships, orgKnowledge, time anchors (timed events: id/day/hour/minute/event/missEffect, optional visible/witnessedBy/notice/effects), event reactions, and the docs index. Regions and factions may stay in its arrays or, preferably, live in split files world/regions/<id>.json and world/factions/<id>.json (merged automatically on read). Every region and faction must have commonKnowledge entries.",
-      "regionJson": "Region definition (split file): a single region's id, name, optional parentId and commonKnowledge array; file name should match the id. Merged with the regions array in world/world.json; never define the same ID twice.",
-      "factionJson": "Faction definition (split file): a single faction's id, name and commonKnowledge array; file name should match the id. Merged with the factions array in world/world.json; never define the same ID twice.",
+      "world": "World master file (required): world facts, memberships, orgKnowledge, time anchors (timed events: id/day/hour/minute/event/missEffect, optional visible/witnessedBy/notice/effects), event reactions, and the docs index. Regions and factions must live in separate files world/regions/<id>.json and world/factions/<id>.json (inline regions/factions arrays in world.json are rejected). Every region and faction must have commonKnowledge entries.",
+      "regionJson": "Region definition: a single region's id, name, optional parentId and commonKnowledge array; place it in world/regions/<id>.json with a matching file name; never define the same ID twice.",
+      "factionJson": "Faction definition: a single faction's id, name and commonKnowledge array; place it in world/factions/<id>.json with a matching file name; never define the same ID twice.",
       "worldOverview": "World overview doc (recommended): overall setting, era, tone and rules summary for the model; referenced by docs.world in world/world.json.",
       "regionDoc": "Region doc: scene, places, prices, rules and typical people of this region; referenced by docs.regions in world/world.json and looked up by key when needed.",
       "factionDoc": "Faction doc: goals, members, methods, internal rules and external relations; referenced by docs.factions in world/world.json.",
@@ -627,14 +627,6 @@ export default {
     "restoreConfirm": "Restore revision r{rev}? Current files will return to that snapshot and a new revision entry will be created.",
     "restored": "Restored to r{rev}",
     "revisions": "Revisions",
-    "splitWorld": {
-      "button": "Split Inline Regions/Factions",
-      "title": "Split Regions/Factions in world.json",
-      "confirm": "Move inline entries from the regions/factions arrays in world/world.json into individual files (world/regions/<id>.json, world/factions/<id>.json) and clear those arrays. This creates one revision snapshot. Continue?",
-      "done": "Split {count} region/faction entr(ies) into individual files",
-      "none": "There are no inline regions or factions in world.json to split",
-      "error": "Split failed: {msg}"
-    },
     "scaffold": {
       "region": "Region (optional)",
       "regionPlaceholder": "Select character region",

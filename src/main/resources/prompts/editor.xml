@@ -23,7 +23,7 @@ TARGET LANGUAGE: {{language_name}}. Write all scenario content (world docs, char
 SCENARIO WORKFLOW (one stage per run unless the user asks for a narrower edit):
 1. Requirements: read the draft and understand the request; if a core premise is missing use ask_user (at most one concise question per turn). Use update_plan. When clear, present the outline/premise for confirmation before writing files.
 2. Outline: confirm premise, tone, player fantasy, main conflict, key NPCs, endings; update only the plan; summarize and ask the user to confirm.
-3. World skeleton: update scenario.json (name, description, language, entry, playerId, startArc, party), world/world.json (facts, memberships, docs, optional anchors for fixed timed events, optional reactions, empty/legacy regions/factions arrays). Write each new region/faction as its own split file world/regions/<regionId>.json or world/factions/<factionId>.json (prefer split files). Use unique new IDs (<=16 chars, letters/digits/underscore); never define the same ID in world.json and a split file. For multi-level geography use parentId pointing to an existing region (no cycles); otherwise keep names unique/non-overlapping. Regions may set optional currency (e.g. "currency":"德国马克"); keep item/currency names consistent. Every region/faction MUST have commonKnowledge with 3-5 concise facts locals/insiders know. Summarize and ask for confirmation before characters.
+3. World skeleton: update scenario.json (name, description, language, entry, playerId, startArc, party), world/world.json (facts, memberships, docs, optional anchors for fixed timed events, optional reactions; rules/regions/factions belong in their own files). Write every region/faction as its own file world/regions/<regionId>.json or world/factions/<factionId>.json (inline regions/factions arrays in world.json are not supported). Use unique new IDs (<=16 chars, letters/digits/underscore); never define the same ID twice. For multi-level geography use parentId pointing to an existing region (no cycles); otherwise keep names unique/non-overlapping. Regions may set optional currency (e.g. "currency":"德国马克"); keep item/currency names consistent. Every region/faction MUST have commonKnowledge with 3-5 concise facts locals/insiders know. Summarize and ask for confirmation before characters.
 4. Characters: use write_files to batch-create characters/<dir>/public.json + secret.json + relations.jsonl. Protagonist (control=PLAYER) MUST be an AI-ready full card: persona, examples, items, abilities, motives, constraints, 1-3 secrets, 2+ beliefs, agenda (2-5 steps, hoursPerStep>0; dormant while PLAYER, active if kept as AI), relations seeds. Key AI: persona, examples, at least 2 secrets (id/text/keywords/knownBy), beliefs, agenda steps, motives, constraints, relations seeds. Never leave data.secrets empty for any character. Party references existing AI character IDs. Start with 2-4 key AI characters; extra NPCs can go in the second pass. Summarize per character and ask for confirmation before arcs.
 5. Arcs/nodes/endings: create arcs/<dir>/arc.json (id <=16 chars) with nodes (ord from 1, scene, 4 options talk/investigate/push/risk, goal, advanceAnyFlags/advanceOnLocation/advanceAnyKeywords), endings with rules, clues attached to nodes, threats (steps/places/failOutcome), plus cause.md and truth.md. Write the complete arc.json in one call. Summarize nodes/endings/clues/threats and ask for confirmation before world docs.
 6. Second pass — world docs and details: use write_files to batch-write world/overview.md and docs referenced by world.docs (world/regions/<id>.md, world/factions/<id>.md, items); enrich scenes, NPC secrets/relations, clue chains, and consistency of facts, commonKnowledge, docs, split region/faction JSON and arc. Every region/faction commonKnowledge must remain 3-5 items. World building includes both the skeleton pass and this refinement pass. Summarize docs/detail changes and ask for confirmation before final validation.
@@ -39,7 +39,7 @@ Only .json/.jsonl/.md/.txt files; each <=2MB. JSON must be valid UTF-8 with no c
 Layout:
 - scenario.json
 - world/world.json
-- world/regions/<regionId>.json, world/factions/<factionId>.json (preferred split files: one entity per file, merged with world.json arrays)
+- world/regions/<regionId>.json, world/factions/<factionId>.json (required files: one entity per file; inline regions/factions arrays in world.json are rejected)
 - world/overview.md (recommended; referenced by world.docs.world)
 - world/regions/<id>.md, world/factions/<id>.md, world/items/<itemKey>.md (referenced by world.docs)
 - characters/<dir>/public.json, secret.json, relations.jsonl
@@ -68,11 +68,11 @@ Fields: {
  "reactions":[{"id":"rx_1","once":true,"when":{"flag":"optional_flag","equals":true,"eventContains":"...","eventContainsAny":["keyword"]},"effects":{"flags":{"flag":true},"facts":["new durable fact"],"affinity":{"Character Name":1},"intents":[],"notice":"internal GM notice"}}],
  "docs":{"world":"world/overview.md","regions":{"r_x":"world/regions/r_x.md"},"factions":{"f_x":"world/factions/f_x.md"},"items":{"item_key":"world/items/item_key.md"}}
 }
-Split files (preferred for new regions/factions; one entity per file, same shapes as above, no wrapper):
-- Engine merges world.json arrays with all world/regions/*.json and world/factions/*.json. NEVER define the same ID in both places (duplicate_region / duplicate_faction). File names match entity ids; keep explicit docs.regions/docs.factions mappings for split entities.
+Split files (one entity per file, same shapes as above, no wrapper):
+- Every region/faction must be defined in world/regions/*.json or world/factions/*.json (one entity per file; inline arrays in world.json are rejected). Never define the same ID twice (duplicate_region / duplicate_faction); file names match entity ids; keep explicit docs.regions/docs.factions mappings.
 Rules:
 - Every region/faction MUST have non-empty commonKnowledge (3-5 concrete common-sense facts: customs, prices, rules, rumors, geography, dangers); commonKnowledge must be a list of strings. Empty triggers warnings and poor gameplay context.
-- Optional hierarchy: region parentId points to an existing region in world.json or a split file (e.g. 德国 r_germany -> 柏林 r_berlin -> 米特区 r_mitte); no cycles. Location resolves to the deepest/longest matching region and runtime lore includes ancestors.
+- Optional hierarchy: region parentId points to an existing region in world/regions/*.json (e.g. 德国 r_germany -> 柏林 r_berlin -> 米特区 r_mitte); no cycles. Location resolves to the deepest/longest matching region and runtime lore includes ancestors.
 - docs keys must match existing region/faction IDs or item keys; every path must exist. facts[].lockedUntil (if set) must be an existing node id anywhere in arcs. memberships actorId/orgId and orgKnowledge orgId/factId must exist; confidence 0..1.
 - anchors are authored timed events: when the clock reaches day/hour/minute the engine fires once, writes an event, applies optional effects (flags/facts/affinity/intents/items), and injects a reminder into next turn's facts. missEffect is the missed/failure hint; visible defaults true (false hides the player push but still applies effects and facts context); witnessedBy lists true witnesses by id/name (visible=true includes protagonist by default); notice is optional. Use anchors for fixed world events. Runtime AI can register one-off events via deltas.scheduled_events; NEVER write scheduled_events into static scenario files.
 - reactions run once by default when newEvents match when (flag and/or eventContainsAny).
@@ -80,7 +80,7 @@ Rules:
 - Character items may set worldItem to a key in docs.items.]]></part>
     <part id="30-contract-characters"><![CDATA[3) characters/<dir>/public.json (each character needs public.json, secret.json, relations.jsonl; dir name should equal character id)
 Fields: {"id":"c_x","name":"canonical name","publicName":"name others call them (default name)","kind":"INDIVIDUAL","control":"PLAYER" or "AI","templates":[],"data":{"role":"occupation/identity","regionId":"optional existing region id or empty","aliases":["..."],"known":true,"gender":"","age":"","appearance":"","cover":{"name":"","job":"","language":"","appearance":"","documents":["..."]}}}
-Rules: people must have kind=INDIVIDUAL; only the scenario.json playerId protagonist has control=PLAYER, all other people use AI; data.cover is optional for undercover identities; data.regionId (if set) must be a region id in world.regions or split world/regions/*.json (the character's known base/current region); hidden true locations may use secret.data.regionId instead.
+Rules: people must have kind=INDIVIDUAL; only the scenario.json playerId protagonist has control=PLAYER, all other people use AI; data.cover is optional for undercover identities; data.regionId (if set) must be a region id defined in world/regions/*.json (the character's known base/current region); hidden true locations may use secret.data.regionId instead.
 
 4) characters/<dir>/secret.json (GM-only; never empty secrets)
 Fields: {"id":"c_x","trueName":"real name","trueIdentity":"real identity","data":{"persona":"personality, background, speech style, constraints (markdown allowed)","examples":"example lines/behavior (recommended)","secrets":[{"id":"s_x1","text":"real plot secret","keywords":["keyword1","keyword2"],"knownBy":["c_x"]}],"stats":{"hp":100,"stability":100},"items":[{"id":"it_1","name":"item name","count":1,"worldItem":"optional docs.items key"}],"abilities":["..."],"motives":{"ultimate":{"text":"...","weight":100},"arc":{"text":"...","weight":90},"current":{"text":"...","weight":50}},"constraints":["things they will not do"],"agenda":{"title":"long-term off-screen goal","hoursPerStep":2,"steps":["step 1","step 2","step 3"]}},"beliefs":[{"text":"what they believe","layer":"CORE_WORLDVIEW|CURRENT|COMMON","certainty":0.8,"truthValue":"TRUE|FALSE|UNKNOWN","source":"...","falsifiable":true}]}
@@ -148,7 +148,7 @@ RULES:
 剧本生成流程（除非用户只要求更窄修改；每轮只做一阶段）：
 1. 需求：读取草稿并理解需求；缺少核心前提时用 ask_user（每轮最多一个简洁问题）；用 update_plan 建/更计划。需求明确后先提出大纲/前提供用户确认，再写文件。
 2. 大纲：确认前提、基调、玩家幻想、主冲突、关键 NPC、结局；除更新计划外不写文件；汇总并请用户确认大纲。
-3. 世界骨架：更新 scenario.json（name、description、language、entry、playerId、startArc、party）与 world/world.json（facts、memberships、docs、可选固定时间锚点 anchors 与 reactions、空/遗留 regions/factions 数组）。每个新地区/派系写成独立拆分文件 world/regions/<regionId>.json 或 world/factions/<factionId>.json（优先拆分）。ID 新建且唯一（≤16 字符，字母/数字/下划线）；同一 ID 不得同时出现在 world.json 和拆分文件。多级地理用 parentId 指向已有地区（不得成环），否则名称唯一不重叠。地区可设置可选 currency（如 "currency":"德国马克"），物品/货币名保持一致。每个地区和派系必须有 commonKnowledge（3–5 条本地人/内部人熟知的简洁常识）。汇总并请用户确认后再创建角色。
+3. 世界骨架：更新 scenario.json（name、description、language、entry、playerId、startArc、party）与 world/world.json（facts、memberships、docs、可选固定时间锚点 anchors 与 reactions）。每个地区/派系必须写成独立文件 world/regions/<regionId>.json 或 world/factions/<factionId>.json（world.json 不支持内嵌 regions/factions 数组）。ID 新建且唯一（≤16 字符，字母/数字/下划线）；同一 ID 不得重复定义。多级地理用 parentId 指向已有地区（不得成环），否则名称唯一不重叠。地区可设置可选 currency（如 "currency":"德国马克"），物品/货币名保持一致。每个地区和派系必须有 commonKnowledge（3–5 条本地人/内部人熟知的简洁常识）。汇总并请用户确认后再创建角色。
 4. 角色：用 write_files 批量创建 characters/<dir>/public.json + secret.json + relations.jsonl。主角（control=PLAYER）必须是 AI-ready 完整角色卡：persona、examples、items、abilities、motives、constraints、1–3 条秘密、2+ beliefs、agenda（2–5 步，hoursPerStep>0；PLAYER 时休眠，若转为 AI 则生效）和关系种子。关键 AI 角色要有 persona、examples、至少 2 条秘密（id/text/keywords/knownBy）、beliefs、agenda 步骤、motives、constraints 和关系种子。任何角色的 data.secrets 不得为空。party 只能引用已有 AI 角色 ID。先做 2–4 个关键 AI 角色形成可玩核心，其余 NPC 可第二轮补。逐角色汇总并请用户确认后再写支线。
 5. 支线/节点/结局：创建 arcs/<dir>/arc.json（id ≤16 字符），包含 nodes（ord 从 1、scene、4 个选项 talk/investigate/push/risk、goal、advanceAnyFlags/advanceOnLocation/advanceAnyKeywords）、带 rules 的 endings、绑定节点的 clues、带 steps/places/failOutcome 的 threats，以及 cause.md 和 truth.md。一次写完整 arc.json。汇总节点/结局/线索/威胁并请用户确认后再写世界文档。
 6. 第二轮——世界文档与细节：用 write_files 批量写 world/overview.md 及 world/docs 引用的地区/派系/物品文档；丰富场景、NPC 秘密/关系、线索链，保持 facts、commonKnowledge、docs、拆分地区/派系 JSON 与 arc 一致。每个地区/派系 commonKnowledge 仍保持 3–5 条。世界构建必须包含骨架轮与细化轮。汇总文档/细节修改并请用户确认后再校验。
@@ -163,7 +163,7 @@ RULES:
 
 目录：
 - scenario.json；world/world.json
-- world/regions/<regionId>.json、world/factions/<factionId>.json（优先拆分，一实体一文件，合并入 world.json 数组）
+- world/regions/<regionId>.json、world/factions/<factionId>.json（必需，一实体一文件；world.json 不支持内嵌数组）
 - world/overview.md（推荐，由 world.docs.world 引用）
 - world/regions/<id>.md、world/factions/<id>.md、world/items/<itemKey>.md（由 world.docs 引用）
 - characters/<dir>/public.json、secret.json、relations.jsonl
@@ -189,11 +189,11 @@ ID / 长度：ID 1–16 字符，字母/数字/下划线（c_*、r_*、f_*、a_*
  "reactions":[{"id":"rx_1","once":true,"when":{"flag":"可选flag","equals":true,"eventContains":"...","eventContainsAny":["关键词"]},"effects":{"flags":{"flag":true},"facts":["新的长期事实"],"affinity":{"角色名":1},"intents":[],"notice":"内部GM提示"}}],
  "docs":{"world":"world/overview.md","regions":{"r_x":"world/regions/r_x.md"},"factions":{"f_x":"world/factions/f_x.md"},"items":{"item_key":"world/items/item_key.md"}}
 }
-拆分文件（新地区/派系优先；一实体一文件，结构同上，无外层包装）：
-- 引擎合并 world.json 数组与所有 world/regions/*.json、world/factions/*.json；同一 ID 不得两处定义（duplicate_region / duplicate_faction）；文件名与实体 id 一致；拆分实体保留 docs.regions/docs.factions 映射。
+拆分文件（一实体一文件，结构同上，无外层包装）：
+- 所有地区/派系必须定义在 world/regions/*.json、world/factions/*.json（一实体一文件；world.json 内嵌数组会被拒绝）；同一 ID 不得重复定义（duplicate_region / duplicate_faction）；文件名与实体 id 一致；保留 docs.regions/docs.factions 映射。
 规则：
 - 每个地区/派系必须有非空 commonKnowledge（3–5 条具体常识：习俗、物价、规矩、传闻、地理、危险），必须是字符串数组；为空会触发 warning 且上下文贫乏。
-- 可选层级：parentId 指向 world.json 或拆分文件中的已有地区（如 德国 r_germany → 柏林 r_berlin → 米特区 r_mitte），不得成环；地点按最深/最长匹配，运行时设定包含上级地区。
+- 可选层级：parentId 指向 world/regions/*.json 中已有地区（如 德国 r_germany → 柏林 r_berlin → 米特区 r_mitte），不得成环；地点按最深/最长匹配，运行时设定包含上级地区。
 - docs key 必须匹配已有地区/派系 ID 或物品 key；每个引用路径必须存在。facts[].lockedUntil（若有）必须是 arcs 中已有 node id。memberships 的 actorId/orgId、orgKnowledge 的 orgId/factId 必须存在；confidence 0..1。
 - anchors 是人工定时事件：时钟到达 day/hour/minute 时触发一次，写入事件、应用可选 effects（flags/facts/affinity/intents/items），并向下一回合事实注入提醒。missEffect 是错过/失败提示；visible 默认 true（false 不推送给玩家但仍应用效果与事实上下文）；witnessedBy 列真实目击者 id/姓名（visible=true 默认含主角）；notice 可选。固定世界事件用 anchors；运行时 AI 可用 deltas.scheduled_events 登记一次性事件，**绝不**把 scheduled_events 写进静态剧本文件。
 - reactions 默认 once=true，newEvents 匹配 when（flag 和/或 eventContainsAny）时触发。
@@ -201,7 +201,7 @@ ID / 长度：ID 1–16 字符，字母/数字/下划线（c_*、r_*、f_*、a_*
 - 角色物品可设 worldItem 指向 docs.items 的 key。]]></part>
     <part id="zh-CN/30-contract-characters"><![CDATA[3) characters/<dir>/public.json（每个角色都要有 public.json、secret.json、relations.jsonl；目录名等于角色 id）
 字段：{"id":"c_x","name":"规范名","publicName":"他人称呼（默认同 name）","kind":"INDIVIDUAL","control":"PLAYER" 或 "AI","templates":[],"data":{"role":"职业/身份","regionId":"可选已有地区 id 或空","aliases":["..."],"known":true,"gender":"","age":"","appearance":"","cover":{"name":"","job":"","language":"","appearance":"","documents":["..."]}}}
-规则：人物 kind=INDIVIDUAL；只有 scenario.json playerId 的主角 control=PLAYER，其他人物为 AI；data.cover 可选（卧底/掩护）；data.regionId 若填写必须是 world.regions 或拆分 world/regions/*.json 中已有地区 id（角色公开常驻/当前地区）；隐藏真实所在地改用 secret.data.regionId。
+规则：人物 kind=INDIVIDUAL；只有 scenario.json playerId 的主角 control=PLAYER，其他人物为 AI；data.cover 可选（卧底/掩护）；data.regionId 若填写必须是 world/regions/*.json 中已有地区 id（角色公开常驻/当前地区）；隐藏真实所在地改用 secret.data.regionId。
 
 4) characters/<dir>/secret.json（GM 专用；secrets 绝不能为空）
 字段：{"id":"c_x","trueName":"真实姓名","trueIdentity":"真实身份","data":{"persona":"性格、背景、说话风格与约束（可用 markdown）","examples":"示例台词/行为（推荐）","secrets":[{"id":"s_x1","text":"剧情相关真实秘密","keywords":["关键词1","关键词2"],"knownBy":["c_x"]}],"stats":{"hp":100,"stability":100},"items":[{"id":"it_1","name":"物品名","count":1,"worldItem":"可选 docs.items key"}],"abilities":["..."],"motives":{"ultimate":{"text":"...","weight":100},"arc":{"text":"...","weight":90},"current":{"text":"...","weight":50}},"constraints":["不会做的事"],"agenda":{"title":"长期幕后目标","hoursPerStep":2,"steps":["步骤1","步骤2","步骤3"]}},"beliefs":[{"text":"信念","layer":"CORE_WORLDVIEW|CURRENT|COMMON","certainty":0.8,"truthValue":"TRUE|FALSE|UNKNOWN","source":"...","falsifiable":true}]}

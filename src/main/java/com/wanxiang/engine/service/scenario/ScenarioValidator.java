@@ -94,7 +94,7 @@ public final class ScenarioValidator {
         Set<String> factionIds = validateWorldActors(world.getFactions(), "faction", c);
         if (!entryLocation.isEmpty() && !regionIds.contains(entryLocation)) {
             c.error("unknown_entry_location", "scenario.json", "entry.location",
-                    "scenario.json entry.location does not exist in world.regions: " + entryLocation);
+                    "scenario.json entry.location does not exist in world/regions/*.json: " + entryLocation);
         }
         Set<String> factIds = new LinkedHashSet<>();
         if (world.getFacts() != null) {

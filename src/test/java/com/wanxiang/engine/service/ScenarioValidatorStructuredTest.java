@@ -29,8 +29,12 @@ class ScenarioValidatorStructuredTest {
                  "description":"d","playerId":"c_hero","startArc":"a_main","party":[],
                  "entry":{"day":1,"hour":8,"minute":0,"location":"r_test"}}
                 """);
+        Files.createDirectories(root.resolve("world/regions"));
         Files.writeString(root.resolve("world/world.json"), """
-                {"regions":[{"id":"r_test","name":"Test Region"}],"factions":[],"facts":[],"docs":{"world":"world/overview.md"}}
+                {"facts":[],"docs":{"world":"world/overview.md"}}
+                """);
+        Files.writeString(root.resolve("world/regions/r_test.json"), """
+                {"id":"r_test","name":"Test Region"}
                 """);
         Files.writeString(root.resolve("world/overview.md"), "# Overview\n");
         Files.writeString(root.resolve("characters/c_hero/public.json"), """
@@ -192,35 +196,59 @@ class ScenarioValidatorStructuredTest {
     void regionHierarchyValidatesParentReferenceAndCycles(@TempDir Path dir) throws Exception {
         Path root = dir.resolve("scenario");
         writeMinimalScenario(root);
-        ObjectNode world = (ObjectNode) om.readTree(root.resolve("world/world.json").toFile());
-        world.withArray("regions").addObject().put("id", "r_district").put("name", "Old Town")
-                .put("parentId", "r_test").putArray("commonKnowledge").add("Locals know the old streets");
-        om.writerWithDefaultPrettyPrinter().writeValue(root.resolve("world/world.json").toFile(), world);
+        Path regionsDir = root.resolve("world/regions");
+        Files.writeString(regionsDir.resolve("r_district.json"), """
+                {"id":"r_district","name":"Old Town","parentId":"r_test","commonKnowledge":["Locals know the old streets"]}
+                """);
         ValidationResult ok = ScenarioValidator.validateDetailed(fs, root, om);
         assertTrue(ok.isValid(), () -> "errors=" + ok.getErrors());
 
         // 未知父地区
-        ((ObjectNode) world.withArray("regions").get(1)).put("parentId", "r_missing");
-        om.writerWithDefaultPrettyPrinter().writeValue(root.resolve("world/world.json").toFile(), world);
+        Files.writeString(regionsDir.resolve("r_district.json"), """
+                {"id":"r_district","name":"Old Town","parentId":"r_missing","commonKnowledge":["Locals know the old streets"]}
+                """);
         ValidationResult unknown = ScenarioValidator.validateDetailed(fs, root, om);
         ValidationIssue issue = unknown.getErrors().stream()
                 .filter(i -> "region_unknown_parent".equals(i.code())).findFirst().orElseThrow();
         assertEquals("world/world.json", issue.path());
-        assertEquals("regions[1].parentId", issue.field());
+        assertTrue(issue.field().endsWith(".parentId"));
 
         // 父子成环
-        ((ObjectNode) world.withArray("regions").get(1)).put("parentId", "r_test");
-        ((ObjectNode) world.withArray("regions").get(0)).put("parentId", "r_district");
-        om.writerWithDefaultPrettyPrinter().writeValue(root.resolve("world/world.json").toFile(), world);
+        Files.writeString(regionsDir.resolve("r_district.json"), """
+                {"id":"r_district","name":"Old Town","parentId":"r_test","commonKnowledge":["Locals know the old streets"]}
+                """);
+        Files.writeString(regionsDir.resolve("r_test.json"), """
+                {"id":"r_test","name":"Test Region","parentId":"r_district"}
+                """);
         ValidationResult cycle = ScenarioValidator.validateDetailed(fs, root, om);
         assertTrue(cycle.getErrors().stream().anyMatch(i -> "region_parent_cycle".equals(i.code())));
 
         // 自己当自己的父地区
-        ((ObjectNode) world.withArray("regions").get(0)).put("parentId", "r_test");
-        ((ObjectNode) world.withArray("regions").get(1)).put("parentId", "r_test");
-        om.writerWithDefaultPrettyPrinter().writeValue(root.resolve("world/world.json").toFile(), world);
+        Files.writeString(regionsDir.resolve("r_district.json"), """
+                {"id":"r_district","name":"Old Town","parentId":"r_test","commonKnowledge":["Locals know the old streets"]}
+                """);
+        Files.writeString(regionsDir.resolve("r_test.json"), """
+                {"id":"r_test","name":"Test Region","parentId":"r_test"}
+                """);
         ValidationResult self = ScenarioValidator.validateDetailed(fs, root, om);
         assertTrue(self.getErrors().stream().anyMatch(i -> "region_parent_self".equals(i.code())));
+    }
+
+    @Test
+    void inlineWorldRegionsAndFactionsAreRejected(@TempDir Path dir) throws Exception {
+        Path root = dir.resolve("scenario");
+        writeMinimalScenario(root);
+        Files.writeString(root.resolve("world/world.json"), """
+                {"regions":[{"id":"r_legacy","name":"Legacy"}],"facts":[],"docs":{"world":"world/overview.md"}}
+                """);
+        ValidationResult inlineRegion = ScenarioValidator.validateDetailed(fs, root, om);
+        assertTrue(inlineRegion.getErrors().stream().anyMatch(i -> "inline_regions_unsupported".equals(i.code())));
+
+        Files.writeString(root.resolve("world/world.json"), """
+                {"factions":[{"id":"f_legacy","name":"Legacy"}],"facts":[],"docs":{"world":"world/overview.md"}}
+                """);
+        ValidationResult inlineFaction = ScenarioValidator.validateDetailed(fs, root, om);
+        assertTrue(inlineFaction.getErrors().stream().anyMatch(i -> "inline_factions_unsupported".equals(i.code())));
     }
 
     @Test

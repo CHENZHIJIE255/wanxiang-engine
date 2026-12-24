@@ -1,48 +1,4 @@
 {
-  "regions": [
-    {
-      "id": "r_munich",
-      "name": "慕尼黑",
-      "commonKnowledge": [
-        "啤酒馆暴动已过去一年",
-        "通胀刚稳住，失业的人很多",
-        "街头到处是退伍兵和便衣警察"
-      ]
-    },
-    {
-      "id": "r_landsberg",
-      "name": "兰茨贝格",
-      "commonKnowledge": [
-        "监狱在城西",
-        "通往监狱的土路两边是白桦林"
-      ]
-    }
-  ],
-  "factions": [
-    {
-      "id": "f_time",
-      "name": "时间执法局",
-      "commonKnowledge": [
-        "1924年11月8日—12月20日的时间线必须原样保留"
-      ]
-    },
-    {
-      "id": "f_red",
-      "name": "赤色复仇者",
-      "commonKnowledge": [
-        "首领「赤鸦」来自2089年",
-        "目标：在1924年刺杀希特勒"
-      ]
-    },
-    {
-      "id": "f_aryan",
-      "name": "雅利安黎明",
-      "commonKnowledge": [
-        "信使「灰狼」来自2077年",
-        "携带着一份未来简报和一件小型能量武器"
-      ]
-    }
-  ],
   "memberships": [
     {
       "actorId": "c_k2m8p3qd",

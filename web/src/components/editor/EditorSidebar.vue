@@ -20,7 +20,7 @@ defineProps({
 })
 const emit = defineEmits([
   'select-draft', 'publish-draft', 'delete-draft', 'new-draft', 'refresh-files',
-  'open-scaffold', 'split-world', 'open-tavern', 'toggle-folder', 'open-file',
+  'open-scaffold', 'open-tavern', 'toggle-folder', 'open-file',
   'upload-references', 'open-reference', 'delete-reference', 'open-revision-diff', 'restore-revision'
 ])
 const { t } = useI18n()
@@ -83,7 +83,6 @@ function onRefDrop(e) {
               <button @click="emit('open-scaffold', 'arc')"><Plus :size="10" /> {{ t('editor.scaffold.buttons.arc') }}</button>
             </div>
             <div class="scaffold-bar">
-              <button type="button" :title="t('editor.splitWorld.confirm')" @click="emit('split-world')"><FolderOpen :size="10" /> {{ t('editor.splitWorld.button') }}</button>
               <button type="button" :title="t('editor.tavern.title')" @click="emit('open-tavern')"><BookOpen :size="10" /> {{ t('editor.tavern.button') }}</button>
             </div>
             <div class="file-tree">

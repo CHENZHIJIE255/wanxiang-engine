@@ -137,14 +137,23 @@ class ScenarioStaticSyncIntegrationTest {
         // ---- 世界：地区/事实/文档 更新、删除、新增 ----
         Path worldFile = alpha.resolve("world/world.json");
         ObjectNode world = (ObjectNode) om.readTree(worldFile.toFile());
-        ArrayNode regions = (ArrayNode) world.withArray("regions");
-        String updatedRegionId = regions.get(0).path("id").asText();
-        ((ObjectNode) regions.get(0)).put("name", "Updated Region Name");
-        String removedRegionId = regions.get(1).path("id").asText();
-        regions.remove(1);
-        ObjectNode newRegion = regions.addObject();
-        newRegion.put("id", "r_syncnew");
-        newRegion.put("name", "Sync New Region");
+        Path regionsDir = alpha.resolve("world/regions");
+        List<Path> regionFiles;
+        try (Stream<Path> s = Files.list(regionsDir)) {
+            regionFiles = s.filter(p -> p.toString().endsWith(".json")).sorted().toList();
+        }
+        assertTrue(regionFiles.size() >= 2);
+        Path updatedRegionFile = regionFiles.get(0);
+        ObjectNode updatedRegion = (ObjectNode) om.readTree(updatedRegionFile.toFile());
+        String updatedRegionId = updatedRegion.path("id").asText();
+        updatedRegion.put("name", "Updated Region Name");
+        om.writerWithDefaultPrettyPrinter().writeValue(updatedRegionFile.toFile(), updatedRegion);
+        Path removedRegionFile = regionFiles.get(1);
+        String removedRegionId = om.readTree(removedRegionFile.toFile()).path("id").asText();
+        Files.delete(removedRegionFile);
+        Files.writeString(regionsDir.resolve("r_syncnew.json"), """
+                {"id":"r_syncnew","name":"Sync New Region","commonKnowledge":["A newly added region fact"]}
+                """, StandardCharsets.UTF_8);
         ((ObjectNode) world.with("docs").with("regions")).remove(removedRegionId);
         ((ObjectNode) world.with("docs").with("regions")).put("r_syncnew", "world/regions/sync_new.md");
         Files.writeString(alpha.resolve("world/regions/sync_new.md"), "# Sync New Region\n\nNEW_DOC_CONTENT\n", StandardCharsets.UTF_8);

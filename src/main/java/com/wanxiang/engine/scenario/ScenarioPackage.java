@@ -65,11 +65,21 @@ public final class ScenarioPackage {
      */
     public static WorldDef readWorld(FileStore fileStore, Path root, ObjectMapper om) {
         Path base = root.toAbsolutePath().normalize();
-        WorldDef world = readFile(fileStore, base.resolve("world/world.json"), WorldDef.class, om, "world/world.json");
+        Path worldFile = base.resolve("world/world.json");
+        WorldDef world = readFile(fileStore, worldFile, WorldDef.class, om, "world/world.json");
         if (world == null) world = new WorldDef();
+        try {
+            var raw = om.readTree(fileStore.readString(worldFile));
+            if (raw != null && raw.isObject()) {
+                world.setInlineRegionsPresent(raw.has("regions"));
+                world.setInlineFactionsPresent(raw.has("factions"));
+            }
+        } catch (Exception e) {
+            throw new IllegalArgumentException("world/world.json is not valid JSON: " + e.getMessage(), e);
+        }
         if (world.getDocs() == null) world.setDocs(new WorldDef.Docs());
-        if (world.getRegions() == null) world.setRegions(new ArrayList<>());
-        if (world.getFactions() == null) world.setFactions(new ArrayList<>());
+        world.setRegions(new ArrayList<>());
+        world.setFactions(new ArrayList<>());
         mergeSplitWorldEntities(fileStore, base, "regions", WorldDef.RegionDef.class, world.getRegions(), world, om);
         mergeSplitWorldEntities(fileStore, base, "factions", WorldDef.FactionDef.class, world.getFactions(), world, om);
         return world;

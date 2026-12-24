@@ -42,7 +42,7 @@ const {
   tavernCharacterId, tavernCharacters, dirty, jsonSyntaxError, diffTitle, saveStatusText,
   currentRevision, errorCount, warningCount, hasErrors, fileTreeRows,
   loadDrafts, selectDraft, refreshDraftMeta, openCreateModal, submitCreate, confirmDeleteDraft,
-  publishDraftFromList, refreshFiles, loadRevisions, confirmSplitWorld, openScaffold,
+  publishDraftFromList, refreshFiles, loadRevisions, openScaffold,
   submitScaffold, openFile, saveFile, scheduleAutoSave, cancelAutoSave, formatJson,
   confirmDeleteFile, validateDraft, openPublishModal, submitPublish, startPreview,
   openRevisionDiff, restoreRevision, uploadReferenceFiles, openReference, deleteReference,
@@ -158,7 +158,6 @@ onBeforeUnmount(() => {
           @new-draft="openCreateModal"
           @refresh-files="refreshFiles"
           @open-scaffold="openScaffold"
-          @split-world="confirmSplitWorld"
           @open-tavern="openTavernModal"
           @toggle-folder="toggleFolder"
           @open-file="openFile"

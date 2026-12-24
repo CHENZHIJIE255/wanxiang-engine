@@ -17,7 +17,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-/** 草稿脚手架生成：快速新建结构化实体与世界内嵌地区/派系拆分。 */
+/** 草稿脚手架生成：快速新建结构化实体、文档与模板。 */
 final class DraftScaffoldService {
 
     private final DraftService draftService;
@@ -103,7 +103,6 @@ final class DraftScaffoldService {
             if (kind.equals("region") || kind.equals("faction")) {
                 JsonNode worldNode = readJsonObjectStrict(dir.resolve("world/world.json"), "world/world.json");
                 ObjectNode world = (ObjectNode) worldNode;
-                String listKey = kind.equals("region") ? "regions" : "factions";
                 String parentId = "";
                 String currency = "";
                 if (kind.equals("region")) {
@@ -113,10 +112,6 @@ final class DraftScaffoldService {
                     if (!parentId.isEmpty()) {
                         if (parentId.equals(id)) throw new IllegalArgumentException("Region cannot be its own parent: " + id);
                         Set<String> regionIds = new LinkedHashSet<>();
-                        for (JsonNode rn : world.path("regions")) {
-                            String rid = rn.path("id").asText("");
-                            if (!rid.isBlank()) regionIds.add(rid);
-                        }
                         Path splitRegions = dir.resolve("world/regions");
                         if (fileStore.isDirectory(splitRegions)) {
                             for (Path f : fileStore.list(splitRegions)) {
@@ -150,8 +145,7 @@ final class DraftScaffoldService {
                 if (!docs.hasNonNull("world") || docs.path("world").asText("").isBlank()) {
                     docs.put("world", "world/overview.md");
                 }
-                // 确保主文件仍保留数组（可为空），实体本身拆到 world/regions/<id>.json 或 world/factions/<id>.json
-                ensureArray(world, listKey);
+                // 实体写入 world/regions/<id>.json 或 world/factions/<id>.json；world.json 不再保留内嵌数组
                 if (!fileStore.isRegularFile(dir.resolve("world/overview.md"))) {
                     files.put("world/overview.md", ResourceMessages.get("editor", language, "scaffold.world_overview"));
                 }
@@ -347,77 +341,6 @@ final class DraftScaffoldService {
         }
     }
 
-    /**
-     * 将 world/world.json 中内嵌的 regions/factions 数组拆分为独立文件
-     * world/regions/<id>.json、world/factions/<id>.json，并清空主文件中的对应数组；
-     * 若对应 .md 文档已存在且 docs 映射缺失则自动补登记；所有变更生成一个修订。
-     */
-    Map<String, Object> splitWorldEntities(String draftId) throws Exception {
-        synchronized (draftService.lockFor(draftId)) {
-            draftService.readMeta(draftId);
-            Path dir = draftService.draftDir(draftId);
-            ObjectNode world = (ObjectNode) readJsonObjectStrict(dir.resolve("world/world.json"), "world/world.json");
-            Map<String, String> files = new LinkedHashMap<>();
-            List<String> moved = new ArrayList<>();
-            Set<String> seenIds = new LinkedHashSet<>();
-            for (String kind : List.of("regions", "factions")) {
-                JsonNode arrNode = world.get(kind);
-                if (arrNode == null || arrNode.isNull()) continue;
-                if (!(arrNode instanceof ArrayNode arr)) {
-                    throw new IllegalArgumentException("world." + kind + " must be an array");
-                }
-                if (arr.isEmpty()) continue;
-                ObjectNode docs = null;
-                for (int i = 0; i < arr.size(); i++) {
-                    JsonNode node = arr.get(i);
-                    if (!(node instanceof ObjectNode entity)) {
-                        throw new IllegalArgumentException("world." + kind + "[" + i + "] must be a JSON object");
-                    }
-                    String id = entity.path("id").asText("").trim();
-                    if (!id.matches("^[A-Za-z0-9_]{1,16}$")) {
-                        throw new IllegalArgumentException("Invalid world." + kind + "[" + i + "] id: " + id);
-                    }
-                    if (!seenIds.add(id)) {
-                        throw new IllegalArgumentException("Duplicate actor ID in world.json: " + id);
-                    }
-                    String rel = "world/" + kind + "/" + id + ".json";
-                    if (fileStore.exists(dir.resolve(rel)) || files.containsKey(rel)) {
-                        throw new IllegalArgumentException("Split file already exists: " + rel);
-                    }
-                    files.put(rel, om.writerWithDefaultPrettyPrinter().writeValueAsString(entity) + "\n");
-                    moved.add(rel);
-                    String docRel = "world/" + kind + "/" + id + ".md";
-                    if (fileStore.isRegularFile(dir.resolve(docRel))) {
-                        if (docs == null) {
-                            docs = world.path("docs").isObject() ? (ObjectNode) world.get("docs") : world.putObject("docs");
-                        }
-                        if (!docs.path(kind).isObject()) docs.putObject(kind);
-                        ObjectNode map = (ObjectNode) docs.get(kind);
-                        if (!map.hasNonNull(id) || map.path(id).asText("").isBlank()) map.put(id, docRel);
-                    }
-                }
-                world.putArray(kind);
-            }
-            if (moved.isEmpty()) {
-                Map<String, Object> out = new LinkedHashMap<>();
-                out.put("moved", List.of());
-                out.put("count", 0);
-                return out;
-            }
-            files.put("world/world.json", om.writerWithDefaultPrettyPrinter().writeValueAsString(world) + "\n");
-            Map<String, Object> written = draftService.writeFiles(draftId, files, "split world entities", "editor");
-            localLog.activity("editor", "split_world_entities", DraftService.ctx("draftId", draftId, "count", moved.size(),
-                    "revision", written.get("revision")));
-            Map<String, Object> out = new LinkedHashMap<>();
-            out.put("moved", moved);
-            out.put("count", moved.size());
-            out.put("revision", written.get("revision"));
-            out.put("files", written.get("files"));
-            out.put("updatedAt", written.get("updatedAt"));
-            return out;
-        }
-    }
-
     private Set<String> collectItemKeys(Path dir) {
         Set<String> keys = new LinkedHashSet<>();
         try {
@@ -475,26 +398,8 @@ final class DraftScaffoldService {
         }
     }
 
-    private static ArrayNode ensureArray(ObjectNode parent, String field) {
-        JsonNode existing = parent.get(field);
-        if (existing instanceof ArrayNode arr) return arr;
-        return parent.putArray(field);
-    }
-
     private Set<String> collectActorIds(Path dir, ObjectNode manifest) {
         Set<String> ids = new LinkedHashSet<>();
-        try {
-            Path worldFile = dir.resolve("world/world.json");
-            if (fileStore.isRegularFile(worldFile)) {
-                JsonNode world = om.readTree(fileStore.readString(worldFile));
-                for (String key : List.of("regions", "factions")) {
-                    for (JsonNode n : world.path(key)) {
-                        if (n.path("id").asText("").isBlank()) continue;
-                        ids.add(n.path("id").asText());
-                    }
-                }
-            }
-        } catch (Exception ignored) { }
         for (String sub : List.of("world/regions", "world/factions")) {
             Path splitDir = dir.resolve(sub);
             if (!fileStore.isDirectory(splitDir)) continue;

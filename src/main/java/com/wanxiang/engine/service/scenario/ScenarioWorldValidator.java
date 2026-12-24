@@ -158,6 +158,14 @@ final class ScenarioWorldValidator {
         ext(c, "scenario.json.entry", m.getEntry());
         WorldDef w = pkg.getWorld();
         ext(c, "world/world.json", w);
+        if (w.hasInlineRegions()) {
+            c.error("inline_regions_unsupported", "world/world.json", "regions",
+                    "Inline world.regions is no longer supported; put each region in world/regions/<id>.json");
+        }
+        if (w.hasInlineFactions()) {
+            c.error("inline_factions_unsupported", "world/world.json", "factions",
+                    "Inline world.factions is no longer supported; put each faction in world/factions/<id>.json");
+        }
         if (w.getRegions() != null) {
             for (int i = 0; i < w.getRegions().size(); i++) ext(c, "world.regions[" + i + "]", w.getRegions().get(i));
         }
