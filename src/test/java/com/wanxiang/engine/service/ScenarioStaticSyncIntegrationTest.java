@@ -9,7 +9,7 @@ import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.TextBlock;
 import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.store.ArcStore;
-import com.wanxiang.engine.repo.BeliefRepo;
+import com.wanxiang.engine.service.store.BeliefStore;
 import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.repo.TemplateRepo;
 import com.wanxiang.engine.repo.TextBlockRepo;
@@ -87,7 +87,7 @@ class ScenarioStaticSyncIntegrationTest {
     @Autowired TemplateRepo templateRepo;
     @Autowired TextBlockRepo textBlockRepo;
     @Autowired ArcStore arcStore;
-    @Autowired BeliefRepo beliefRepo;
+    @Autowired BeliefStore beliefRepo;
     @Autowired ObjectMapper om;
 
     private SaveState save() {

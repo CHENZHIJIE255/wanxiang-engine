@@ -1,6 +1,6 @@
 package com.wanxiang.engine.service;
 
-import com.wanxiang.engine.entity.Attitude;
+import com.wanxiang.engine.domain.actor.Attitude;
 import com.wanxiang.engine.service.store.AttitudeStore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

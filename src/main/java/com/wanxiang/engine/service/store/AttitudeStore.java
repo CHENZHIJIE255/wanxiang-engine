@@ -1,6 +1,6 @@
 package com.wanxiang.engine.service.store;
 
-import com.wanxiang.engine.entity.Attitude;
+import com.wanxiang.engine.domain.actor.Attitude;
 
 import java.util.List;
 
@@ -8,6 +8,8 @@ import java.util.List;
 public interface AttitudeStore {
 
     List<Attitude> findAll();
+
+    long count();
 
     List<Attitude> findByObserverIdAndTargetId(String observerId, String targetId);
 

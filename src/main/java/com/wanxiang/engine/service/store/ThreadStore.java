@@ -1,6 +1,6 @@
 package com.wanxiang.engine.service.store;
 
-import com.wanxiang.engine.entity.ThreadItem;
+import com.wanxiang.engine.domain.thread.ThreadItem;
 
 import java.util.List;
 

@@ -1,13 +1,17 @@
-package com.wanxiang.engine.entity;
+package com.wanxiang.engine.adapter.persistence.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
 
-/** 态度条目：观察者对对象的一条评价 */
+/** attitudes 表的 JPA 实体；领域模型为 domain.actor.Attitude。 */
 @Entity
 @Table(name = "attitudes", indexes = @Index(name = "idx_att_pair", columnList = "observerId,targetId"))
-@Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
-public class Attitude {
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class AttitudeEntity {
 
     @Id
     @Column(length = 16)
@@ -19,13 +23,10 @@ public class Attitude {
     @Column(nullable = false, length = 16)
     private String targetId;
 
-    /** 具体事件：他做了什么 */
     @Column(length = 256)
     private String deed;
 
     private double sentiment;
-
-    /** 0~1 信息可信度（亲历 1，传闻 0.4） */
     private double confidence;
 
     @Column(length = 128)

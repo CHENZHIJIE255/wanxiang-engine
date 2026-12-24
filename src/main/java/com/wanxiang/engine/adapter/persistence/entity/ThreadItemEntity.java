@@ -1,13 +1,17 @@
-package com.wanxiang.engine.entity;
+package com.wanxiang.engine.adapter.persistence.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
 
-/** 未决线索 / 欠账 / 承诺 */
+/** threads 表的 JPA 实体；领域模型为 domain.thread.ThreadItem。 */
 @Entity
 @Table(name = "threads")
-@Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
-public class ThreadItem {
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class ThreadItemEntity {
 
     @Id
     @Column(length = 16)
@@ -19,7 +23,6 @@ public class ThreadItem {
     @Column(length = 32)
     private String expires;
 
-    /** open / done / failed */
     @Column(length = 12)
     private String status;
 }

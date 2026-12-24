@@ -3,7 +3,7 @@ package com.wanxiang.engine.service.turn;
 import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.domain.arc.ArcClue;
-import com.wanxiang.engine.entity.Belief;
+import com.wanxiang.engine.domain.actor.Belief;
 import com.wanxiang.engine.entity.BeliefLayer;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.domain.state.SaveState;

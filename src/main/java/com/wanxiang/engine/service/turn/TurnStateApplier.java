@@ -2,8 +2,8 @@ package com.wanxiang.engine.service.turn;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.wanxiang.engine.domain.actor.Actor;
-import com.wanxiang.engine.entity.Attitude;
-import com.wanxiang.engine.entity.Belief;
+import com.wanxiang.engine.domain.actor.Attitude;
+import com.wanxiang.engine.domain.actor.Belief;
 import com.wanxiang.engine.entity.BeliefLayer;
 import com.wanxiang.engine.domain.event.Event;
 import com.wanxiang.engine.domain.event.EventActor;
