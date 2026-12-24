@@ -1,9 +1,7 @@
 package com.wanxiang.engine.service.character;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.SaveState;
-import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.service.PrivateMessageService;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
 import com.wanxiang.engine.service.knowledge.KnowledgeValidator;
@@ -38,12 +36,11 @@ public class AgentOutputGate {
     private final KnowledgeService knowledgeService;
     private final KnowledgeValidator knowledgeValidator;
     private final ActorReader actorReader;
-    private final ActorRepo actorRepo;
     private final CharacterGoalService characterGoalService;
     private final SecretClaimService secretClaimService;
     private final PrivateMessageService privateMessageService;
 
-    private record PendingAgent(CharacterAgentService.AgentContribution contribution, Actor actor,
+    private record PendingAgent(CharacterAgentService.AgentContribution contribution, ActorView actor,
                                 Set<String> exposedNow, List<Map<String, Object>> relations,
                                 Set<String> learnedNow, List<Map<String, Object>> proposals,
                                 List<Map<String, Object>> goalUpdates,
@@ -55,9 +52,9 @@ public class AgentOutputGate {
         List<PendingAgent> pending = new ArrayList<>();
         if (parsed != null) {
             for (CharacterAgentService.AgentContribution c : parsed) {
-                Actor actor = actorRepo.findById(c.actorId()).orElse(null);
+                ActorView actor = actorReader.find(c.actorId()).orElse(null);
                 if (actor == null) continue;
-                boolean hearsPlayer = KnowledgeService.perceivesPlayerActionFully(actor, st.getPlayerId(), baseFacts);
+                boolean hearsPlayer = KnowledgeService.perceivesPlayerActionFullyView(actor, st.getPlayerId(), baseFacts);
                 String factsOnly = factsEvidenceFor(actor, baseFacts);
                 String observerBase = (factsOnly + (hearsPlayer ? " " + nullToEmpty(playerInput) : "")).trim();
                 String ownText = nullToEmpty(c.speech()) + " " + nullToEmpty(c.action());
@@ -67,7 +64,7 @@ public class AgentOutputGate {
                         (observerBase + " " + ownText).trim(), observerBase, claimFreeBase);
                 Set<String> learnedNow = learnedSecretIds(rels);
                 List<Map<String, Object>> proposals = validateProposals(st, actor, c.influenceProposals());
-                List<Map<String, Object>> goalUpdates = characterGoalService.sanitizeGoalUpdates(st, actor, c.goalUpdates());
+                List<Map<String, Object>> goalUpdates = characterGoalService.sanitizeGoalUpdatesView(st, actor, c.goalUpdates());
                 List<Map<String, Object>> privateMessages = validatePrivateMessages(st, actor, c.privateMessages());
                 pending.add(new PendingAgent(c, actor, exposedNow, rels, learnedNow, proposals, goalUpdates, privateMessages));
             }
@@ -83,7 +80,7 @@ public class AgentOutputGate {
                 Set<String> authorizedNow = new LinkedHashSet<>(p.exposedNow());
                 authorizedNow.addAll(p.learnedNow());
                 authorizedNow.addAll(temporaryCitable);
-                List<String> leaks = knowledgeValidator.checkAgentOutput(st, p.actor(), checkText(p.contribution()), authorizedNow);
+                List<String> leaks = knowledgeValidator.checkAgentOutputView(st, p.actor(), checkText(p.contribution()), authorizedNow);
                 if (!leaks.isEmpty()) continue;
                 it.remove();
                 progressed = true;
@@ -100,7 +97,7 @@ public class AgentOutputGate {
                     Set<String> authorizedNow = new LinkedHashSet<>(p.exposedNow());
                     authorizedNow.addAll(p.learnedNow());
                     authorizedNow.addAll(temporaryCitable);
-                    List<String> leaks = knowledgeValidator.checkAgentOutput(st, p.actor(), checkText(p.contribution()), authorizedNow);
+                    List<String> leaks = knowledgeValidator.checkAgentOutputView(st, p.actor(), checkText(p.contribution()), authorizedNow);
                     log.warn("角色 Agent 输出被硬拦截（{}）：{}", p.contribution().actorId(), String.join("；", leaks));
                 }
                 break;
@@ -110,26 +107,26 @@ public class AgentOutputGate {
     }
 
     /** 从该角色本回合听到/看到的证据中识别已暴露给其的秘密（排除已知/自有） */
-    private Set<String> exposedSecretIds(SaveState st, Actor observer, String observerEvidence) {
+    private Set<String> exposedSecretIds(SaveState st, ActorView observer, String observerEvidence) {
         Set<String> out = new LinkedHashSet<>();
         if (observer == null || observerEvidence == null || observerEvidence.isBlank()) return out;
-        Set<String> already = knowledgeService.authorizedSecretIds(observer.getId(), st);
+        Set<String> already = knowledgeService.authorizedSecretIds(observer.id(), st);
         Set<String> matched = SecretMatcher.matchedSecretIds(observerEvidence, knowledgeService.allSecretDescriptors());
         for (String sid : matched) {
             if (already.contains(sid)) continue;
             Map<String, Object> sec = knowledgeService.findSecret(sid);
-            if (sec != null && observer.getId().equals(String.valueOf(sec.get("ownerId")))) continue;
+            if (sec != null && observer.id().equals(String.valueOf(sec.get("ownerId")))) continue;
             out.add(sid);
         }
         return out;
     }
 
     /** 某个角色能用于认知校验的证据文本：只取 perceived_by 包含自己的 fact（partial 只取可观察部分） */
-    private String factsEvidenceFor(Actor observer, JsonNode facts) {
+    private String factsEvidenceFor(ActorView observer, JsonNode facts) {
         StringBuilder sb = new StringBuilder();
         if (facts != null && facts.isArray()) {
             for (JsonNode f : facts) {
-                if (!KnowledgeService.perceivesFact(observer, f)) continue;
+                if (!KnowledgeService.perceivesFactView(observer, f)) continue;
                 if ("partial".equals(f.path("visible").asText("full"))) {
                     sb.append(f.path("player_sees").asText("")).append(' ');
                 } else {
@@ -188,8 +185,8 @@ public class AgentOutputGate {
         return sb.toString();
     }
 
-    private List<Map<String, Object>> validateProposals(SaveState st, Actor actor, List<Map<String, Object>> raw) {
-        List<Map<String, Object>> safe = characterGoalService.sanitizeProposals(st, actor, raw);
+    private List<Map<String, Object>> validateProposals(SaveState st, ActorView actor, List<Map<String, Object>> raw) {
+        List<Map<String, Object>> safe = characterGoalService.sanitizeProposalsView(st, actor, raw);
         List<Map<String, Object>> out = new ArrayList<>();
         for (Map<String, Object> p : safe) {
             Object toId = p.get("targetId");
@@ -204,7 +201,7 @@ public class AgentOutputGate {
             }
             List<String> leaks = knowledgeValidator.checkPromptLeakView(st, target, text.toString());
             if (!leaks.isEmpty()) {
-                log.warn("拦截会向目标泄露未授权秘密的劝说提案（{} -> {}）：{}", actor.getId(), target.id(), String.join("；", leaks));
+                log.warn("拦截会向目标泄露未授权秘密的劝说提案（{} -> {}）：{}", actor.id(), target.id(), String.join("；", leaks));
                 continue;
             }
             out.add(p);
@@ -212,8 +209,8 @@ public class AgentOutputGate {
         return out;
     }
 
-    private List<Map<String, Object>> validatePrivateMessages(SaveState st, Actor actor, List<Map<String, Object>> raw) {
-        List<Map<String, Object>> safe = privateMessageService.sanitizeMessages(st, actor, raw);
+    private List<Map<String, Object>> validatePrivateMessages(SaveState st, ActorView actor, List<Map<String, Object>> raw) {
+        List<Map<String, Object>> safe = privateMessageService.sanitizeMessagesView(st, actor, raw);
         List<Map<String, Object>> out = new ArrayList<>();
         for (Map<String, Object> m : safe) {
             String toId = str(m.get("targetId"));
@@ -221,7 +218,7 @@ public class AgentOutputGate {
             if (target == null) continue;
             List<String> leaks = knowledgeValidator.checkPromptLeakView(st, target, str(m.get("text")));
             if (!leaks.isEmpty()) {
-                log.warn("拦截会向收件人泄露未授权秘密的私聊（{} -> {}）：{}", actor.getId(), target.id(), String.join("；", leaks));
+                log.warn("拦截会向收件人泄露未授权秘密的私聊（{} -> {}）：{}", actor.id(), target.id(), String.join("；", leaks));
                 continue;
             }
             out.add(m);

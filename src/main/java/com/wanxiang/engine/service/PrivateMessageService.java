@@ -62,8 +62,17 @@ public class PrivateMessageService {
     // ================= 角色 Agent 输出校验 / 落库 =================
 
     public List<Map<String, Object>> sanitizeMessages(SaveState st, Actor actor, List<Map<String, Object>> raw) {
+        return sanitizeMessages(st, actor == null ? null : actor.getId(), actor == null ? null : actor.getName(), raw);
+    }
+
+    public List<Map<String, Object>> sanitizeMessagesView(SaveState st, ActorView actor, List<Map<String, Object>> raw) {
+        return sanitizeMessages(st, actor == null ? null : actor.id(), actor == null ? null : actor.name(), raw);
+    }
+
+    private List<Map<String, Object>> sanitizeMessages(SaveState st, String actorId, String actorName,
+                                                       List<Map<String, Object>> raw) {
         List<Map<String, Object>> out = new ArrayList<>();
-        if (st == null || actor == null || raw == null || raw.isEmpty()) return out;
+        if (st == null || actorId == null || actorName == null || raw == null || raw.isEmpty()) return out;
         Map<String, Object> status = SaveStateData.of(st).npcStatus();
         for (Map<String, Object> m : raw) {
             if (m == null || out.size() >= MAX_PER_ACTOR_TURN) continue;
@@ -71,10 +80,10 @@ public class PrivateMessageService {
             if (targetRaw.isBlank()) continue;
             ActorView target = actorReader.find(targetRaw).orElse(null);
             if (target == null || target.kind() != ActorKind.INDIVIDUAL) {
-                log.info(PromptLabels.get("private_message.001"), actor.getName(), targetRaw);
+                log.info(PromptLabels.get("private_message.001"), actorName, targetRaw);
                 continue;
             }
-            if (target.id().equals(actor.getId())) continue;
+            if (target.id().equals(actorId)) continue;
             String targetStatus = str(status.get(target.name()));
             if ("dead".equals(targetStatus) || "captured".equals(targetStatus) || "left".equals(targetStatus)) continue;
             String text = limit(str(m.get("text")), MAX_AI_TEXT_LEN);

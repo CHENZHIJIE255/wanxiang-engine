@@ -87,14 +87,23 @@ public class CharacterGoalService {
     // ================= 角色 Agent 输出校验（由 AgentOutputGate 调用） =================
 
     public List<Map<String, Object>> sanitizeProposals(SaveState st, Actor actor, List<Map<String, Object>> raw) {
+        return sanitizeProposals(st, actor == null ? null : actor.getId(), actor == null ? null : actor.getName(), raw);
+    }
+
+    public List<Map<String, Object>> sanitizeProposalsView(SaveState st, ActorView actor, List<Map<String, Object>> raw) {
+        return sanitizeProposals(st, actor == null ? null : actor.id(), actor == null ? null : actor.name(), raw);
+    }
+
+    private List<Map<String, Object>> sanitizeProposals(SaveState st, String actorId, String actorName,
+                                                         List<Map<String, Object>> raw) {
         List<Map<String, Object>> out = new ArrayList<>();
-        if (st == null || actor == null || raw == null || raw.isEmpty()) return out;
+        if (st == null || actorId == null || actorName == null || raw == null || raw.isEmpty()) return out;
         SaveStateData stateData = SaveStateData.of(st);
         Map<String, Object> pending = stateData.pendingProposals();
         Set<String> seen = new LinkedHashSet<>();
         for (Object o : pending.values()) {
             if (!(o instanceof Map<?, ?> m)) continue;
-            if (!"pending".equals(str(m.get("status"))) || !actor.getId().equals(str(m.get("fromId")))) continue;
+            if (!"pending".equals(str(m.get("status"))) || !actorId.equals(str(m.get("fromId")))) continue;
             seen.add(str(m.get("toId")) + "|" + norm(str(m.get("topic"))));
         }
         Map<String, Object> status = stateData.npcStatus();
@@ -104,16 +113,16 @@ public class CharacterGoalService {
             if (targetRaw.isBlank()) continue;
             ActorView target = actorReader.find(targetRaw).orElse(null);
             if (target == null || target.kind() != ActorKind.INDIVIDUAL) {
-                log.info(PromptLabels.get("character_goal.001"), actor.getName(), targetRaw);
+                log.info(PromptLabels.get("character_goal.001"), actorName, targetRaw);
                 continue;
             }
-            if (target.id().equals(actor.getId())) {
-                log.info(PromptLabels.get("character_goal.002"), actor.getName());
+            if (target.id().equals(actorId)) {
+                log.info(PromptLabels.get("character_goal.002"), actorName);
                 continue;
             }
             String targetStatus = str(status.get(target.name()));
             if ("dead".equals(targetStatus) || "captured".equals(targetStatus)) {
-                log.info(PromptLabels.get("character_goal.003"), actor.getName(), target.name());
+                log.info(PromptLabels.get("character_goal.003"), actorName, target.name());
                 continue;
             }
             String topic = limit(str(p.get("topic")), 80);
@@ -121,12 +130,12 @@ public class CharacterGoalService {
             if (topic.isBlank()) topic = limit(suggestedGoal, 80);
             String argument = limit(str(p.get("argument")), 300);
             if (topic.isBlank() || argument.isBlank()) {
-                log.info(PromptLabels.get("character_goal.004"), actor.getName(), target.name());
+                log.info(PromptLabels.get("character_goal.004"), actorName, target.name());
                 continue;
             }
             String key = target.id() + "|" + norm(topic);
             if (seen.contains(key)) {
-                log.info(PromptLabels.get("character_goal.005"), actor.getName(), target.name(), topic);
+                log.info(PromptLabels.get("character_goal.005"), actorName, target.name(), topic);
                 continue;
             }
             seen.add(key);
@@ -145,8 +154,17 @@ public class CharacterGoalService {
     }
 
     public List<Map<String, Object>> sanitizeGoalUpdates(SaveState st, Actor actor, List<Map<String, Object>> raw) {
+        return sanitizeGoalUpdates(st, actor == null ? null : actor.getId(), actor == null ? null : actor.getName(), raw);
+    }
+
+    public List<Map<String, Object>> sanitizeGoalUpdatesView(SaveState st, ActorView actor, List<Map<String, Object>> raw) {
+        return sanitizeGoalUpdates(st, actor == null ? null : actor.id(), actor == null ? null : actor.name(), raw);
+    }
+
+    private List<Map<String, Object>> sanitizeGoalUpdates(SaveState st, String actorId, String actorName,
+                                                           List<Map<String, Object>> raw) {
         List<Map<String, Object>> out = new ArrayList<>();
-        if (st == null || actor == null || raw == null || raw.isEmpty()) return out;
+        if (st == null || actorId == null || actorName == null || raw == null || raw.isEmpty()) return out;
         Map<String, Object> pending = SaveStateData.of(st).pendingProposals();
         for (Map<String, Object> u : raw) {
             if (u == null || out.size() >= 3) continue;
@@ -154,16 +172,16 @@ public class CharacterGoalService {
             if (proposalId.isBlank()) continue;
             Object po = pending.get(proposalId);
             if (!(po instanceof Map<?, ?> pm)) {
-                log.info(PromptLabels.get("character_goal.006"), actor.getName(), proposalId);
+                log.info(PromptLabels.get("character_goal.006"), actorName, proposalId);
                 continue;
             }
-            if (!"pending".equals(str(pm.get("status"))) || !actor.getId().equals(str(pm.get("toId")))) {
-                log.info(PromptLabels.get("character_goal.007"), actor.getName(), proposalId);
+            if (!"pending".equals(str(pm.get("status"))) || !actorId.equals(str(pm.get("toId")))) {
+                log.info(PromptLabels.get("character_goal.007"), actorName, proposalId);
                 continue;
             }
             String decision = normalizeDecision(str(u.get("decision")));
             if (decision == null) {
-                log.info(PromptLabels.get("character_goal.008"), actor.getName(), u.get("decision"));
+                log.info(PromptLabels.get("character_goal.008"), actorName, u.get("decision"));
                 continue;
             }
             String condition = limit(str(u.get("condition")), 200);
@@ -177,7 +195,7 @@ public class CharacterGoalService {
                 continue;
             }
             if ("conditional".equals(decision) && condition.isBlank()) {
-                log.info(PromptLabels.get("character_goal.009"), actor.getName(), proposalId);
+                log.info(PromptLabels.get("character_goal.009"), actorName, proposalId);
                 continue;
             }
             String action = str(u.get("goalAction")).toLowerCase(Locale.ROOT);

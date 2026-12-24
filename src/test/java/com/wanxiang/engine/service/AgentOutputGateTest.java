@@ -75,11 +75,11 @@ class AgentOutputGateTest {
             if (dealer.getName().equals(name)) return Optional.of(dealer);
             return Optional.empty();
         });
-        when(goals.sanitizeProposals(any(), any(), any())).thenReturn(List.of());
-        when(goals.sanitizeGoalUpdates(any(), any(), any())).thenReturn(List.of());
-        when(privateMessages.sanitizeMessages(any(), any(), any())).thenReturn(List.of());
+        when(goals.sanitizeProposalsView(any(), any(), any())).thenReturn(List.of());
+        when(goals.sanitizeGoalUpdatesView(any(), any(), any())).thenReturn(List.of());
+        when(privateMessages.sanitizeMessagesView(any(), any(), any())).thenReturn(List.of());
         when(claims.hasUnverifiedClaim(any(), eq("s1"), eq(hero.getId()))).thenReturn(true);
-        when(validator.checkAgentOutput(any(), any(), anyString(), any())).thenReturn(List.of());
+        when(validator.checkAgentOutputView(any(), any(), anyString(), any())).thenReturn(List.of());
         when(validator.checkPromptLeakView(any(), any(), any())).thenReturn(List.of());
         when(validator.evidenceSupports(anyString(), anyString())).thenReturn(true);
         when(validator.checkSecretLearning(any(), eq(friend.getId()), eq("s1"), anyString()))
@@ -89,7 +89,7 @@ class AgentOutputGateTest {
                             ? List.of() : List.of("没有证据");
                 });
 
-        AgentOutputGate gate = new AgentOutputGate(knowledge, validator, new DefaultActorReader(actorRepo), actorRepo, goals, claims, privateMessages);
+        AgentOutputGate gate = new AgentOutputGate(knowledge, validator, new DefaultActorReader(actorRepo), goals, claims, privateMessages);
         Map<String, Object> relation = new LinkedHashMap<>();
         relation.put("subject", "毒贩");
         relation.put("topic", "learned_secret");

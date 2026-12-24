@@ -51,6 +51,18 @@ public class KnowledgeValidator {
         return checkLeak(st, observer, text, extraAuthorized);
     }
 
+    /** 视图入口：角色输出校验已持有 ActorView 观察者时使用 */
+    public List<String> checkAgentOutputView(SaveState st, ActorView observer, String text, Set<String> extraAuthorized) {
+        if (observer == null || text == null || text.isBlank()) return List.of();
+        String observerId = observer.id();
+        Set<String> authorized = new LinkedHashSet<>(knowledgeService.authorizedSecretIds(observerId, st));
+        if (extraAuthorized != null) authorized.addAll(extraAuthorized);
+        List<Map<String, Object>> allSecrets = knowledgeService.allSecretDescriptors();
+        String allowedCorpusNorm = KnowledgeLeakPolicy.allowedCorpusNormalizedView(
+                knowledgeService, actorReader, observerId, observer, authorized, allSecrets);
+        return checkLeakText(st, observerId, text, authorized, allSecrets, allowedCorpusNorm);
+    }
+
     /** 生成前硬拦截：模型调用前检查 system+user prompt 是否已经混入该角色无权知道的秘密/真名/未解锁事实 */
     public List<String> checkPromptLeak(SaveState st, Actor observer, String text) {
         return checkLeak(st, observer, text, Set.of());
