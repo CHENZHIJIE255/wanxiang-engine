@@ -102,6 +102,22 @@ public final class SaveStateData {
         return stringList(raw().get("party"));
     }
 
+    public boolean hasParty() {
+        return raw().containsKey("party");
+    }
+
+    public boolean hasInitialInventory() {
+        return raw().get("initialInventory") instanceof List<?>;
+    }
+
+    public List<Object> anchors() {
+        return objectList(raw().get("anchors"));
+    }
+
+    public List<Object> eventReactions() {
+        return objectList(raw().get("eventReactions"));
+    }
+
     public List<String> visitedRegions() {
         return stringList(raw().get("visitedRegions"));
     }
@@ -268,6 +284,30 @@ public final class SaveStateData {
 
     public void nodeOrd(int value) {
         mutableRaw().put("nodeOrd", value);
+    }
+
+    public void scenarioKey(String value) {
+        mutableRaw().put("scenarioKey", value);
+    }
+
+    public void scenarioName(String value) {
+        mutableRaw().put("scenarioName", value);
+    }
+
+    public void entry(Map<String, Object> entry) {
+        mutableRaw().put("entry", map(entry));
+    }
+
+    public void anchors(List<?> anchors) {
+        mutableRaw().put("anchors", objectList(anchors));
+    }
+
+    public void eventReactions(List<?> reactions) {
+        mutableRaw().put("eventReactions", objectList(reactions));
+    }
+
+    public void initialBeliefs(List<Map<String, Object>> beliefs) {
+        mutableRaw().put("initialBeliefs", copyMapList(beliefs));
     }
 
     /** 传 null 等价于清除结局。 */
@@ -525,6 +565,11 @@ public final class SaveStateData {
             if (o instanceof Map<?, ?> m) out.add(new LinkedHashMap<>((Map<String, Object>) m));
         }
         return out;
+    }
+
+    private static List<Object> objectList(Object raw) {
+        if (!(raw instanceof List<?> list)) return new ArrayList<>();
+        return new ArrayList<>(list);
     }
 
     private static List<Map<String, Object>> copyMapList(List<Map<String, Object>> list) {

@@ -7,6 +7,7 @@ import com.wanxiang.engine.scenario.CharacterDef;
 import com.wanxiang.engine.scenario.ScenarioManifest;
 import com.wanxiang.engine.scenario.ScenarioPackage;
 import com.wanxiang.engine.scenario.WorldDef;
+import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.state.SaveStateSchema;
 import com.wanxiang.engine.service.turn.TurnPipeline;
 import lombok.RequiredArgsConstructor;
@@ -90,20 +91,22 @@ class ScenarioSaveInitializer {
         ScenarioManifest manifest = pkg.getManifest();
         WorldDef world = pkg.getWorld();
         boolean changed = SaveStateSchema.normalize(st);
+        SaveStateData stateData = SaveStateData.of(st);
         String dirKey = pkg.getRoot().getFileName() == null ? "" : pkg.getRoot().getFileName().toString();
-        if (!dirKey.isBlank() && !dirKey.equals(String.valueOf(st.getData().get("scenarioKey")))) {
-            st.getData().put("scenarioKey", dirKey);
+        if (!dirKey.isBlank() && !dirKey.equals(stateData.scenarioKey())) {
+            stateData.scenarioKey(dirKey);
             changed = true;
         }
         if (manifest.getParty() != null) {
             List<String> party = new ArrayList<>(manifest.getParty());
-            if (!party.equals(st.getData().get("party"))) {
-                st.getData().put("party", party);
+            List<String> oldParty = stateData.hasParty() ? stateData.party() : null;
+            if (!party.equals(oldParty)) {
+                stateData.party(party);
                 changed = true;
             }
         }
-        if (notBlank(manifest.getName()) && !manifest.getName().equals(st.getData().get("scenarioName"))) {
-            st.getData().put("scenarioName", manifest.getName());
+        if (notBlank(manifest.getName()) && !manifest.getName().equals(stateData.scenarioName())) {
+            stateData.scenarioName(manifest.getName());
             changed = true;
         }
         ScenarioManifest.Entry entry = manifest.getEntry();
@@ -113,32 +116,32 @@ class ScenarioSaveInitializer {
             newEntry.put("hour", entry.getHour());
             newEntry.put("minute", entry.getMinute());
             newEntry.put("location", entry.getLocation());
-            if (!newEntry.equals(st.getData().get("entry"))) {
-                st.getData().put("entry", newEntry);
+            if (!newEntry.equals(stateData.entry())) {
+                stateData.entry(newEntry);
                 changed = true;
             }
         }
         List<?> anchors = om.convertValue(world.getAnchors() == null ? List.of() : world.getAnchors(), List.class);
-        if (!anchors.equals(st.getData().get("anchors"))) {
-            st.getData().put("anchors", anchors);
+        if (!anchors.equals(stateData.anchors())) {
+            stateData.anchors(anchors);
             changed = true;
         }
         List<?> reactions = om.convertValue(world.getReactions() == null ? List.of() : world.getReactions(), List.class);
-        if (!reactions.equals(st.getData().get("eventReactions"))) {
-            st.getData().put("eventReactions", reactions);
+        if (!reactions.equals(stateData.eventReactions())) {
+            stateData.eventReactions(reactions);
             changed = true;
         }
-        if (!(st.getData().get("initialInventory") instanceof List<?>)) {
+        if (!stateData.hasInitialInventory()) {
             List<Map<String, Object>> initialItems = buildInitialInventory(pkg.getCharacters(), manifest.getPlayerId());
             if (!initialItems.isEmpty()) {
-                st.getData().put("initialInventory", copyInventoryList(initialItems));
+                stateData.initialInventory(copyInventoryList(initialItems));
                 changed = true;
             }
         }
         List<Map<String, Object>> beliefs = buildInitialBeliefs(pkg.getCharacters());
-        Object oldInitialBeliefs = st.getData().get("initialBeliefs");
+        List<Map<String, Object>> oldInitialBeliefs = stateData.hasInitialBeliefs() ? stateData.initialBeliefs() : null;
         if (!beliefs.equals(oldInitialBeliefs)) {
-            st.getData().put("initialBeliefs", beliefs);
+            stateData.initialBeliefs(beliefs);
             changed = true;
             if (oldInitialBeliefs != null) {
                 // 明确策略：已有存档的当前运行时信念表保持不动（可能已被剧情改变）；重置/重开时使用新的 initialBeliefs

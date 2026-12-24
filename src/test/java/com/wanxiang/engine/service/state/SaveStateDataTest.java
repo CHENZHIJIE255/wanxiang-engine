@@ -214,6 +214,12 @@ class SaveStateDataTest {
         data.party(List.of("c_1"));
         data.initialInventory(List.of(new LinkedHashMap<>(Map.of("name", "key"))));
         data.customPlayer(Map.of("mode", "new"));
+        data.scenarioKey("demo");
+        data.scenarioName("Demo");
+        data.entry(Map.of("day", 1, "hour", 8, "minute", 0, "location", "r_entry"));
+        data.anchors(List.of(Map.of("id", "an_1")));
+        data.eventReactions(List.of(Map.of("id", "er_1")));
+        data.initialBeliefs(List.of(new LinkedHashMap<>(Map.of("holderId", "c_1", "text", "belief"))));
 
         assertEquals("se_1", data.scheduledEvents().get(0).get("id"));
         assertEquals(List.of("sn_1"), data.scheduledNotices());
@@ -239,6 +245,14 @@ class SaveStateDataTest {
         assertEquals("new", data.customPlayer().get("mode"));
         data.clearCustomPlayer();
         assertTrue(data.customPlayer().isEmpty());
+        assertEquals("demo", data.scenarioKey());
+        assertEquals("Demo", data.scenarioName());
+        assertEquals("r_entry", data.entry().get("location"));
+        assertEquals("an_1", ((Map<?, ?>) data.anchors().get(0)).get("id"));
+        assertEquals("er_1", ((Map<?, ?>) data.eventReactions().get(0)).get("id"));
+        assertEquals("belief", data.initialBeliefs().get(0).get("text"));
+        assertTrue(data.hasParty());
+        assertTrue(data.hasInitialInventory());
     }
 
     @Test
