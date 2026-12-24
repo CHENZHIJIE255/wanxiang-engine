@@ -1,4 +1,4 @@
-package com.wanxiang.engine.web;
+package com.wanxiang.engine.service.player;
 
 import com.wanxiang.engine.entity.Memory;
 import com.wanxiang.engine.service.MemoryMetadataService;
@@ -12,7 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** 记忆响应组装器：Controller 只做权限/参数，响应字段映射集中在这里保持稳定。 */
+/** 记忆响应组装器：响应字段映射集中在这里保持稳定。 */
 @Component
 @RequiredArgsConstructor
 public class MemoryResponseAssembler {
