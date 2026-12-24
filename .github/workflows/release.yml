@@ -34,6 +34,8 @@ jobs:
       - name: Build backend jar
         run: mvn -B -DskipTests package
       - name: Package Windows portable zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: scripts/package-windows.sh
       - name: Attest build provenance
         if: github.event.repository.visibility == 'public'

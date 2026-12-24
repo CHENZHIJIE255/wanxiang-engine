@@ -30,15 +30,56 @@ fi
 CACHE_DIR="$ROOT/target/cache"
 JRE_ZIP="${WINDOWS_JRE_ZIP:-$CACHE_DIR/temurin-jre17-windows-x64.zip}"
 JRE_TMP=""
+
+download_temurin_jre() {
+  local out="$1"
+  local adoptium_url="https://api.adoptium.net/v3/binary/latest/17/ga/windows/x64/jre/hotspot/normal/eclipse?project=jdk"
+  if curl -fL --retry 2 --connect-timeout 20 --max-time 300 -o "$out" "$adoptium_url" \
+      && unzip -tq "$out" >/dev/null 2>&1; then
+    return 0
+  fi
+  rm -f "$out"
+  echo "Adoptium API unavailable; resolving Eclipse Temurin JRE from GitHub Releases..." >&2
+  local api="${GITHUB_API_URL:-https://api.github.com}/repos/adoptium/temurin17-binaries/releases/latest"
+  local meta="$CACHE_DIR/temurin-release.json"
+  local curl_auth=()
+  if [[ -n "${GITHUB_TOKEN:-}" ]]; then
+    curl_auth=(-H "Authorization: Bearer ${GITHUB_TOKEN}")
+  fi
+  curl -fsSL --retry 2 --connect-timeout 20 --max-time 60 "${curl_auth[@]}" \
+    -H "Accept: application/vnd.github+json" -o "$meta" "$api"
+  local asset_url
+  asset_url="$(python3 - "$meta" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as fh:
+    data = json.load(fh)
+for asset in data.get("assets", []):
+    name = asset.get("name", "")
+    if name.startswith("OpenJDK17U-jre_x64_windows_hotspot_") and name.endswith(".zip"):
+        print(asset.get("browser_download_url", ""))
+        break
+PY
+)"
+  if [[ -z "$asset_url" ]]; then
+    echo "Failed to resolve Eclipse Temurin Windows JRE zip from GitHub Releases." >&2
+    return 1
+  fi
+  curl -fL --retry 3 --connect-timeout 30 --max-time 300 -o "$out" "$asset_url"
+  if ! unzip -tq "$out" >/dev/null 2>&1; then
+    echo "Downloaded JRE zip is invalid: $out" >&2
+    return 1
+  fi
+}
+
 if [[ -n "${WINDOWS_JRE_DIR:-}" ]]; then
   JRE_SRC="$WINDOWS_JRE_DIR"
 else
   if [[ ! -f "$JRE_ZIP" ]]; then
     mkdir -p "$CACHE_DIR"
     echo "Downloading Eclipse Temurin JRE 17 (Windows x64)..."
-    curl -fL --retry 3 --connect-timeout 30 --max-time 300 \
-      -o "$JRE_ZIP.tmp" \
-      "https://api.adoptium.net/v3/binary/latest/17/ga/windows/x64/jre/hotspot/normal/eclipse?project=jdk"
+    download_temurin_jre "$JRE_ZIP.tmp"
     mv "$JRE_ZIP.tmp" "$JRE_ZIP"
   fi
   JRE_TMP="$CACHE_DIR/jre-extract"
