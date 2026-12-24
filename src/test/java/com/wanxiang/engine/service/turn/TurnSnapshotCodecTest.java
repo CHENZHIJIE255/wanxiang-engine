@@ -44,7 +44,7 @@ class TurnSnapshotCodecTest {
         Instant updatedAt = Instant.parse("2026-12-24T01:02:03Z");
         SaveState state = SaveState.builder().slot("slot1").day(2).hour(9).minute(30)
                 .locationId("r_home").playerId("c_hero").chapter("ch1")
-                .data(new LinkedHashMap<>(Map.of("turnNo", 3, "activeArc", "a_main",
+                .data(new LinkedHashMap<>(Map.of("stateVersion", 1, "turnNo", 3, "activeArc", "a_main",
                         "nested", new LinkedHashMap<>(Map.of("flag", true)))))
                 .updatedAt(updatedAt).version(7L).build();
         Actor actor = Actor.builder().id("c_hero").kind(ActorKind.INDIVIDUAL).name("Hero")
@@ -88,7 +88,7 @@ class TurnSnapshotCodecTest {
         assertEquals(Set.of("id", "status"), fieldNames(rawArc), "v3 支线快照只保留运行时状态");
         assertFalse(rawClue.has("content"), "v3 线索快照不保存可重建的正文");
 
-        SnapshotTableData restored = codec.read(dir, 3);
+        SnapshotTableData restored = codec.read(dir);
         SaveState rs = restored.saveStates().get(0);
         assertEquals("slot1", rs.getSlot());
         assertEquals(2, rs.getDay());
@@ -146,23 +146,27 @@ class TurnSnapshotCodecTest {
     }
 
     @Test
-    void readNormalizesSaveStateSchemaAndRejectsFutureStateVersion(@TempDir Path dir) throws Exception {
-        SaveState legacy = SaveState.builder().slot("slot1").day(1).hour(8).minute(0)
+    void readRequiresCurrentSaveStateVersionAndRejectsInvalid(@TempDir Path dir) throws Exception {
+        SaveState current = SaveState.builder().slot("slot1").day(1).hour(8).minute(0)
                 .locationId("r_home").playerId("c_hero").chapter("ch1")
-                .data(new LinkedHashMap<>(Map.of("turnNo", "5", "nodeOrd", "1"))).build();
-        codec.write(dir, new SnapshotTableData(List.of(legacy), List.of(), List.of(), List.of(), List.of(),
+                .data(new LinkedHashMap<>(Map.of("stateVersion", 1, "turnNo", 5, "nodeOrd", 1))).build();
+        codec.write(dir, new SnapshotTableData(List.of(current), List.of(), List.of(), List.of(), List.of(),
                 List.of(), List.of(), List.of(), List.of(), List.of()));
-        SaveState restored = codec.read(dir, 3).saveStates().get(0);
+        SaveState restored = codec.read(dir).saveStates().get(0);
         assertEquals(5, restored.getData().get("turnNo"));
         assertEquals(1, restored.getData().get("nodeOrd"));
         assertEquals(com.wanxiang.engine.service.state.SaveStateSchema.CURRENT_VERSION, restored.getData().get("stateVersion"));
 
-        // 状态 schema 版本高于当前支持版本时必须拒绝恢复
         JsonNode root = om.readTree(dir.resolve("save_state.json").toFile());
-        ((com.fasterxml.jackson.databind.node.ObjectNode) root.get(0).get("data"))
-                .put("stateVersion", com.wanxiang.engine.service.state.SaveStateSchema.CURRENT_VERSION + 1);
+        com.fasterxml.jackson.databind.node.ObjectNode data =
+                (com.fasterxml.jackson.databind.node.ObjectNode) root.get(0).get("data");
+        data.remove("stateVersion");
         om.writeValue(dir.resolve("save_state.json").toFile(), root);
-        assertThrows(IllegalArgumentException.class, () -> codec.read(dir, 3));
+        assertThrows(IllegalArgumentException.class, () -> codec.read(dir), "缺失 stateVersion 的旧存档应被拒绝");
+
+        data.put("stateVersion", com.wanxiang.engine.service.state.SaveStateSchema.CURRENT_VERSION + 1);
+        om.writeValue(dir.resolve("save_state.json").toFile(), root);
+        assertThrows(IllegalArgumentException.class, () -> codec.read(dir), "高于当前支持的 stateVersion 必须拒绝");
     }
 
     @Test
@@ -195,7 +199,7 @@ class TurnSnapshotCodecTest {
 
         codec.write(dir, new SnapshotTableData(List.of(), List.of(fixedNpc, transientNpc, player, region),
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
-        SnapshotTableData restored = codec.read(dir, 3);
+        SnapshotTableData restored = codec.read(dir);
         Map<String, Actor> byId = new LinkedHashMap<>();
         for (Actor a : restored.actors()) byId.put(a.getId(), a);
 
@@ -221,59 +225,6 @@ class TurnSnapshotCodecTest {
         assertNotNull(playerAfter.get("publicInfo"));
 
         assertTrue(byId.get("r_home").getData().isEmpty(), "地区静态 data 应由世界文件重建");
-    }
-
-    @Test
-    void v2LegacyEntityJsonStillReadsAndNormalizesMemories(@TempDir Path dir) throws Exception {
-        SaveState legacyState = SaveState.builder().slot("slot1").day(1).hour(8).minute(0)
-                .locationId("r_home").playerId("c_hero").chapter("ch1")
-                .data(new LinkedHashMap<>(Map.of("turnNo", 1))).build();
-        Memory legacyMemory = Memory.builder().id("m_legacy").actorId("c_hero").eventId("e_1")
-                .note("legacy").subjectIds(null).kind(null).keywords(null).build();
-        Actor legacyActor = Actor.builder().id("c_hero").kind(ActorKind.INDIVIDUAL).name("Hero")
-                .control(Control.PLAYER).templates(new ArrayList<>()).data(new LinkedHashMap<>()).version(2L).build();
-        Event legacyEvent = Event.builder().id("e_legacy").day(1).hour(8).minute(0)
-                .summary("Legacy event").scope(Scope.LOCAL).build();
-        EventActor legacyEventActor = EventActor.builder().eventId("e_legacy").actorId("c_hero")
-                .role(EventRole.WITNESS).build();
-        Attitude legacyAttitude = Attitude.builder().id("at_legacy").observerId("c_hero")
-                .targetId("c_npc").deed("met").sentiment(0.1).confidence(1.0).day(1).build();
-        Belief legacyBelief = Belief.builder().id("b_legacy").holderId("c_hero").text("old belief")
-                .layer(BeliefLayer.CURRENT).certainty(0.7).truthValue(TruthValue.UNKNOWN).build();
-        Arc legacyArc = Arc.builder().id("a_legacy").kind(ArcKind.MAIN).title("Legacy arc")
-                .cause("cause").truth("truth").status("ACTIVE").data(new LinkedHashMap<>()).build();
-        ArcClue legacyClue = ArcClue.builder().id("cl_legacy").arcId("a_legacy").nodeId("n_1")
-                .content("clue").unlocked(false).build();
-        ThreadItem legacyThread = ThreadItem.builder().id("th_legacy").text("thread").status("open").build();
-
-        om.writeValue(dir.resolve("save_state.json").toFile(), List.of(legacyState));
-        om.writeValue(dir.resolve("actors.json").toFile(), List.of(legacyActor));
-        om.writeValue(dir.resolve("events.json").toFile(), List.of(legacyEvent));
-        om.writeValue(dir.resolve("event_actors.json").toFile(), List.of(legacyEventActor));
-        om.writeValue(dir.resolve("memories.json").toFile(), List.of(legacyMemory));
-        om.writeValue(dir.resolve("attitudes.json").toFile(), List.of(legacyAttitude));
-        om.writeValue(dir.resolve("beliefs.json").toFile(), List.of(legacyBelief));
-        om.writeValue(dir.resolve("arcs.json").toFile(), List.of(legacyArc));
-        om.writeValue(dir.resolve("arc_clues.json").toFile(), List.of(legacyClue));
-        om.writeValue(dir.resolve("threads.json").toFile(), List.of(legacyThread));
-
-        SnapshotTableData restored = codec.read(dir, 2);
-        assertEquals(1, restored.saveStates().size());
-        assertEquals("slot1", restored.saveStates().get(0).getSlot());
-        Memory migrated = restored.memories().get(0);
-        assertEquals("", migrated.getSubjectIds());
-        assertEquals("event", migrated.getKind());
-        assertEquals("", migrated.getKeywords());
-        assertEquals("c_hero", restored.actors().get(0).getId());
-        assertEquals("e_legacy", restored.events().get(0).getId());
-        assertEquals(EventRole.WITNESS, restored.eventActors().get(0).getRole());
-        assertEquals("at_legacy", restored.attitudes().get(0).getId());
-        assertEquals("b_legacy", restored.beliefs().get(0).getId());
-        assertEquals("a_legacy", restored.arcs().get(0).getId());
-        assertEquals("Legacy arc", restored.arcs().get(0).getTitle(), "旧快照仍按完整实体格式读取");
-        assertEquals("cl_legacy", restored.arcClues().get(0).getId());
-        assertEquals("clue", restored.arcClues().get(0).getContent());
-        assertEquals("th_legacy", restored.threads().get(0).getId());
     }
 
     private static Set<String> fieldNames(JsonNode node) {

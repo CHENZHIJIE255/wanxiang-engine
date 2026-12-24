@@ -54,16 +54,21 @@ class DraftServiceTest {
     }
 
     @Test
-    void migratesMissingDraftFormatVersionAndRejectsFuture() throws Exception {
-        Map<String, Object> res = svc.createDraft(Map.of("mode", "blank", "name", "Legacy Draft"));
+    void rejectsUnsupportedDraftFormatVersion() throws Exception {
+        Map<String, Object> res = svc.createDraft(Map.of("mode", "blank", "name", "Versioned Draft"));
         String draftId = String.valueOf(res.get("draftId"));
         Path metaFile = paths.draftDir(draftId).resolve(".draft.json");
         com.fasterxml.jackson.databind.node.ObjectNode node =
                 (com.fasterxml.jackson.databind.node.ObjectNode) om.readTree(metaFile.toFile());
+        assertEquals(DraftMeta.CURRENT_FORMAT_VERSION, svc.readMeta(draftId).getFormatVersion());
+
         node.remove("formatVersion");
         Files.writeString(metaFile, om.writeValueAsString(node));
-        DraftMeta migrated = svc.readMeta(draftId);
-        assertEquals(DraftMeta.CURRENT_FORMAT_VERSION, migrated.getFormatVersion());
+        assertThrows(IllegalArgumentException.class, () -> svc.readMeta(draftId));
+
+        node.put("formatVersion", DraftMeta.CURRENT_FORMAT_VERSION - 1);
+        Files.writeString(metaFile, om.writeValueAsString(node));
+        assertThrows(IllegalArgumentException.class, () -> svc.readMeta(draftId));
 
         node.put("formatVersion", DraftMeta.CURRENT_FORMAT_VERSION + 1);
         Files.writeString(metaFile, om.writeValueAsString(node));

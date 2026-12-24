@@ -21,8 +21,7 @@ import java.util.Map;
 /**
  * 角色级秘密知识领域服务：
  * - 把 exposure 的 heardBy 落到 secretKnowledgeLog（主数据源）并同步学习关系/印象；
- * - 提供秘密来源（provenance）与角色派生知识视图；
- * - 迁移旧存档的 secretKnowledge / 旧 relations / 旧 exposures 到知识日志。
+ * - 提供秘密来源（provenance）与角色派生知识视图。
  * 底层存储统一走 SecretStateStore，授权统一走 SecretAuthorizationPolicy。
  */
 @Slf4j
@@ -37,7 +36,6 @@ public class SecretKnowledgeService {
     /**
      * 把本回合暴露台账的 heardBy 逐个落到角色自己的知识账本：
      * - secretKnowledgeLog[actorId]（append-only 主数据源）
-     * - secretKnowledge 兼容缓存（由 appendKnowledgeEntry 自动同步）
      * - relations / impressions 自动追加一条幂等 learned_secret 关系
      */
     public int recordExposureKnowledge(SaveState st, List<Map<String, Object>> exposures) {
@@ -106,8 +104,6 @@ public class SecretKnowledgeService {
             entry.put("eventId", eventId == null || eventId.isBlank() ? null : eventId);
             entry.put("confidence", "known");
             stateStore.appendKnowledgeEntry(st, actorId, entry);
-        } else {
-            stateStore.addKnowledgeCache(st, actorId, secretId);
         }
     }
 
@@ -141,24 +137,6 @@ public class SecretKnowledgeService {
                 copyIfPresent(out, m, "matched");
                 copyIfPresent(out, m, "sources");
                 addRevealerName(out, observerId, str(out.get("revealedBy")));
-                return out;
-            }
-            // 兼容旧存档：relations 里显式 learned_secret
-            for (Map<String, Object> r : knowledgeService.relationsOf(observerId)) {
-                if (!"learned_secret".equals(str(r.get("topic"))) || !secretId.equals(str(r.get("secretId")))) continue;
-                out.put("source", "learned_secret");
-                if (r.get("turn") != null) out.put("learnedTurn", StateData.num(r.get("turn"), 0));
-                copyIfPresent(out, r, "how");
-                copyIfPresent(out, r, "sourceEventId");
-                if (out.containsKey("sourceEventId")) out.put("eventId", out.remove("sourceEventId"));
-                copyIfPresent(out, r, "subject");
-                if (out.containsKey("subject")) out.put("revealedBy", out.remove("subject"));
-                addRevealerName(out, observerId, str(out.get("revealedBy")));
-                return out;
-            }
-            if (stateStore.knowledgeCacheSecretIds(st, observerId).contains(secretId)) {
-                out.put("source", "runtime");
-                out.put("how", PromptLabels.get("secret_knowledge.008"));
                 return out;
             }
             // 同回合内存快照：暴露台账尚未落库，但视图/校验已经能拿到授权
@@ -210,95 +188,6 @@ public class SecretKnowledgeService {
         }
         doc.put("knownSecrets", known);
         return doc;
-    }
-
-    /**
-     * 旧存档迁移（幂等）：把旧 secretKnowledge 缓存、旧 relations 的 learned_secret、旧 exposures.heardBy
-     * 补写进 secretKnowledgeLog；调用后知识日志成为完整主数据源。
-     */
-    public int migrateLegacyState(SaveState st) {
-        if (st == null || st.getData() == null) return 0;
-        if (stateStore.isLegacyMigrated(st)) return 0;
-        int migrated = 0;
-        int turn = SaveStateData.of(st).turnNo() + 1;
-        for (ActorView a : actorReader.allIndividuals()) {
-            if (a.kind() != ActorKind.INDIVIDUAL) continue;
-            for (String sid : stateStore.knowledgeCacheSecretIds(st, a.id())) {
-                Map<String, Object> secret = knowledgeService.findSecret(sid);
-                if (secret == null || a.id().equals(str(secret.get("ownerId")))) continue;
-                if (stateStore.hasKnowledgeLog(st, a.id(), sid)) continue;
-                Map<String, Object> entry = new LinkedHashMap<>();
-                entry.put("turn", turn);
-                entry.put("day", st.getDay());
-                entry.put("hour", st.getHour());
-                entry.put("minute", st.getMinute());
-                entry.put("secretId", sid);
-                entry.put("ownerId", str(secret.get("ownerId")));
-                entry.put("source", "legacy");
-                entry.put("sources", new ArrayList<>(List.of("legacy")));
-                entry.put("how", PromptLabels.get("secret_knowledge.009"));
-                entry.put("confidence", "known");
-                stateStore.appendKnowledgeEntry(st, a.id(), entry);
-                migrated++;
-            }
-            for (Map<String, Object> r : knowledgeService.relationsOf(a.id())) {
-                if (!"learned_secret".equals(str(r.get("topic")))) continue;
-                String sid = str(r.get("secretId"));
-                if (sid.isBlank() || stateStore.hasKnowledgeLog(st, a.id(), sid)) continue;
-                Map<String, Object> secret = knowledgeService.findSecret(sid);
-                if (secret == null || a.id().equals(str(secret.get("ownerId")))) continue;
-                Map<String, Object> entry = new LinkedHashMap<>();
-                entry.put("turn", StateData.num(r.get("turn"), turn));
-                entry.put("day", st.getDay());
-                entry.put("hour", st.getHour());
-                entry.put("minute", st.getMinute());
-                entry.put("secretId", sid);
-                entry.put("ownerId", str(secret.get("ownerId")));
-                entry.put("source", "learned_secret");
-                entry.put("sources", new ArrayList<>(List.of("learned_secret")));
-                copyIfPresent(entry, r, "how");
-                copyIfPresent(entry, r, "sourceEventId");
-                if (entry.containsKey("sourceEventId")) entry.put("eventId", entry.remove("sourceEventId"));
-                copyIfPresent(entry, r, "subject");
-                if (entry.containsKey("subject")) entry.put("revealedBy", entry.remove("subject"));
-                entry.put("confidence", "known");
-                stateStore.appendKnowledgeEntry(st, a.id(), entry);
-                migrated++;
-            }
-        }
-        for (Map<String, Object> e : stateStore.exposures(st)) {
-            String sid = str(e.get("secretId"));
-            if (sid.isBlank()) continue;
-            Map<String, Object> secret = knowledgeService.findSecret(sid);
-            if (secret == null) continue;
-            String ownerId = str(secret.get("ownerId"));
-            String revealedBy = str(e.get("revealedBy"));
-            String matched = str(e.get("matched"));
-            for (String actorId : SecretStateStore.stringList(e.get("heardBy"))) {
-                if (actorId.isBlank() || actorId.equals(ownerId)) continue;
-                if (!actorReader.existsById(actorId)) continue;
-                if (stateStore.hasKnowledgeLog(st, actorId, sid)) continue;
-                Map<String, Object> entry = new LinkedHashMap<>();
-                entry.put("turn", StateData.num(e.get("turn"), turn));
-                entry.put("day", StateData.num(e.get("day"), st.getDay()));
-                entry.put("hour", StateData.num(e.get("hour"), st.getHour()));
-                entry.put("minute", StateData.num(e.get("minute"), st.getMinute()));
-                entry.put("secretId", sid);
-                entry.put("ownerId", ownerId);
-                entry.put("source", "exposure");
-                entry.put("sources", new ArrayList<>(SecretStateStore.stringList(e.get("sources"))));
-                entry.put("revealedBy", revealedBy.isBlank() ? null : revealedBy);
-                entry.put("matched", matched.isBlank() ? null : matched);
-                String revealerName = actorDisplayName(actorId, revealedBy);
-                entry.put("how", limitText(PromptLabels.get("secret_knowledge.001") + revealerName + PromptLabels.get("secret_knowledge.002") + (matched.isBlank() ? "" : PromptLabels.get("secret_knowledge.003") + matched + PromptLabels.get("secret_knowledge.004")), 240));
-                entry.put("confidence", "known");
-                stateStore.appendKnowledgeEntry(st, actorId, entry);
-                migrated++;
-            }
-        }
-        stateStore.markLegacyMigrated(st);
-        if (migrated > 0) log.info(PromptLabels.get("secret_knowledge.010"), migrated);
-        return migrated;
     }
 
     /**

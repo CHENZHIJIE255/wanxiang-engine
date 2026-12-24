@@ -187,12 +187,11 @@ public class PlayerCardOverrideService {
             Map<String, Object> m = om.readValue(fileStore.readString(file), new TypeReference<Map<String, Object>>() {});
             if (m == null || m.isEmpty()) return null;
             Object rawVersion = m.get("formatVersion");
-            int version = rawVersion instanceof Number n ? n.intValue() : 0;
-            if (version > SELECTION_FORMAT_VERSION) {
+            int version = rawVersion instanceof Number n ? n.intValue() : -1;
+            if (version != SELECTION_FORMAT_VERSION) {
                 log.warn("忽略不支持的新增主角选择格式版本：{}", version);
                 return null;
             }
-            if (version < SELECTION_FORMAT_VERSION) m.put("formatVersion", SELECTION_FORMAT_VERSION);
             return m;
         } catch (Exception e) {
             log.warn("读取新增主角选择元数据失败：{}", e.getMessage());
@@ -205,11 +204,6 @@ public class PlayerCardOverrideService {
             Path file = playerSelectionFile();
             fileStore.createDirectories(file.getParent());
             Map<String, Object> out = selection == null ? new LinkedHashMap<>() : new LinkedHashMap<>(selection);
-            Object rawVersion = out.get("formatVersion");
-            int version = rawVersion instanceof Number n ? n.intValue() : 0;
-            if (version > SELECTION_FORMAT_VERSION) {
-                throw new IllegalArgumentException("Unsupported player selection formatVersion " + version);
-            }
             out.put("formatVersion", SELECTION_FORMAT_VERSION);
             fileStore.writeString(file, om.writerWithDefaultPrettyPrinter().writeValueAsString(out) + "\n");
         } catch (Exception e) {

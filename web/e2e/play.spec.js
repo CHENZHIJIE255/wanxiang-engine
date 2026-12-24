@@ -60,8 +60,7 @@ async function mockPlayApi(page) {
       scene: 'Opening scene.',
       narration: 'Opening scene.',
       options: [{ kind: 'talk', text: 'Inspect the room' }],
-      history: [],
-      legacyNoOptions: false
+      history: []
     })
     if (path === '/api/state') return json(route, state)
     if (path === '/api/events') return json(route, [{ id: 'e1', hour: 8, minute: 5, summary: 'A knock at the door.' }])

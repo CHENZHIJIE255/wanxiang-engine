@@ -42,7 +42,7 @@ class ActorDataTest {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("publicName", "Public");
         data.put("known", true);
-        data.put("transient", "true");
+        data.put("transient", true);
         data.put("role", "clerk");
         data.put("regionId", "r_home");
         data.put("parentId", "r_parent");
@@ -55,7 +55,7 @@ class ActorDataTest {
         data.put("age", "29");
         data.put("appearance", "Tall");
         data.put("abilities", List.of("Observation"));
-        data.put("items", List.of(Map.of("name", "Notebook"), "Pen"));
+        data.put("items", List.of(Map.of("name", "Notebook"), Map.of("name", "Pen")));
         data.put("motives", Map.of("current", Map.of("text", "Find the truth")));
         data.put("constraints", List.of("Never lie"));
         data.put("relations", List.of(Map.of("subject", "c_2", "attitude", "friendly")));
@@ -87,7 +87,7 @@ class ActorDataTest {
         assertEquals("Plan", view.agenda().get("title"));
         Map<String, Object> card = view.cardFields();
         assertEquals("female", card.get("gender"));
-        assertEquals(List.of(Map.of("name", "Notebook"), "Pen"), card.get("items"));
+        assertEquals(List.of(Map.of("name", "Notebook"), Map.of("name", "Pen")), card.get("items"));
         assertFalse(card.containsKey("role"), "cardFields 只暴露角色卡私有字段白名单");
     }
 

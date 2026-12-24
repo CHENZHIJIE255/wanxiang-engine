@@ -158,7 +158,6 @@ public class PlayerCardViewBuilder {
         if (v instanceof List<?> l) {
             for (Object o : l) {
                 if (o instanceof Map<?, ?> m && m.get("name") != null) out.add(String.valueOf(m.get("name")));
-                else if (o != null) out.add(String.valueOf(o));
             }
         }
         return out;

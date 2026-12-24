@@ -15,7 +15,6 @@ import com.wanxiang.engine.service.knowledge.KnowledgeValidator;
 import com.wanxiang.engine.service.scenario.ScenarioArchiveService;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
 import com.wanxiang.engine.service.secret.SecretExposureService;
-import com.wanxiang.engine.service.secret.SecretKnowledgeService;
 import com.wanxiang.engine.service.turn.TurnPipeline;
 import com.wanxiang.engine.support.ScriptedLlm;
 import com.wanxiang.engine.support.TestLlmConfig;
@@ -89,7 +88,6 @@ class CharacterAgentIntegrationTest {
     @Autowired ActorStore actorRepo;
     @Autowired ActorReader actorReader;
     @Autowired KnowledgeService knowledgeService;
-    @Autowired SecretKnowledgeService secretKnowledgeService;
     @Autowired KnowledgeValidator knowledgeValidator;
     @Autowired CharacterViewBuilder viewBuilder;
     @Autowired CharacterInputBuilder characterInputBuilder;
@@ -754,13 +752,12 @@ class CharacterAgentIntegrationTest {
         assertTrue(txt.contains("[秘密] " + contactSid));
         assertTrue(txt.contains("证据来源：[agent_output]"));
 
-        // 即使暴露展示列表与兼容缓存被清空，知识日志主数据源仍保留角色级授权
+        // 即使暴露展示列表被清空，知识日志主数据源仍保留角色级授权
         st.getData().remove("secretExposures");
-        st.getData().remove("secretKnowledge");
         saveRepo.save(st);
         SaveState trimmed = save();
         assertTrue(knowledgeService.knowsSecret(localAlly.getId(), contactSid, trimmed),
-                "清空 exposure 展示与 secretKnowledge 缓存后仍应由 secretKnowledgeLog 保留授权");
+                "清空 exposure 展示后仍应由 secretKnowledgeLog 保留授权");
         assertFalse(knowledgeService.knowsSecret(hiddenActor.getId(), contactSid, trimmed));
     }
 
@@ -859,36 +856,6 @@ class CharacterAgentIntegrationTest {
         assertTrue(knowledgeService.knowsSecret(contactActor.getId(), hiddenSid, st));
         String txt = Files.readString(Path.of(secretsDir, "current-secrets.txt"));
         assertTrue(txt.contains("说出者：" + hiddenActor.getName()) || txt.contains("说出者：" + hiddenActor.getName()));
-    }
-
-    @Test
-    @SuppressWarnings("unchecked")
-    void legacySecretCacheMigratesIntoKnowledgeLog() {
-        Map<String, Object> hiddenSecret = knowledgeService.secretsOf(hiddenActor).get(0);
-        String hiddenSid = String.valueOf(hiddenSecret.get("id"));
-        SaveState st = save();
-        // 模拟旧存档：只有 secretKnowledge，没有 secretKnowledgeLog
-        Map<String, Object> legacy = new LinkedHashMap<>();
-        legacy.put(contactActor.getId(), new ArrayList<>(List.of(hiddenSid)));
-        st.getData().put("secretKnowledge", legacy);
-        st.getData().remove("secretKnowledgeLog");
-        st.getData().remove("secretExposures");
-        assertFalse(st.getData().containsKey("secretKnowledgeLog"));
-        assertTrue(knowledgeService.knowsSecret(contactActor.getId(), hiddenSid, st), "旧缓存仍可读");
-
-        int migrated = secretKnowledgeService.migrateLegacyState(st);
-        assertTrue(migrated >= 1);
-        Map<String, Object> log = (Map<String, Object>) st.getData().get("secretKnowledgeLog");
-        assertNotNull(log, "迁移后应生成 secretKnowledgeLog");
-        List<Map<String, Object>> entries = (List<Map<String, Object>>) log.get(contactActor.getId());
-        assertNotNull(entries);
-        Map<String, Object> entry = entries.stream().filter(e -> hiddenSid.equals(e.get("secretId"))).findFirst().orElseThrow();
-        assertEquals("legacy", entry.get("source"));
-        assertTrue(knowledgeService.knowsSecret(contactActor.getId(), hiddenSid, st));
-        // 幂等：再次迁移不重复追加
-        int before = entries.size();
-        assertEquals(0, secretKnowledgeService.migrateLegacyState(st));
-        assertEquals(before, ((List<?>) ((Map<?, ?>) st.getData().get("secretKnowledgeLog")).get(contactActor.getId())).size());
     }
 
     @Test

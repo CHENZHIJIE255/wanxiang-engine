@@ -215,7 +215,6 @@ public class PlayerQueryService {
             m.put("narration", last);
             List<Map<String, Object>> lastOptions = data.lastOptions();
             m.put("options", lastOptions);
-            m.put("legacyNoOptions", lastOptions.isEmpty() && history.isEmpty());
             return m;
         }
 

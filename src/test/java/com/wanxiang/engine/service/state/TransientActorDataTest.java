@@ -33,12 +33,12 @@ class TransientActorDataTest {
         assertEquals(4, data.createdTurn(), "touchSeen 不应修改 createdTurn");
         assertEquals(7, data.lastSeenTurn());
 
-        Actor legacy = Actor.builder().id("c_old").name("Old").kind(ActorKind.INDIVIDUAL)
+        Actor malformed = Actor.builder().id("c_old").name("Old").kind(ActorKind.INDIVIDUAL)
                 .data(new LinkedHashMap<>(Map.of("transient", "true", "createdTurn", "2", "lastSeenTurn", 5))).build();
-        TransientActorData old = TransientActorData.of(legacy);
-        assertTrue(old.transientActor(), "兼容字符串 true");
-        assertEquals(2, old.createdTurn(), "兼容字符串数字");
-        assertEquals(5, old.lastSeenTurn());
+        TransientActorData typed = TransientActorData.of(malformed);
+        assertFalse(typed.transientActor(), "只接受布尔 transient");
+        assertEquals(0, typed.createdTurn(), "只接受数字 createdTurn");
+        assertEquals(5, typed.lastSeenTurn());
     }
 
     @Test

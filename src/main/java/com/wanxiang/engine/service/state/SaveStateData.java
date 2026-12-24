@@ -507,13 +507,13 @@ public final class SaveStateData {
     }
 
     /**
-     * reset / 重开本局时清理的通用回合动态状态；秘密领域 key（secretExposures/secretKnowledgeLog/
-     * secretKnowledge/secretLegacyMigrated/secretClaims）由 SecretStateStore.clearAll 负责清理。
+     * reset / 重开本局时清理的通用回合动态状态；秘密领域 key（secretExposures/secretKnowledgeLog/secretClaims）
+     * 由 SecretStateStore.clearAll 负责清理。
      */
     public void clearRuntimeStateForReset() {
         Map<String, Object> data = mutableRaw();
         for (String key : List.of(
-                "scheduledEvents", "scheduledNotices", "followers", "followersDefault",
+                "scheduledEvents", "scheduledNotices",
                 "ending", "lastScene", "lastNarration", "lastOptions", "recentTurns", "location",
                 "npcStatus", "anchorNotices", "facts", "threatProgress", "threatNotices", "summary",
                 "partyStatus", "lastFacts", "intents", "intentNotices", "actorLocations",

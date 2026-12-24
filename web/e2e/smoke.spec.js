@@ -71,7 +71,7 @@ test('play flow shows only final narration and ignores legacy token events', asy
     if (path === '/api/turn/status') return json({ running: false })
     if (path === '/api/scene') return json({
       turnNo: 0, finished: false, scene: 'Opening scene.', narration: 'Opening scene.',
-      options: [{ kind: 'talk', text: 'Inspect the room' }], history: [], legacyNoOptions: false
+      options: [{ kind: 'talk', text: 'Inspect the room' }], history: []
     })
     if (path === '/api/state') return json({
       slot: 'slot1', clock: { day: 1, hour: 8, minute: 0 }, location: 'r_room', playerId: 'c_hero',

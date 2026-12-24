@@ -15,8 +15,7 @@ import java.util.Set;
  * 授权来源 =
  *   1) 静态：自己的秘密 + secret.knownBy；
  *   2) 主数据源：secretKnowledgeLog（角色级 append-only 知识日志）；
- *   3) 同回合临时/旧存档兼容：secretExposures.heardBy；
- *   4) 旧存档/派生缓存：secretKnowledge。
+ *   3) 同回合临时：secretExposures.heardBy。
  */
 @Component
 @RequiredArgsConstructor
@@ -46,10 +45,8 @@ public class SecretAuthorizationPolicy {
         if (st == null || st.getData() == null) return out;
         // 主数据源：角色级知识日志
         out.addAll(stateStore.logSecretIds(st, actorId));
-        // 同回合内存快照（prepare 阶段先合并的 exposure）与旧存档兼容
+        // 同回合内存快照（prepare 阶段先合并的 exposure）
         out.addAll(stateStore.exposureHeardSecretIds(st, actorId, -1));
-        // 旧存档/派生缓存兼容
-        out.addAll(stateStore.knowledgeCacheSecretIds(st, actorId));
         return out;
     }
 
@@ -71,7 +68,6 @@ public class SecretAuthorizationPolicy {
         }
         if (st == null || st.getData() == null) return false;
         if (stateStore.logSecretIds(st, actorId).contains(secretId)) return true;
-        if (stateStore.knowledgeCacheSecretIds(st, actorId).contains(secretId)) return true;
         int pendingTurn = SaveStateData.of(st).turnNo() + 1;
         return stateStore.exposureHeardSecretIds(st, actorId, pendingTurn).contains(secretId);
     }

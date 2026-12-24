@@ -81,13 +81,11 @@ public class RegionCodexService {
         }
         if (current != null) visited.addAll(RegionHierarchy.lineageIds(current, byId));
 
-        // 补齐已访问地区的祖先链（兼容旧存档），并过滤已不存在的地区
-        Set<String> expanded = new LinkedHashSet<>();
+        // 过滤已不存在的地区
+        List<String> ids = new ArrayList<>();
         for (String id : visited) {
-            ActorView r = byId.get(id);
-            if (r != null) expanded.addAll(RegionHierarchy.lineageIds(r, byId));
+            if (byId.containsKey(id)) ids.add(id);
         }
-        List<String> ids = new ArrayList<>(expanded);
         ids.sort(Comparator
                 .comparingInt((String id) -> RegionHierarchy.depth(byId.get(id), byId))
                 .thenComparing(id -> {

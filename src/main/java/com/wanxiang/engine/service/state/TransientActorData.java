@@ -89,12 +89,6 @@ public final class TransientActorData {
     }
 
     private static int num(Object value, int fallback) {
-        if (value instanceof Number n) return n.intValue();
-        if (value != null) {
-            try {
-                return Integer.parseInt(String.valueOf(value).trim());
-            } catch (Exception ignored) { }
-        }
-        return fallback;
+        return value instanceof Number n ? n.intValue() : fallback;
     }
 }

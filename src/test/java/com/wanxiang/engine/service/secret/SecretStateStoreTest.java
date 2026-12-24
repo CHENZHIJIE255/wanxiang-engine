@@ -37,15 +37,11 @@ class SecretStateStoreTest {
         // 额外 secret key 一起验证 clearAll 统一清理
         data.put("secretExposures", new ArrayList<>(List.of(Map.of("secretId", "s_1"))));
         data.put("secretKnowledgeLog", new LinkedHashMap<>(Map.of("c_1", List.of())));
-        data.put("secretKnowledge", new LinkedHashMap<>(Map.of("c_1", List.of("s_1"))));
-        data.put("secretLegacyMigrated", true);
         data.put("turnNo", 5);
 
         store.clearAll(st);
         assertFalse(st.getData().containsKey("secretExposures"));
         assertFalse(st.getData().containsKey("secretKnowledgeLog"));
-        assertFalse(st.getData().containsKey("secretKnowledge"));
-        assertFalse(st.getData().containsKey("secretLegacyMigrated"));
         assertFalse(st.getData().containsKey("secretClaims"));
         assertEquals(5, st.getData().get("turnNo"), "clearAll 不应清理通用存档状态");
     }

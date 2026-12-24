@@ -77,13 +77,12 @@ public final class ActorData {
         return stringList(raw().get("abilities"));
     }
 
-    /** 角色卡物品只暴露名称用于提示词展示，兼容字符串条目与 {name: ...} 对象条目。 */
+    /** 角色卡物品只暴露名称用于提示词展示。 */
     public List<String> itemNames() {
         if (!(raw().get("items") instanceof List<?> items)) return new ArrayList<>();
         List<String> names = new ArrayList<>(items.size());
         for (Object o : items) {
             if (o instanceof Map<?, ?> im && im.get("name") != null) names.add(String.valueOf(im.get("name")));
-            else if (o != null) names.add(String.valueOf(o));
         }
         return names;
     }
@@ -215,7 +214,7 @@ public final class ActorData {
     }
 
     private static boolean bool(Object value) {
-        return Boolean.TRUE.equals(value) || "true".equalsIgnoreCase(String.valueOf(value));
+        return Boolean.TRUE.equals(value);
     }
 
     private static List<String> stringList(Object raw) {

@@ -24,7 +24,6 @@ import com.wanxiang.engine.service.state.ActorData;
 import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.secret.SecretAuthorizationPolicy;
 import com.wanxiang.engine.service.secret.SecretKnowledgeService;
-import com.wanxiang.engine.service.secret.SecretStateStore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -54,7 +53,6 @@ public class KnowledgeService {
     private final ActorStore actorStore;
     private final ActorReader actorReader;
     private final ObjectMapper om;
-    private final SecretStateStore secretStateStore;
     private final SecretAuthorizationPolicy secretAuthorizationPolicy;
     private final ActorDisplayNameResolver actorDisplayNameResolver;
     private final ActorImpressionResolver actorImpressionResolver;
@@ -255,11 +253,6 @@ public class KnowledgeService {
     /** 本回合开始前是否已经知道某秘密（用于 learned_secret 关系校验） */
     public boolean knowsSecretBeforeTurn(String actorId, String secretId, SaveState st) {
         return secretAuthorizationPolicy.knowsSecretBeforeTurn(actorId, secretId, st, allSecretDescriptors());
-    }
-
-    /** 运行时学到秘密：写入 secretKnowledge 兼容缓存（知识日志由 SecretKnowledgeService 追加） */
-    public void addLearnedSecret(SaveState st, String actorId, String secretId) {
-        secretStateStore.addKnowledgeCache(st, actorId, secretId);
     }
 
     public List<Map<String, Object>> relationsOf(String actorId) {

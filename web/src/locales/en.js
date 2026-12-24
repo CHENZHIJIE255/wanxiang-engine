@@ -104,7 +104,6 @@ export default {
     "playerTurn": "You · Turn {turn}",
     "gmTime": "GM · {time}",
     "currentScene": "Turn {turn} · Current Scene",
-    "legacyHint": "This is a pre-upgrade save without the last options. Type an action to continue; dialogue and options will be restored automatically afterward.",
     "gameEnded": "The game has ended",
     "gameEnding": "Ending: {id}",
     "inputPlaceholder": "Write your action and press Enter…",

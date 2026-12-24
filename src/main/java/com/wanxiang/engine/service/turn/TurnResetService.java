@@ -71,7 +71,7 @@ public class TurnResetService {
         data.flags(new LinkedHashMap<>());
         data.inventory(data.initialInventory());
         data.anchorsFired(List.of());
-        // 清理回合动态状态与旧版 followers/followersDefault 残留（随行状态统一走 partyStatus）
+        // 清理回合动态状态（随行状态统一走 partyStatus）
         data.clearRuntimeStateForReset();
         secretStateStore.clearAll(st);
         // 重开本局：已探索地区图鉴重置为初始地点及其上级地区

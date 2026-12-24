@@ -104,7 +104,6 @@ export default {
     "playerTurn": "你 · 第 {turn} 回合",
     "gmTime": "GM · {time}",
     "currentScene": "第 {turn} 回合 · 当前场面",
-    "legacyHint": "这是升级前的旧存档，未保存上一回合的选项；直接输入行动继续即可，之后页面会自动恢复对话与选项。",
     "gameEnded": "本局已结束",
     "gameEnding": "结局：{id}",
     "inputPlaceholder": "写下你的行动，回车发送…",

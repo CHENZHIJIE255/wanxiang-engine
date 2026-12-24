@@ -21,7 +21,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
-/** SaveSlotStore 的文件系统适配器：沿用既有存档槽目录布局、元信息兼容与 zip 安全校验。 */
+/** SaveSlotStore 的文件系统适配器：存档槽目录布局与 zip 安全校验。 */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -82,31 +82,19 @@ class FileSaveSlotStore implements SaveSlotStore {
     @Override
     public Map<String, Object> readSlotMeta(Path dir, String slotId) {
         Path f = dir.resolve("slot.json");
+        if (!Files.isRegularFile(f)) return null;
         try {
-            if (Files.isRegularFile(f)) {
-                Map<String, Object> meta = om.readValue(f.toFile(), new TypeReference<Map<String, Object>>() {});
-                if (meta == null) meta = new LinkedHashMap<>();
-                meta.put("id", slotId);
-                if (meta.get("name") == null || String.valueOf(meta.get("name")).isBlank()) meta.put("name", slotId);
-                return migrateSlotMeta(meta);
+            Map<String, Object> meta = om.readValue(f.toFile(), new TypeReference<Map<String, Object>>() {});
+            if (meta == null) meta = new LinkedHashMap<>();
+            Object rawVersion = meta.get("formatVersion");
+            int version = rawVersion instanceof Number n ? n.intValue() : -1;
+            if (version != SaveSlotStore.CURRENT_FORMAT_VERSION) {
+                throw new IllegalArgumentException("Unsupported save slot formatVersion " + version
+                        + " (expected " + SaveSlotStore.CURRENT_FORMAT_VERSION + ")");
             }
-            Path legacyMeta = dir.resolve("meta.json");
-            if (!Files.isRegularFile(legacyMeta)) return null;
-            Map<String, Object> old = om.readValue(legacyMeta.toFile(), new TypeReference<Map<String, Object>>() {});
-            Map<String, Object> meta = new LinkedHashMap<>();
-            meta.put("formatVersion", 0);
             meta.put("id", slotId);
-            meta.put("name", slotId);
-            if (old != null) {
-                meta.put("turnNo", old.get("turnNo"));
-                meta.put("day", old.get("day"));
-                meta.put("hour", old.get("hour"));
-                meta.put("minute", old.get("minute"));
-                meta.put("ending", old.get("ending"));
-                meta.put("createdAt", old.get("createdAt"));
-                meta.put("updatedAt", old.get("createdAt"));
-            }
-            return migrateSlotMeta(meta);
+            if (meta.get("name") == null || String.valueOf(meta.get("name")).isBlank()) meta.put("name", slotId);
+            return meta;
         } catch (IllegalArgumentException e) {
             throw e;
         } catch (Exception e) {
@@ -115,31 +103,10 @@ class FileSaveSlotStore implements SaveSlotStore {
         }
     }
 
-    /** 存档槽元信息代际迁移：缺失/0 视为 v0 旧格式并升级到当前版本；未来版本显式拒绝。 */
-    private static Map<String, Object> migrateSlotMeta(Map<String, Object> meta) {
-        Object raw = meta.get("formatVersion");
-        int version = raw instanceof Number n ? n.intValue() : 0;
-        if (version > SaveSlotStore.CURRENT_FORMAT_VERSION) {
-            throw new IllegalArgumentException("Unsupported save slot formatVersion " + version
-                    + " (max supported: " + SaveSlotStore.CURRENT_FORMAT_VERSION + ")");
-        }
-        if (version < SaveSlotStore.CURRENT_FORMAT_VERSION) {
-            meta.put("formatVersion", SaveSlotStore.CURRENT_FORMAT_VERSION);
-        }
-        return meta;
-    }
-
     @Override
     public void writeSlotMeta(Path dir, Map<String, Object> meta) throws Exception {
         Map<String, Object> out = meta == null ? null : new LinkedHashMap<>(meta);
-        if (out != null) {
-            Object raw = out.get("formatVersion");
-            int version = raw instanceof Number n ? n.intValue() : 0;
-            if (version > SaveSlotStore.CURRENT_FORMAT_VERSION) {
-                throw new IllegalArgumentException("Unsupported save slot formatVersion " + version);
-            }
-            out.put("formatVersion", SaveSlotStore.CURRENT_FORMAT_VERSION);
-        }
+        if (out != null) out.put("formatVersion", SaveSlotStore.CURRENT_FORMAT_VERSION);
         Path file = dir.resolve("slot.json");
         Files.writeString(file, om.writerWithDefaultPrettyPrinter().writeValueAsString(out), StandardCharsets.UTF_8);
     }

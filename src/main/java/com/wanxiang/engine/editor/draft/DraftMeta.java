@@ -14,7 +14,7 @@ import java.util.Map;
 public class DraftMeta {
     public static final int CURRENT_FORMAT_VERSION = 1;
 
-    private int formatVersion = CURRENT_FORMAT_VERSION;
+    private int formatVersion;
     private String draftId;
     private String name;
     private String sourceScenarioId;

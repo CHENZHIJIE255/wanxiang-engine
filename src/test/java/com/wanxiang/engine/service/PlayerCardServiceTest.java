@@ -377,20 +377,21 @@ class PlayerCardServiceTest {
     }
 
     @Test
-    void migratesLegacyPlayerSelectionFormatVersionAndRejectsFuture() throws Exception {
+    void rejectsUnsupportedPlayerSelectionFormatVersion() throws Exception {
         Path file = overrideService.playerSelectionFile();
         String backup = Files.exists(file) ? Files.readString(file) : null;
         try {
             Files.createDirectories(file.getParent());
             Files.writeString(file, "{\"mode\":\"preset\"}");
-            Map<String, Object> migrated = overrideService.readPlayerSelection();
-            assertNotNull(migrated);
-            assertEquals(PlayerCardOverrideService.SELECTION_FORMAT_VERSION, migrated.get("formatVersion"));
+            assertNull(overrideService.readPlayerSelection(), "缺失 formatVersion 的旧选择文件应被忽略");
 
             overrideService.writePlayerSelection(Map.of("mode", "preset"));
             JsonNode written = om.readTree(Files.readString(file));
             assertEquals(PlayerCardOverrideService.SELECTION_FORMAT_VERSION, written.path("formatVersion").asInt());
+            assertNotNull(overrideService.readPlayerSelection());
 
+            Files.writeString(file, "{\"formatVersion\":0,\"mode\":\"preset\"}");
+            assertNull(overrideService.readPlayerSelection());
             Files.writeString(file, "{\"formatVersion\":99,\"mode\":\"preset\"}");
             assertNull(overrideService.readPlayerSelection());
         } finally {

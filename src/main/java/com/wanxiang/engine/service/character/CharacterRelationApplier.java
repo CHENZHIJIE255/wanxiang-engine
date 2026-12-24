@@ -82,10 +82,6 @@ public class CharacterRelationApplier {
                     applied++;
                 }
             }
-            // 本回合现场听到/看到的秘密授权最后落库
-            if (c.grantedSecrets() != null) {
-                for (String sid : c.grantedSecrets()) knowledgeService.addLearnedSecret(st, c.actorId(), sid);
-            }
             // 同步该角色自己的派生知识日志（data/secrets/characters/<actorId>.json）
             fileWriter.writeCharacterKnowledgeFile(st, c.actorId());
         }

@@ -32,11 +32,10 @@ import java.util.Set;
 
 /**
  * 快照/存档包 JSON 编解码：
- * - schema v3 使用显式 DTO，快照文件格式不再依赖 JPA Entity 字段/乐观锁字段；
- * - v3 快照只保存静态可重建数据的运行时部分：固定 AI 角色仅保留 relations/impressions/initialRelations 等运行时字段，
+ * - 使用显式 DTO，快照文件格式不依赖 JPA Entity 字段/乐观锁字段；
+ * - 只保存静态可重建数据的运行时部分：固定 AI 角色仅保留 relations/impressions/initialRelations 等运行时字段，
  *   地区/派系静态 data 由剧本文件重建；支线仅保留 id/status，线索仅保留 id/arcId/nodeId/unlocked；
- *   Player、临时角色与自定义主角保留完整 data；
- * - schema v1/v2 继续按旧实体 JSON 读取并执行既有迁移，保证旧快照/存档包可恢复。
+ *   Player、临时角色与自定义主角保留完整 data。
  */
 @Component
 class TurnSnapshotCodec {
@@ -68,8 +67,8 @@ class TurnSnapshotCodec {
         writeJson(dir.resolve("threads.json"), data.threads().stream().map(this::toDto).toList());
     }
 
-    SnapshotTableData read(Path dir, int schemaVersion) throws Exception {
-        SnapshotTableData data = schemaVersion >= 3 ? readV3(dir) : readLegacy(dir, schemaVersion);
+    SnapshotTableData read(Path dir) throws Exception {
+        SnapshotTableData data = readV3(dir);
         if (data.saveStates() != null) {
             for (SaveState state : data.saveStates()) SaveStateSchema.normalize(state);
         }
@@ -98,24 +97,6 @@ class TurnSnapshotCodec {
                 arcs.stream().map(this::toEntity).toList(),
                 arcClues.stream().map(this::toEntity).toList(),
                 threads.stream().map(this::toEntity).toList());
-    }
-
-    private SnapshotTableData readLegacy(Path dir, int schemaVersion) throws Exception {
-        List<SaveState> states = readList(dir.resolve("save_state.json"), new TypeReference<>() {});
-        List<Actor> actors = readList(dir.resolve("actors.json"), new TypeReference<>() {});
-        List<Event> events = readList(dir.resolve("events.json"), new TypeReference<>() {});
-        List<EventActor> eventActors = readList(dir.resolve("event_actors.json"), new TypeReference<>() {});
-        List<Memory> memories = readList(dir.resolve("memories.json"), new TypeReference<>() {});
-        SnapshotMigration.migrate(schemaVersion, memories);
-        // 旧版 v2 存档里仍可能残留 null 检索字段，读取时统一归一化为实体默认值
-        if (memories != null) memories.forEach(SnapshotMigration::normalizeMemoryDefaults);
-        List<Attitude> attitudes = readList(dir.resolve("attitudes.json"), new TypeReference<>() {});
-        List<Belief> beliefs = readList(dir.resolve("beliefs.json"), new TypeReference<>() {});
-        List<Arc> arcs = readList(dir.resolve("arcs.json"), new TypeReference<>() {});
-        List<ArcClue> arcClues = readList(dir.resolve("arc_clues.json"), new TypeReference<>() {});
-        List<ThreadItem> threads = readList(dir.resolve("threads.json"), new TypeReference<>() {});
-        return new SnapshotTableData(states, actors, events, eventActors, memories,
-                attitudes, beliefs, arcs, arcClues, threads);
     }
 
     // ================= DTO <-> Entity =================
@@ -181,12 +162,10 @@ class TurnSnapshotCodec {
     }
 
     private Memory toEntity(MemoryDto m) {
-        Memory entity = Memory.builder().id(m.id()).actorId(m.actorId()).eventId(m.eventId()).note(m.note())
+        return Memory.builder().id(m.id()).actorId(m.actorId()).eventId(m.eventId()).note(m.note())
                 .emotion(m.emotion()).salience(m.salience()).day(m.day()).hour(m.hour()).minute(m.minute())
                 .important(m.important()).subjectIds(m.subjectIds()).kind(m.kind()).keywords(m.keywords())
                 .turnNo(m.turnNo()).build();
-        SnapshotMigration.normalizeMemoryDefaults(entity);
-        return entity;
     }
 
     private AttitudeDto toDto(Attitude a) {

@@ -22,10 +22,6 @@ public class TurnSecretApplier {
     private final SecretClaimService secretClaimService;
     private final SecretKnowledgeService secretKnowledgeService;
 
-    public void migrateLegacyState(SaveState st) {
-        secretKnowledgeService.migrateLegacyState(st);
-    }
-
     public void apply(SaveState st, TurnDraft d) {
         // 当前秘密暴露台账落库（过滤器授权来源）并写运行时可读文本 current-secrets.txt
         secretExposureService.applyExposures(st, d.secretExposures());

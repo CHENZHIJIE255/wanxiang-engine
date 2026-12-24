@@ -22,7 +22,7 @@ class FileSnapshotStoreTest {
     void writesMetaAndTablesThroughStoreAndValidatesSchemaVersion(@TempDir Path dir) throws Exception {
         SaveState state = SaveState.builder().slot("slot1").day(1).hour(8).minute(0)
                 .locationId("r_home").playerId("c_hero").chapter("ch1")
-                .data(new LinkedHashMap<>(Map.of("turnNo", 2))).build();
+                .data(new LinkedHashMap<>(Map.of("turnNo", 2, "stateVersion", 1))).build();
         SnapshotTableData data = new SnapshotTableData(List.of(state), List.of(), List.of(), List.of(), List.of(),
                 List.of(), List.of(), List.of(), List.of(), List.of());
         store.write(dir, data, Map.of("schemaVersion", 3, "turnNo", 2));
@@ -30,7 +30,7 @@ class FileSnapshotStoreTest {
         assertTrue(Files.isRegularFile(dir.resolve("save_state.json")));
         assertTrue(Files.isRegularFile(dir.resolve("meta.json")));
         assertEquals(3, store.readSchemaVersion(dir));
-        SnapshotTableData read = store.read(dir, 3);
+        SnapshotTableData read = store.read(dir);
         assertEquals(1, read.saveStates().size());
         assertEquals("slot1", read.saveStates().get(0).getSlot());
         assertEquals(2, ((Number) read.saveStates().get(0).getData().get("turnNo")).intValue());

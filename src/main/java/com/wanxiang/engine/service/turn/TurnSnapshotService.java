@@ -102,7 +102,7 @@ public class TurnSnapshotService {
         }
     }
 
-    /** 如果当前回合还没有快照（例如旧存档首次进入新版本），补一个当前状态快照，保证可回滚的基线存在 */
+    /** 如果当前回合还没有快照，补一个当前状态快照，保证可回滚的基线存在 */
     public synchronized void ensureSnapshotForCurrentTurn() {
         try {
             SaveState st = saveStateStore.find(TurnPipeline.SLOT).orElse(null);
@@ -231,14 +231,6 @@ public class TurnSnapshotService {
         }
     }
 
-    void validateSnapshotSchemaVersion(Path dir) {
-        snapshotStore.readSchemaVersion(dir);
-    }
-
-    static void normalizeMemoryDefaults(Memory m) {
-        SnapshotMigration.normalizeMemoryDefaults(m);
-    }
-
     /**
      * 从剧本自己的 saves/current 存档包恢复运行时表 + secrets + audit + 静态同步 + 运行时覆盖。
      * 必须传入当前剧本目录；数据库恢复与静态重建同一事务，避免 v3 快照的空静态占位状态被提交。
@@ -286,8 +278,8 @@ public class TurnSnapshotService {
         snapshotStore.write(dir, tables, buildMeta(st, turnNo));
     }
 
-    /** 存档/快照 JSON 格式版本：旧快照缺失该字段按 1 处理，读取时做兼容与版本上限校验。 */
-    public static final int SNAPSHOT_SCHEMA_VERSION = SnapshotMigration.CURRENT_VERSION;
+    /** 存档/快照 JSON 格式版本。 */
+    public static final int SNAPSHOT_SCHEMA_VERSION = SnapshotStore.SCHEMA_VERSION;
 
     private Map<String, Object> buildMeta(SaveState st, int turnNo) {
         Map<String, Object> meta = new LinkedHashMap<>();
@@ -304,8 +296,8 @@ public class TurnSnapshotService {
     // ================= 数据库恢复 =================
 
     private void restoreDatabase(Path dir) throws Exception {
-        int snapshotVersion = snapshotStore.readSchemaVersion(dir);
-        SnapshotTableData tables = snapshotStore.read(dir, snapshotVersion);
+        snapshotStore.readSchemaVersion(dir);
+        SnapshotTableData tables = snapshotStore.read(dir);
         List<SaveState> states = tables.saveStates();
         List<Actor> actors = tables.actors();
         List<Event> events = tables.events();

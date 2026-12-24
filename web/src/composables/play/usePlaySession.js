@@ -65,9 +65,6 @@ export function usePlaySession({ data, t, message, dialog }) {
       options.value = []
     } else {
       options.value = r.options || []
-      if (!history.length && (r.turnNo || 0) > 0 && r.legacyNoOptions) {
-        entries.value.push({ role: 'hint', text: t('play.legacyHint') })
-      }
     }
   }
 

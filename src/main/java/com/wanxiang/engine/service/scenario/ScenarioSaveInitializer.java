@@ -37,6 +37,7 @@ class ScenarioSaveInitializer {
         String entryLocation = nz(entry.getLocation()).trim();
         if (entryLocation.isBlank()) throw new IllegalStateException("scenario.json is missing entry.location");
         Map<String, Object> data = new HashMap<>();
+        data.put(SaveStateSchema.VERSION_KEY, SaveStateSchema.CURRENT_VERSION);
         data.put("activeArc", nz(manifest.getStartArc()));
         data.put("nodeOrd", 0);
         data.put("turnNo", 0);

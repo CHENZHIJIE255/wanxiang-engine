@@ -47,8 +47,6 @@ public class TurnApplyService {
         SaveStateSchema.normalize(st);
         SaveStateData data = SaveStateData.of(st);
         if (data.ending() != null) throw new IllegalStateException("The game has already ended");
-        seedLegacyHistoryIfNeeded(st);
-        turnSecretApplier.migrateLegacyState(st);
         turnWorldApplier.sanitizeNpcStatus(st);
         data.clearTurnNotices();
         // 本回合在场/正在互动的角色：不在场名单里的角色才推进自己的幕后主线
@@ -97,29 +95,6 @@ public class TurnApplyService {
     }
 
     private static final int MAX_RECENT_TURNS = 20;
-
-    /** 旧存档升级：首次产生新回合前，把已有的上一回合场面补成一条历史，避免刷新后旧回合叙事丢失 */
-    private void seedLegacyHistoryIfNeeded(SaveState st) {
-        SaveStateData data = SaveStateData.of(st);
-        int turnNo = data.turnNo();
-        if (turnNo <= 0) return;
-        if (!data.recentTurns().isEmpty()) return;
-        String previous = data.lastNarration();
-        if (previous.isBlank()) previous = data.lastScene();
-        if (previous.isBlank()) return;
-        Map<String, Object> entry = new LinkedHashMap<>();
-        entry.put("turnNo", turnNo);
-        entry.put("day", st.getDay());
-        entry.put("hour", st.getHour());
-        entry.put("minute", st.getMinute());
-        entry.put("input", "");
-        entry.put("narration", previous);
-        entry.put("options", new ArrayList<>());
-        entry.put("ending", data.ending());
-        List<Map<String, Object>> history = new ArrayList<>();
-        history.add(entry);
-        data.recentTurns(history);
-    }
 
     /** 记录页面恢复所需的本回合完整叙事、选项与近期对话（不参与 GM 上下文，只用于刷新/切换后还原页面） */
     private void recordRecentTurn(SaveState st, String input, String narration, JsonNode optionsNode,
