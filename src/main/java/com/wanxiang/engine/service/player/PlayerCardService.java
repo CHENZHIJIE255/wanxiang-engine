@@ -18,6 +18,7 @@ import com.wanxiang.engine.repo.SaveRepo;
 import com.wanxiang.engine.repo.TextBlockRepo;
 import com.wanxiang.engine.service.IdGen;
 import com.wanxiang.engine.service.character.CharacterDataSupport;
+import com.wanxiang.engine.service.coordination.ApplicationCoordinator;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
 import com.wanxiang.engine.service.store.FileStore;
 import com.wanxiang.engine.service.turn.TurnPipeline;
@@ -50,7 +51,7 @@ public class PlayerCardService {
     private final IdGen idGen;
     private final TurnSnapshotService turnSnapshotService;
     private final ScenarioRuntimePaths runtimePaths;
-    private final TurnPipeline turnPipeline;
+    private final ApplicationCoordinator coordinator;
     private final PlayerCardOverrideService playerCardOverrideService;
     private final PlayerCardOptionsService playerCardOptionsService;
     private final PlayerCardViewBuilder viewBuilder;
@@ -72,7 +73,7 @@ public class PlayerCardService {
 
     /** 写主角卡会改动静态文件/DB/turn0 快照，复用回合锁，避免与回合或剧本切换并发 */
     public Map<String, Object> saveCard(Map<String, Object> req) throws Exception {
-        return turnPipeline.withTurnLock(() -> doSaveCard(req));
+        return coordinator.withTurnLock(() -> doSaveCard(req));
     }
 
     private Map<String, Object> doSaveCard(Map<String, Object> req) throws Exception {

@@ -1,7 +1,7 @@
 package com.wanxiang.engine.editor.draft;
 
+import com.wanxiang.engine.service.coordination.ApplicationCoordinator;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
-import com.wanxiang.engine.service.turn.TurnPipeline;
 import com.wanxiang.engine.service.turn.TurnSnapshotService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,14 +22,14 @@ import org.springframework.stereotype.Component;
 public class DraftPreviewRecoveryRunner implements ApplicationRunner {
 
     private final DraftPreviewService previewService;
-    private final TurnPipeline turnPipeline;
+    private final ApplicationCoordinator coordinator;
     private final ScenarioRuntimePaths runtimePaths;
     private final TurnSnapshotService turnSnapshotService;
 
     @Override
     public void run(ApplicationArguments args) {
         try {
-            turnPipeline.withTurnLock(() -> {
+            coordinator.withTurnLock(() -> {
                 if (previewService.recoverInterruptedPreview()) {
                     String restoredId = runtimePaths.activeScenarioId();
                     try {

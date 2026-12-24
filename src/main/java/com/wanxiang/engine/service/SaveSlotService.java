@@ -2,6 +2,7 @@ package com.wanxiang.engine.service;
 
 import com.wanxiang.engine.entity.SaveState;
 import com.wanxiang.engine.repo.SaveRepo;
+import com.wanxiang.engine.service.coordination.ApplicationCoordinator;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
 import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.turn.TurnPipeline;
@@ -38,7 +39,7 @@ public class SaveSlotService {
 
     private final ScenarioRuntimePaths runtimePaths;
     private final TurnSnapshotService turnSnapshotService;
-    private final TurnPipeline turnPipeline;
+    private final ApplicationCoordinator coordinator;
     private final SaveRepo saveRepo;
     private final LocalLogService localLogService;
     private final SaveSlotStore slotStore;
@@ -86,7 +87,7 @@ public class SaveSlotService {
 
     public Map<String, Object> create(Map<String, Object> req) throws Exception {
         Map<String, Object> body = req == null ? Map.of() : req;
-        return turnPipeline.withTurnLock(() -> {
+        return coordinator.withTurnLock(() -> {
             String activeId = requireActiveScenario();
             SaveState st = saveRepo.findById(TurnPipeline.SLOT)
                     .orElseThrow(() -> new IllegalStateException("No save found; start a scenario before saving"));
@@ -112,7 +113,7 @@ public class SaveSlotService {
 
     public Map<String, Object> rename(String slotId, Map<String, Object> req) throws Exception {
         Map<String, Object> body = req == null ? Map.of() : req;
-        return turnPipeline.withTurnLock(() -> {
+        return coordinator.withTurnLock(() -> {
             String activeId = requireActiveScenario();
             Path dir = requireSlotDir(activeId, slotId);
             String name = body.get("name") == null ? "" : String.valueOf(body.get("name")).trim();
@@ -136,7 +137,7 @@ public class SaveSlotService {
     }
 
     public Map<String, Object> overwrite(String slotId) throws Exception {
-        return turnPipeline.withTurnLock(() -> {
+        return coordinator.withTurnLock(() -> {
             String activeId = requireActiveScenario();
             Path dir = requireSlotDir(activeId, slotId);
             SaveState st = saveRepo.findById(TurnPipeline.SLOT)
@@ -165,7 +166,7 @@ public class SaveSlotService {
     /** 导入存档槽 zip：校验路径与存档包完整性后作为新存档槽加入当前剧本 */
     @SuppressWarnings("unchecked")
     public Map<String, Object> importZip(byte[] bytes, String originalFilename) throws Exception {
-        return turnPipeline.withTurnLock(() -> {
+        return coordinator.withTurnLock(() -> {
             String activeId = requireActiveScenario();
             if (bytes == null || bytes.length == 0) throw new IllegalArgumentException("Save file is empty");
             if (bytes.length > MAX_ARCHIVE_BYTES) throw new IllegalArgumentException("Save file exceeds the 50MB limit");
@@ -215,7 +216,7 @@ public class SaveSlotService {
     }
 
     public Map<String, Object> load(String slotId) throws Exception {
-        return turnPipeline.withTurnLock(() -> {
+        return coordinator.withTurnLock(() -> {
             String activeId = requireActiveScenario();
             Path dir = slotDir(activeId, slotId);
             if (!SLOT_ID.matcher(slotId).matches() || !slotStore.isDirectory(dir) || !turnSnapshotService.hasPlayState(dir)) {
@@ -247,7 +248,7 @@ public class SaveSlotService {
     }
 
     public Map<String, Object> delete(String slotId) throws Exception {
-        return turnPipeline.withTurnLock(() -> {
+        return coordinator.withTurnLock(() -> {
             String activeId = requireActiveScenario();
             if (!SLOT_ID.matcher(slotId).matches()) {
                 throw new IllegalArgumentException("Save slot not found: " + slotId);

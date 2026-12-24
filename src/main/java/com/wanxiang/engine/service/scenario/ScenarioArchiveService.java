@@ -3,6 +3,7 @@ package com.wanxiang.engine.service.scenario;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.scenario.ScenarioManifest;
 import com.wanxiang.engine.scenario.ScenarioPackage;
+import com.wanxiang.engine.service.coordination.ApplicationCoordinator;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.store.ArcStore;
 import com.wanxiang.engine.service.turn.TurnPipeline;
@@ -35,6 +36,7 @@ public class ScenarioArchiveService {
     private final ScenarioLoader scenarioLoader;
     private final ScenarioPromptService scenarioPromptService;
     private final TurnPipeline turnPipeline;
+    private final ApplicationCoordinator coordinator;
     private final TurnSnapshotService turnSnapshotService;
     private final ScenarioRuntimePaths runtimePaths;
     private final ActorReader actorReader;
@@ -113,7 +115,7 @@ public class ScenarioArchiveService {
             if (rawId.isBlank() && root.getFileName() != null) rawId = root.getFileName().toString();
             String baseId = ScenarioRuntimePaths.sanitizeId(rawId);
 
-            return turnPipeline.withTurnLock(() -> {
+            return coordinator.withTurnLock(() -> {
                 String id = baseId;
                 int suffix = 2;
                 while (packageStore.exists(runtimePaths.scenarioDir(id)) || packageStore.exists(runtimePaths.perScenarioDir(id))) {
@@ -152,7 +154,7 @@ public class ScenarioArchiveService {
             Path root = packageStore.findScenarioRoot(temp);
             String scenarioName = validateScenario(root, om);
 
-            return turnPipeline.withTurnLock(() -> {
+            return coordinator.withTurnLock(() -> {
                 Path backup = parent.resolve("." + current.getFileName() + "-backup-" + System.currentTimeMillis());
                 boolean hadCurrent = packageStore.exists(current);
                 if (hadCurrent) packageStore.move(current, backup);

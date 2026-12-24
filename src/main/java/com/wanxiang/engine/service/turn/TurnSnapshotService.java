@@ -11,6 +11,7 @@ import com.wanxiang.engine.entity.Memory;
 import com.wanxiang.engine.entity.SaveState;
 import com.wanxiang.engine.entity.ThreadItem;
 import com.wanxiang.engine.service.state.SaveStateData;
+import com.wanxiang.engine.service.coordination.ApplicationCoordinator;
 import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.store.ArcStore;
 import com.wanxiang.engine.service.store.AttitudeStore;
@@ -27,8 +28,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.file.Path;
 import java.time.Instant;
@@ -65,7 +64,7 @@ public class TurnSnapshotService {
     private final ArcStore arcStore;
     private final ThreadStore threadStore;
     private final FileStore fileStore;
-    private final PlatformTransactionManager txManager;
+    private final ApplicationCoordinator coordinator;
     private final ScenarioRuntimePaths runtimePaths;
     private final ScenarioLoader scenarioLoader;
     private final PlayerCardOverrideService playerCardOverrideService;
@@ -252,8 +251,7 @@ public class TurnSnapshotService {
 
     /** 恢复运行时表、文件（可选）、静态同步与运行时覆盖，整个数据库变更处于同一事务。 */
     private void restoreRuntimeWithStaticSync(Path dir, Path scenarioDir, boolean restoreFilesFirst) throws Exception {
-        TransactionTemplate tt = new TransactionTemplate(txManager);
-        tt.executeWithoutResult(status -> {
+        coordinator.runInTransaction(() -> {
             try {
                 restoreDatabase(dir);
                 if (restoreFilesFirst) restoreFiles(dir);

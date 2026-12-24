@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.entity.Event;
 import com.wanxiang.engine.entity.SaveState;
 import com.wanxiang.engine.service.state.SaveStateData;
+import com.wanxiang.engine.service.coordination.ApplicationCoordinator;
 import com.wanxiang.engine.service.store.EventStore;
 import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.service.LlmGateway;
@@ -13,8 +14,6 @@ import com.wanxiang.engine.service.scenario.ScenarioPromptService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -31,7 +30,7 @@ public class TurnSummaryService {
     private final LlmGateway llm;
     private final ObjectMapper om;
     private final SaveStateStore saveStateStore;
-    private final PlatformTransactionManager txManager;
+    private final ApplicationCoordinator coordinator;
 
     public void summarizeIfNeeded(int turnNo) {
         if (turnNo <= 0 || turnNo % 10 != 0) return;
@@ -46,13 +45,12 @@ public class TurnSummaryService {
             String summary = j.path("summary").asText("").trim();
             if (!summary.isBlank()) {
                 String cut = summary.length() > 400 ? summary.substring(0, 400) : summary;
-                new TransactionTemplate(txManager).execute(status -> {
+                coordinator.runInTransaction(() -> {
                     SaveState st = saveStateStore.find(TurnPipeline.SLOT).orElse(null);
                     if (st != null) {
                         SaveStateData.of(st).summary(cut);
                         saveStateStore.save(st);
                     }
-                    return null;
                 });
                 log.info(PromptLabels.get("turn_pipeline.059"), turnNo);
             }

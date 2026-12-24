@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.entity.SaveState;
 import com.wanxiang.engine.scenario.ScenarioManifest;
 import com.wanxiang.engine.scenario.ScenarioPackage;
+import com.wanxiang.engine.service.coordination.ApplicationCoordinator;
 import com.wanxiang.engine.service.player.PlayerCardOverrideService;
 import com.wanxiang.engine.service.turn.TurnPipeline;
 import com.wanxiang.engine.service.turn.TurnSnapshotService;
@@ -40,13 +41,14 @@ public class ScenarioRuntimeService implements ApplicationRunner {
     private final ScenarioPromptService scenarioPromptService;
     private final TurnSnapshotService turnSnapshotService;
     private final TurnPipeline turnPipeline;
+    private final ApplicationCoordinator coordinator;
     private final PlayerCardOverrideService playerCardOverrideService;
     private final SaveStateStore saveStateStore;
     private final ObjectMapper om;
 
     @Override
     public void run(ApplicationArguments args) throws Exception {
-        turnPipeline.withTurnLock(() -> {
+        coordinator.withTurnLock(() -> {
             initializeOnStartup();
             return null;
         });
@@ -157,7 +159,7 @@ public class ScenarioRuntimeService implements ApplicationRunner {
         if (targetId.equals(oldId) && oldDir != null && oldDir.equals(targetDir) && saveStateStore.exists(TurnPipeline.SLOT)) {
             return openResult(targetId, readName(targetDir), false, false, true);
         }
-        return turnPipeline.withTurnLock(() -> doOpenScenario(id));
+        return coordinator.withTurnLock(() -> doOpenScenario(id));
     }
 
     private Map<String, Object> doOpenScenario(String id) throws Exception {

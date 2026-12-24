@@ -7,6 +7,7 @@ import com.wanxiang.engine.scenario.ScenarioManifest;
 import com.wanxiang.engine.scenario.ScenarioPackage;
 import com.wanxiang.engine.scenario.ValidationResult;
 import com.wanxiang.engine.service.LocalLogService;
+import com.wanxiang.engine.service.coordination.ApplicationCoordinator;
 import com.wanxiang.engine.service.scenario.ScenarioLoader;
 import com.wanxiang.engine.service.scenario.ScenarioPromptService;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
@@ -40,6 +41,7 @@ public class DraftPreviewService {
     private final ScenarioLoader scenarioLoader;
     private final ScenarioPromptService scenarioPromptService;
     private final TurnPipeline turnPipeline;
+    private final ApplicationCoordinator coordinator;
     private final TurnSnapshotService turnSnapshotService;
     private final SaveRepo saveRepo;
     private final ObjectMapper om;
@@ -70,7 +72,7 @@ public class DraftPreviewService {
             throw new IllegalArgumentException("Draft has " + validation.getErrorCount()
                     + " validation error(s); fix them before preview: " + detail);
         }
-        return turnPipeline.withTurnLock(() -> doStartPreview(draftId));
+        return coordinator.withTurnLock(() -> doStartPreview(draftId));
     }
 
     private Map<String, Object> doStartPreview(String draftId) throws Exception {
@@ -109,7 +111,7 @@ public class DraftPreviewService {
     }
 
     public Map<String, Object> stopPreview() throws Exception {
-        return turnPipeline.withTurnLock(this::doStopPreview);
+        return coordinator.withTurnLock(this::doStopPreview);
     }
 
     private Map<String, Object> doStopPreview() throws Exception {

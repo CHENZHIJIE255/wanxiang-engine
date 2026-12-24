@@ -3,20 +3,17 @@ package com.wanxiang.engine.service.turn;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.entity.SaveState;
 import com.wanxiang.engine.service.LocalLogService;
+import com.wanxiang.engine.service.coordination.ApplicationCoordinator;
 import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.Callable;
-import java.util.concurrent.locks.ReentrantLock;
-import java.util.function.Supplier;
 
 /**
  * 回合流水线编排：全局串行锁、阶段顺序、短事务落库、SSE 阶段事件与响应组装。
@@ -34,7 +31,6 @@ public class TurnPipeline {
     private final LocalLogService localLogService;
     private final TurnSnapshotService turnSnapshotService;
     private final TurnApplyService turnApplyService;
-    private final PlatformTransactionManager txManager;
     private final TurnFactStageService factStageService;
     private final TurnCharacterStageService characterStageService;
     private final TurnNarrativeStageService narrativeStageService;
@@ -42,8 +38,7 @@ public class TurnPipeline {
     private final TurnResetService resetService;
     private final TurnSummaryService summaryService;
     private final TurnResponseAssembler responseAssembler;
-
-    private final ReentrantLock turnLock = new ReentrantLock();
+    private final ApplicationCoordinator coordinator;
     private volatile boolean turnRunning = false;
 
     /** 当前是否正在执行一个回合（供页面刷新/重进后等待上一回合完成） */
@@ -61,9 +56,18 @@ public class TurnPipeline {
 
     /** 带进度监听的回合入口（SSE 流式接口使用；旧调用方传 TurnListener.NONE 即可） */
     public Map<String, Object> run(String input, TurnListener listener) throws Exception {
+        return coordinator.withTurnLock(() -> {
+            turnRunning = true;
+            try {
+                return runLocked(input, listener);
+            } finally {
+                turnRunning = false;
+            }
+        });
+    }
+
+    private Map<String, Object> runLocked(String input, TurnListener listener) throws Exception {
         TurnListener l = listener == null ? TurnListener.NONE : listener;
-        turnLock.lock();
-        turnRunning = true;
         long startedNanos = System.nanoTime();
         long[] stageStart = {startedNanos};
         String[] lastStage = {""};
@@ -116,7 +120,7 @@ public class TurnPipeline {
                     reviewed.narration(), reviewed.optionsNode(), reviewed.deltas(),
                     characters.agentStage().contributions(), characters.secretExposures(), fact.secretClaims());
             trace.onStage("apply");
-            TurnApplied applied = inTx(() -> turnApplyService.apply(input, draft));
+            TurnApplied applied = coordinator.inTransaction(() -> turnApplyService.apply(input, draft));
             summaryService.summarizeIfNeeded(applied.turnNo());
             turnSnapshotService.captureCurrentSnapshot();
             long now = System.nanoTime();
@@ -135,46 +139,27 @@ public class TurnPipeline {
                         Map.of("durationMs", (now - startedNanos) / 1_000_000L, "stages", stageDurations));
             } catch (Exception ignored) { }
             throw e;
-        } finally {
-            turnRunning = false;
-            turnLock.unlock();
         }
     }
 
-    /** 供剧本导入等全局操作复用同一把串行锁 */
+    /** 兼容旧调用方：委托应用协调端口持有全局串行锁。 */
     public <T> T withTurnLock(Callable<T> action) throws Exception {
-        turnLock.lock();
-        try {
-            return action.call();
-        } finally {
-            turnLock.unlock();
-        }
-    }
-
-    private <T> T inTx(Supplier<T> action) {
-        return new TransactionTemplate(txManager).execute(status -> action.get());
+        return coordinator.withTurnLock(action);
     }
 
     /** 重置存档：清空动态表，回到入口时刻与第一个节点 */
     public Map<String, Object> reset() {
-        turnLock.lock();
-        try {
-            Map<String, Object> res = inTx(() -> resetService.resetBody());
+        java.util.concurrent.atomic.AtomicReference<Map<String, Object>> result = new java.util.concurrent.atomic.AtomicReference<>();
+        coordinator.runWithTurnLock(() -> {
+            result.set(coordinator.inTransaction(() -> resetService.resetBody()));
             turnSnapshotService.resetAndCaptureCurrent();
-            return res;
-        } finally {
-            turnLock.unlock();
-        }
+        });
+        return result.get();
     }
 
     /** 回滚到前 steps 个回合（线性历史，默认最多 10 步，受 wanxiang.rollback.max-steps 控制） */
     public Map<String, Object> rollback(int steps) throws Exception {
-        turnLock.lock();
-        try {
-            return turnSnapshotService.rollback(steps);
-        } finally {
-            turnLock.unlock();
-        }
+        return coordinator.withTurnLock(() -> turnSnapshotService.rollback(steps));
     }
 
     public Map<String, Object> snapshotInfo() {
