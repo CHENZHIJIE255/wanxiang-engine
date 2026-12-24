@@ -31,6 +31,9 @@
 | CodeMirror 6（codemirror、@codemirror/lang-json、@codemirror/lang-markdown、@codemirror/lint、@codemirror/state、@codemirror/view、@codemirror/theme-one-dark） | 6.x | MIT | 编辑器代码编辑、JSON/Markdown 语法高亮与 JSON lint |
 | Vite / @vitejs/plugin-vue | 6.x / 5.x | MIT | 构建工具（仅构建期） |
 | Playwright (`@playwright/test`) | 1.66.x | Apache-2.0 | 前端端到端冒烟测试（仅开发/测试依赖） |
+| Vitest | 3.2.x | MIT | 前端组件单元测试运行器（仅开发/测试依赖） |
+| Vue Test Utils (`@vue/test-utils`) | 2.6.x | MIT | Vue 组件单元测试工具（仅开发/测试依赖） |
+| jsdom | 26.x | MIT | 前端组件测试 DOM 环境（仅开发/测试依赖） |
 
 ## 运行环境
 

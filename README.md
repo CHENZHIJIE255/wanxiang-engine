@@ -130,7 +130,10 @@ scenarios/<scenario-id>/
 ## 开发与测试
 
 ```bash
-# 后端测试
+# 后端测试与覆盖率门禁（LINE >= 80%）
+mvn verify
+
+# 仅跑测试
 mvn test
 
 # 单独运行某个测试
@@ -142,8 +145,9 @@ npm install
 npm run dev
 npm run build
 
-# 前端 i18n 完整性检查
+# 前端组件单测与 i18n 完整性检查
 cd web
+npm run test:unit
 npm run check:i18n
 
 # 前端 E2E（需要先启动后端或使用 PLAYWRIGHT_BASE_URL）

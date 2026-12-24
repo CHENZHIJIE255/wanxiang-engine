@@ -130,16 +130,20 @@ scenarios/<scenario-id>/
 ## Development and Testing
 
 ```bash
-# Backend tests
+# Backend tests + coverage gate (LINE >= 80%)
+mvn verify
+
+# Tests only
 mvn test
 
 # Run a single test class
 mvn -q -Dtest=TurnPipelineIntegrationTest test
 
-# Frontend development / build / i18n check
+# Frontend development / build / unit tests / i18n check
 cd web
 npm install
 npm run dev
+npm run test:unit
 npm run check:i18n
 npm run build
 
