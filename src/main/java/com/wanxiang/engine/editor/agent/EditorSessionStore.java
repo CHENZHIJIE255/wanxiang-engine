@@ -2,6 +2,7 @@ package com.wanxiang.engine.editor.agent;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.wanxiang.engine.i18n.ResourceMessages;
 import com.wanxiang.engine.editor.draft.DraftService;
 import com.wanxiang.engine.editor.prompt.EditorMessageFactory;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
@@ -140,7 +141,8 @@ public final class EditorSessionStore {
     }
 
     public static boolean isDefaultTitle(String title) {
-        return "新对话".equals(title) || "New chat".equals(title);
+        return ResourceMessages.get("editor", "zh-CN", "session.default_title").equals(title)
+                || ResourceMessages.get("editor", "en", "session.default_title").equals(title);
     }
 
     public static Map<String, Object> snapshot(ObjectMapper om, AgentSession s) {

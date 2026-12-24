@@ -5,6 +5,7 @@ import com.wanxiang.engine.editor.draft.DraftMentionService;
 import com.wanxiang.engine.editor.draft.DraftMeta;
 import com.wanxiang.engine.editor.draft.DraftService;
 import com.wanxiang.engine.editor.prompt.EditorMessageFactory;
+import com.wanxiang.engine.i18n.ResourceMessages;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -49,7 +50,7 @@ public class EditorSessionService {
             String t = title == null ? "" : title.trim();
             if (t.isEmpty()) {
                 DraftMeta meta = draftService.readMeta(draftId);
-                t = "en".equals(meta.getLanguage()) ? "New chat" : "新对话";
+                t = ResourceMessages.get("editor", meta.getLanguage(), "session.default_title");
             }
             s.setTitle(t.length() > 80 ? t.substring(0, 80) : t);
             String now = Instant.now().toString();
@@ -91,7 +92,7 @@ public class EditorSessionService {
         String text = message == null ? "" : message.trim();
         List<Map<String, Object>> cleanMentions = mentionService.sanitizeMentions(mentions);
         if (text.isEmpty() && cleanMentions.isEmpty()) throw new IllegalArgumentException("Message is required");
-        draftService.readMeta(draftId);
+        DraftMeta meta = draftService.readMeta(draftId);
         synchronized (lockFor(draftId, sessionId)) {
             AgentSession s = load(draftId, sessionId);
             if ("running".equals(s.getStatus())) {
@@ -101,7 +102,8 @@ public class EditorSessionService {
             if (!cleanMentions.isEmpty()) userMsg.put("mentions", cleanMentions);
             EditorMessageFactory.ensureMessages(s).add(userMsg);
             if (s.getTitle() == null || s.getTitle().isBlank() || EditorSessionStore.isDefaultTitle(s.getTitle())) {
-                String t = text.isEmpty() ? cleanMentions.stream().map(m -> "@" + m.get("type")).reduce((a, b) -> a + " " + b).orElse("新对话")
+                String defaultTitle = ResourceMessages.get("editor", meta.getLanguage(), "session.default_title");
+                String t = text.isEmpty() ? cleanMentions.stream().map(m -> "@" + m.get("type")).reduce((a, b) -> a + " " + b).orElse(defaultTitle)
                         : text.replaceAll("\\s+", " ");
                 s.setTitle(t.length() > 40 ? t.substring(0, 40) : t);
             }

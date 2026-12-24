@@ -1,6 +1,7 @@
 package com.wanxiang.engine.service.scenario;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.wanxiang.engine.i18n.ResourceMessages;
 import com.wanxiang.engine.scenario.ScenarioManifest;
 import com.wanxiang.engine.scenario.ScenarioPackage;
 import com.wanxiang.engine.service.coordination.ApplicationCoordinator;
@@ -197,6 +198,6 @@ public class ScenarioArchiveService {
         }
         ScenarioManifest manifest = ScenarioPackage.readManifest(fileStore, root, om);
         String name = manifest.getName() == null ? "" : manifest.getName();
-        return name.isBlank() ? "未命名剧本" : name;
+        return name.isBlank() ? ResourceMessages.get("common", manifest.getLanguage(), "scenario.untitled") : name;
     }
 }

@@ -3,6 +3,7 @@ package com.wanxiang.engine.editor.draft;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.wanxiang.engine.i18n.ResourceMessages;
 import com.wanxiang.engine.scenario.ScenarioManifest;
 import com.wanxiang.engine.scenario.ScenarioPackage;
 import com.wanxiang.engine.scenario.ValidationResult;
@@ -133,7 +134,7 @@ public class DraftService {
                 } else {
                     language = normalizeLanguage(str(body, "language", ""), "zh-CN");
                     name = str(body, "name", "").trim();
-                    if (name.isEmpty()) name = "en".equals(language) ? "Untitled Scenario" : "未命名剧本";
+                    if (name.isEmpty()) name = ResourceMessages.get("common", language, "scenario.untitled");
                     writeBlankSkeleton(dir, draftId, name, language);
                     sourceId = null;
                 }
@@ -345,7 +346,6 @@ public class DraftService {
     // ================= 内部工具 =================
 
     private void writeBlankSkeleton(Path dir, String draftId, String name, String language) throws Exception {
-        boolean en = "en".equals(language);
         fileStore.createDirectories(dir.resolve("world"));
         fileStore.createDirectories(dir.resolve("characters/c_hero"));
         fileStore.createDirectories(dir.resolve("arcs/a_main"));
@@ -368,33 +368,33 @@ public class DraftService {
         ObjectNode world = om.createObjectNode();
         ObjectNode region = world.putArray("regions").addObject();
         region.put("id", "r_start");
-        region.put("name", en ? "Starting Region" : "起始地区");
+        region.put("name", ResourceMessages.get("editor", language, "draft.skeleton.region_name"));
         world.putArray("factions");
         world.putArray("facts");
         ObjectNode docs = world.putObject("docs");
         docs.put("world", "world/overview.md");
         DraftPathUtils.atomicWrite(fileStore, dir.resolve("world/world.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(world) + "\n");
-        DraftPathUtils.atomicWrite(fileStore, dir.resolve("world/overview.md"), en
-                ? "# World Overview\n\nDescribe the core setting, tone, rules and key locations here.\n"
-                : "# 世界总览\n\n在这里描述世界观核心设定、基调、规则与关键地点。\n");
+        DraftPathUtils.atomicWrite(fileStore, dir.resolve("world/overview.md"),
+                ResourceMessages.get("editor", language, "scaffold.world_overview"));
 
         ObjectNode pub = om.createObjectNode();
+        String playerName = ResourceMessages.get("editor", language, "draft.skeleton.player_name");
         pub.put("id", "c_hero");
-        pub.put("name", "Protagonist");
-        pub.put("publicName", "Protagonist");
+        pub.put("name", playerName);
+        pub.put("publicName", playerName);
         pub.put("kind", "INDIVIDUAL");
         pub.put("control", "PLAYER");
         pub.putArray("templates");
         ObjectNode pd = pub.putObject("data");
-        pd.put("role", en ? "Investigator" : "调查员");
+        pd.put("role", ResourceMessages.get("editor", language, "draft.skeleton.player_role"));
         pd.putArray("aliases");
         pd.put("known", true);
         DraftPathUtils.atomicWrite(fileStore, dir.resolve("characters/c_hero/public.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(pub) + "\n");
 
         ObjectNode sec = om.createObjectNode();
         sec.put("id", "c_hero");
-        sec.put("trueName", "Protagonist");
-        sec.put("trueIdentity", en ? "Investigator" : "调查员");
+        sec.put("trueName", playerName);
+        sec.put("trueIdentity", ResourceMessages.get("editor", language, "draft.skeleton.player_identity"));
         ObjectNode sd = sec.putObject("data");
         sd.put("persona", "");
         sd.put("examples", "");
@@ -420,21 +420,20 @@ public class DraftService {
         ObjectNode arc = om.createObjectNode();
         arc.put("id", "a_main");
         arc.put("kind", "MAIN");
-        arc.put("title", en ? "Main Arc" : "主线");
+        arc.put("title", ResourceMessages.get("editor", language, "draft.skeleton.arc_title"));
         arc.put("status", "ACTIVE");
         arc.put("windowFromHour", 0);
         arc.put("windowToHour", 48);
         ObjectNode node = arc.putArray("nodes").addObject();
         node.put("id", "n1");
         node.put("ord", 1);
-        node.put("scene", en ? "Opening scene: describe where the protagonist starts and what is happening."
-                : "开场场景：描述主角起始位置与眼前正在发生的事。");
+        node.put("scene", ResourceMessages.get("editor", language, "scaffold.arc_default_scene"));
         var opts = node.putArray("options");
-        opts.addObject().put("kind", "talk").put("text", en ? "Talk to someone nearby" : "与身边的人交谈");
-        opts.addObject().put("kind", "investigate").put("text", en ? "Observe the surroundings" : "观察周围环境");
-        opts.addObject().put("kind", "push").put("text", en ? "Move the goal forward" : "推进当前目标");
-        opts.addObject().put("kind", "risk").put("text", en ? "Take a bold risk" : "冒险采取行动");
-        node.put("goal", en ? "Discover what is going on" : "弄清眼前发生了什么");
+        opts.addObject().put("kind", "talk").put("text", ResourceMessages.get("editor", language, "scaffold.arc_option_talk"));
+        opts.addObject().put("kind", "investigate").put("text", ResourceMessages.get("editor", language, "scaffold.arc_option_investigate"));
+        opts.addObject().put("kind", "push").put("text", ResourceMessages.get("editor", language, "scaffold.arc_option_push"));
+        opts.addObject().put("kind", "risk").put("text", ResourceMessages.get("editor", language, "scaffold.arc_option_risk"));
+        node.put("goal", ResourceMessages.get("editor", language, "scaffold.arc_goal"));
         node.putArray("advanceAnyFlags").add("main_progress");
         node.putArray("advanceOnLocation");
         node.putArray("advanceAnyKeywords");

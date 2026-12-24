@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.wanxiang.engine.i18n.ResourceMessages;
 import com.wanxiang.engine.service.LocalLogService;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
 import com.wanxiang.engine.service.store.FileStore;
@@ -85,7 +86,7 @@ public class TavernImportService {
         }
 
         DraftMeta meta = draftService.readMeta(draftId);
-        boolean en = "en".equalsIgnoreCase(meta.getLanguage());
+        String language = meta.getLanguage();
         Path dir = draftService.draftDirPath(draftId);
         Map<String, String> files = new LinkedHashMap<>();
         List<String> warnings = new ArrayList<>();
@@ -93,7 +94,7 @@ public class TavernImportService {
         String openFile = null;
 
         if (card != null) {
-            Map<String, Object> cardImport = importCharacter(draftId, dir, card, controlParam, roleParam, en,
+            Map<String, Object> cardImport = importCharacter(draftId, dir, card, controlParam, roleParam, language,
                     files, warnings);
             @SuppressWarnings("unchecked")
             Map<String, Object> charInfo = (Map<String, Object>) cardImport.get("character");
@@ -134,10 +135,10 @@ public class TavernImportService {
     }
 
     private Map<String, Object> importCharacter(String draftId, Path dir, JsonNode card, String controlParam,
-                                                String roleParam, boolean en, Map<String, String> files,
+                                                String roleParam, String language, Map<String, String> files,
                                                 List<String> warnings) throws Exception {
         String name = text(card, "name");
-        if (name.isBlank()) name = en ? "Unnamed Character" : "未命名角色";
+        if (name.isBlank()) name = ResourceMessages.get("editor", language, "tavern.default_name");
         if (name.length() > 64) name = name.substring(0, 64);
         String description = text(card, "description");
         String personality = text(card, "personality");
@@ -151,7 +152,7 @@ public class TavernImportService {
 
         String id = generateUniqueCharacterId(dir, card, name);
         String role = roleParam == null ? "" : roleParam.trim();
-        if (role.isBlank()) role = deriveRole(description, personality, creatorNotes, name, en);
+        if (role.isBlank()) role = deriveRole(description, personality, creatorNotes, name, language);
         if (role.length() > 160) role = role.substring(0, 160);
         String control = controlParam == null ? "AI" : controlParam.trim().toUpperCase(Locale.ROOT);
         if (!List.of("AI", "PLAYER").contains(control)) control = "AI";
@@ -173,8 +174,8 @@ public class TavernImportService {
         sec.put("trueName", name);
         sec.put("trueIdentity", role);
         ObjectNode sd = sec.putObject("data");
-        sd.put("persona", composePersona(name, description, personality, scenario, systemPrompt, creator, version));
-        sd.put("examples", composeExamples(mesExample, firstMes));
+        sd.put("persona", composePersona(language, name, description, personality, scenario, systemPrompt, creator, version));
+        sd.put("examples", composeExamples(language, mesExample, firstMes));
         sd.putArray("secrets");
         ObjectNode stats = sd.putObject("stats");
         stats.put("hp", 100);
@@ -207,7 +208,7 @@ public class TavernImportService {
         return out;
     }
 
-    private String deriveRole(String description, String personality, String creatorNotes, String name, boolean en) {
+    private String deriveRole(String description, String personality, String creatorNotes, String name, String language) {
         String src = !description.isBlank() ? description : (!personality.isBlank() ? personality : creatorNotes);
         if (!src.isBlank()) {
             String first = src.lines().map(String::trim).filter(s -> !s.isBlank()).findFirst().orElse("");
@@ -215,42 +216,54 @@ public class TavernImportService {
             if (first.length() > 80) first = first.substring(0, 80);
             if (!first.isBlank()) return first;
         }
-        return en ? "SillyTavern imported character" : "SillyTavern 导入角色";
+        return ResourceMessages.get("editor", language, "tavern.default_role");
     }
 
-    private String composePersona(String name, String description, String personality, String scenario,
-                                  String systemPrompt, String creator, String version) {
+    private String composePersona(String language, String name, String description, String personality,
+                                  String scenario, String systemPrompt, String creator, String version) {
         StringBuilder sb = new StringBuilder();
         sb.append("# ").append(name).append("\n\n");
         if (!description.isBlank()) {
             sb.append(description.trim()).append("\n\n");
         }
         if (!personality.isBlank()) {
-            sb.append("## Personality\n\n").append(personality.trim()).append("\n\n");
+            sb.append(ResourceMessages.get("editor", language, "tavern.persona.personality_heading"))
+                    .append("\n\n").append(personality.trim()).append("\n\n");
         }
         if (!scenario.isBlank()) {
-            sb.append("## Scenario\n\n").append(scenario.trim()).append("\n\n");
+            sb.append(ResourceMessages.get("editor", language, "tavern.persona.scenario_heading"))
+                    .append("\n\n").append(scenario.trim()).append("\n\n");
         }
         if (!systemPrompt.isBlank()) {
-            sb.append("## System Prompt\n\n").append(systemPrompt.trim()).append("\n\n");
+            sb.append(ResourceMessages.get("editor", language, "tavern.persona.system_prompt_heading"))
+                    .append("\n\n").append(systemPrompt.trim()).append("\n\n");
         }
         if (!creator.isBlank() || !version.isBlank()) {
-            sb.append("## Source\n\nImported from SillyTavern Character Card");
-            if (!creator.isBlank()) sb.append("; creator: ").append(creator.trim());
-            if (!version.isBlank()) sb.append("; version: ").append(version.trim());
+            sb.append(ResourceMessages.get("editor", language, "tavern.persona.source_heading")).append("\n\n")
+                    .append(ResourceMessages.get("editor", language, "tavern.persona.source_base"));
+            if (!creator.isBlank()) {
+                sb.append(ResourceMessages.format("editor", language, "tavern.persona.source_creator",
+                        Map.of("creator", creator.trim())));
+            }
+            if (!version.isBlank()) {
+                sb.append(ResourceMessages.format("editor", language, "tavern.persona.source_version",
+                        Map.of("version", version.trim())));
+            }
             sb.append("\n");
         }
         return sb.toString().trim();
     }
 
-    private String composeExamples(String mesExample, String firstMes) {
+    private String composeExamples(String language, String mesExample, String firstMes) {
         StringBuilder sb = new StringBuilder();
         if (!mesExample.isBlank()) {
-            sb.append("## Example Dialogue\n\n").append(mesExample.trim());
+            sb.append(ResourceMessages.get("editor", language, "tavern.examples.heading"))
+                    .append("\n\n").append(mesExample.trim());
         }
         if (!firstMes.isBlank()) {
             if (sb.length() > 0) sb.append("\n\n");
-            sb.append("## First Message\n\n").append(firstMes.trim());
+            sb.append(ResourceMessages.get("editor", language, "tavern.first_message.heading"))
+                    .append("\n\n").append(firstMes.trim());
         }
         return sb.toString();
     }

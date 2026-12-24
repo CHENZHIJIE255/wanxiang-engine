@@ -2,6 +2,7 @@ package com.wanxiang.engine.service.scenario;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.domain.state.SaveState;
+import com.wanxiang.engine.i18n.ResourceMessages;
 import com.wanxiang.engine.scenario.ScenarioManifest;
 import com.wanxiang.engine.scenario.ScenarioPackage;
 import com.wanxiang.engine.service.coordination.ApplicationCoordinator;
@@ -254,9 +255,11 @@ public class ScenarioRuntimeService implements ApplicationRunner {
             ScenarioManifest man = ScenarioPackage.readManifest(fileStore, root, om);
             String name = man.getName();
             return name == null || name.isBlank()
-                    ? (root.getFileName() == null ? "未命名剧本" : root.getFileName().toString()) : name;
+                    ? (root.getFileName() == null ? ResourceMessages.get("common", man.getLanguage(), "scenario.untitled")
+                            : root.getFileName().toString()) : name;
         } catch (Exception e) {
-            return root.getFileName() == null ? "未命名剧本" : root.getFileName().toString();
+            return root.getFileName() == null ? ResourceMessages.get("common", "zh-CN", "scenario.untitled")
+                    : root.getFileName().toString();
         }
     }
 

@@ -3,6 +3,7 @@ package com.wanxiang.engine.service.player;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.ai.LlmResult;
+import com.wanxiang.engine.i18n.ResourceMessages;
 import com.wanxiang.engine.ai.LlmService;
 import com.wanxiang.engine.service.prompt.PromptComposer;
 import com.wanxiang.engine.service.store.FileStore;
@@ -52,7 +53,7 @@ public class PlayerCardAssistantService {
         PublicProfile profile = buildPublicProfile(root, excludeActorId);
         String lang = scenarioPromptService.language();
         String locale = "en".equalsIgnoreCase(lang) ? "en" : "zh-CN";
-        String languageName = "en".equalsIgnoreCase(lang) ? "English" : "简体中文";
+        String languageName = ResourceMessages.get("common", lang, "language.name");
         String system = PromptComposer.composePrompt("player_card_assistant", locale)
                 .replace("{{language_name}}", languageName)
                 .replace("{{language_code}}", lang == null || lang.isBlank() ? "zh-CN" : lang);

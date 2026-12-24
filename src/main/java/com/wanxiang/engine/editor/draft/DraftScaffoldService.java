@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.wanxiang.engine.i18n.ResourceMessages;
 import com.wanxiang.engine.service.LocalLogService;
 import com.wanxiang.engine.service.store.FileStore;
 
@@ -47,7 +48,7 @@ final class DraftScaffoldService {
             DraftMeta meta = draftService.readMeta(draftId);
             Path dir = draftService.draftDir(draftId);
             if (!fileStore.isRegularFile(dir.resolve("scenario.json"))) throw new IllegalArgumentException("Draft is missing scenario.json");
-            boolean en = "en".equals(meta.getLanguage());
+            String language = meta.getLanguage();
             JsonNode manifestNode = readJsonObjectStrict(dir.resolve("scenario.json"), "scenario.json");
             ObjectNode manifest = (ObjectNode) manifestNode;
             String name = DraftService.str(body, "name", "").trim();
@@ -151,21 +152,21 @@ final class DraftScaffoldService {
                 }
                 // 确保主文件仍保留数组（可为空），实体本身拆到 world/regions/<id>.json 或 world/factions/<id>.json
                 ensureArray(world, listKey);
-                String heading = kind.equals("region") ? (en ? "# Region: " : "# 地区：") : (en ? "# Faction: " : "# 派系：");
                 if (!fileStore.isRegularFile(dir.resolve("world/overview.md"))) {
-                    files.put("world/overview.md", en
-                            ? "# World Overview\n\nDescribe the core setting, tone, rules and key locations here.\n"
-                            : "# 世界总览\n\n在这里描述世界观核心设定、基调、规则与关键地点。\n");
+                    files.put("world/overview.md", ResourceMessages.get("editor", language, "scaffold.world_overview"));
                 }
                 files.put("world/world.json", om.writerWithDefaultPrettyPrinter().writeValueAsString(world) + "\n");
                 files.put(entityRel, om.writerWithDefaultPrettyPrinter().writeValueAsString(item) + "\n");
-                StringBuilder docText = new StringBuilder(heading).append(name).append("\n\n")
-                        .append(description.isEmpty()
-                                ? (en ? "Describe this place here." : "在这里补充该条目的详细设定。") : description)
-                        .append("\n");
+                String templateKey = kind.equals("region") ? "scaffold.region_doc" : "scaffold.faction_doc";
+                String docDescription = description.isEmpty()
+                        ? ResourceMessages.get("editor", language, "scaffold.region_default_description") : description;
+                StringBuilder docText = new StringBuilder(ResourceMessages.format("editor", language, templateKey,
+                        Map.of("name", name, "description", docDescription)));
                 if (!commonKnowledge.isEmpty()) {
-                    docText.append("\n## ").append(en ? "Common Knowledge" : "常识").append("\n");
-                    for (String line : commonKnowledge) docText.append("- ").append(line).append("\n");
+                    StringBuilder items = new StringBuilder();
+                    for (String line : commonKnowledge) items.append("- ").append(line).append("\n");
+                    docText.append(ResourceMessages.format("editor", language, "scaffold.common_knowledge_block",
+                            Map.of("items", items.toString())));
                 }
                 files.put(docRel, docText.toString());
                 openFile = entityRel;
@@ -184,17 +185,13 @@ final class DraftScaffoldService {
                     docs.put("world", "world/overview.md");
                 }
                 if (!fileStore.isRegularFile(dir.resolve("world/overview.md"))) {
-                    files.put("world/overview.md", en
-                            ? "# World Overview\n\nDescribe the core setting, tone, rules and key locations here.\n"
-                            : "# 世界总览\n\n在这里描述世界观核心设定、基调、规则与关键地点。\n");
+                    files.put("world/overview.md", ResourceMessages.get("editor", language, "scaffold.world_overview"));
                 }
                 files.put("world/world.json", om.writerWithDefaultPrettyPrinter().writeValueAsString(world) + "\n");
-                StringBuilder docText = new StringBuilder(en ? "# Item: " : "# 物品：").append(name).append("\n\n")
-                        .append(description.isEmpty()
-                                ? (en ? "Describe this item here (origin, appearance, use, owners)."
-                                : "在这里补充该物品的来源、外观、用途与持有者。") : description)
-                        .append("\n");
-                files.put(docRel, docText.toString());
+                String docDescription = description.isEmpty()
+                        ? ResourceMessages.get("editor", language, "scaffold.item_default_description") : description;
+                files.put(docRel, ResourceMessages.format("editor", language, "scaffold.item_doc",
+                        Map.of("name", name, "description", docDescription)));
                 openFile = docRel;
             } else if (kind.equals("template")) {
                 String rel = "templates/" + id + ".json";
@@ -219,8 +216,7 @@ final class DraftScaffoldService {
                 String rel = "prompts/" + id + ".txt";
                 if (fileStore.exists(dir.resolve(rel))) throw new IllegalArgumentException("File already exists in this draft: " + rel);
                 String content = description.isEmpty()
-                        ? (en ? "Add scenario-specific rules or style guidance for this stage here.\n"
-                              : "在这里补充该阶段专属规则或文风要求。\n")
+                        ? ResourceMessages.get("editor", language, "scaffold.prompt_default")
                         : description + "\n";
                 files.put(rel, content);
                 String stage = DraftService.str(body, "promptStage", "").trim();
@@ -238,7 +234,7 @@ final class DraftScaffoldService {
                 String control = DraftService.str(body, "control", "AI").trim().toUpperCase(Locale.ROOT);
                 if (!List.of("AI", "PLAYER").contains(control)) control = "AI";
                 String role = DraftService.str(body, "role", "").trim();
-                if (role.isEmpty()) role = en ? "Character" : "角色";
+                if (role.isEmpty()) role = ResourceMessages.get("editor", language, "scaffold.character_default_role");
                 boolean known = !body.containsKey("known") || Boolean.parseBoolean(String.valueOf(body.get("known")));
                 ObjectNode pub = om.createObjectNode();
                 pub.put("id", id);
@@ -314,14 +310,13 @@ final class DraftScaffoldService {
                 ObjectNode node = arc.putArray("nodes").addObject();
                 node.put("id", nodeId);
                 node.put("ord", 1);
-                node.put("scene", en ? "Opening scene: describe where the protagonist starts and what is happening."
-                        : "开场场景：描述主角起始位置与眼前正在发生的事。");
+                node.put("scene", ResourceMessages.get("editor", language, "scaffold.arc_default_scene"));
                 ArrayNode opts = node.putArray("options");
-                opts.addObject().put("kind", "talk").put("text", en ? "Talk to someone nearby" : "与身边的人交谈");
-                opts.addObject().put("kind", "investigate").put("text", en ? "Observe the surroundings" : "观察周围环境");
-                opts.addObject().put("kind", "push").put("text", en ? "Move the goal forward" : "推进当前目标");
-                opts.addObject().put("kind", "risk").put("text", en ? "Take a bold risk" : "冒险采取行动");
-                node.put("goal", en ? "Discover what is going on" : "弄清眼前发生了什么");
+                opts.addObject().put("kind", "talk").put("text", ResourceMessages.get("editor", language, "scaffold.arc_option_talk"));
+                opts.addObject().put("kind", "investigate").put("text", ResourceMessages.get("editor", language, "scaffold.arc_option_investigate"));
+                opts.addObject().put("kind", "push").put("text", ResourceMessages.get("editor", language, "scaffold.arc_option_push"));
+                opts.addObject().put("kind", "risk").put("text", ResourceMessages.get("editor", language, "scaffold.arc_option_risk"));
+                node.put("goal", ResourceMessages.get("editor", language, "scaffold.arc_goal"));
                 node.putArray("advanceAnyFlags").add(arcKind + "_" + nodeId + "_progress");
                 node.putArray("advanceOnLocation");
                 node.putArray("advanceAnyKeywords");

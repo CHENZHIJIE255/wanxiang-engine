@@ -278,6 +278,33 @@ class DraftServiceTest {
     }
 
     @Test
+    void blankSkeletonAndScaffoldUseLocalizedResources() throws Exception {
+        String zh = String.valueOf(svc.createDraft(Map.of("mode", "blank", "name", "本地化", "language", "zh-CN")).get("draftId"));
+        assertTrue(String.valueOf(svc.readFile(zh, "world/overview.md").get("content")).contains("# 世界总览"));
+        Map<String, Object> zhRegion = svc.scaffold(zh, Map.of("kind", "region", "id", "r_harbor", "name", "港口",
+                "description", "雾气弥漫的码头。", "commonKnowledge", "傍晚起雾。"));
+        String zhDoc = String.valueOf(svc.readFile(zh, "world/regions/" + zhRegion.get("id") + ".md").get("content"));
+        assertTrue(zhDoc.contains("# 地区：港口"));
+        assertTrue(zhDoc.contains("## 常识"));
+        svc.scaffold(zh, Map.of("kind", "arc", "id", "a_harbor", "name", "雾港谜案"));
+        JsonNode zhArc = om.readTree(paths.draftDir(zh).resolve("arcs/a_harbor/arc.json").toFile());
+        assertTrue(zhArc.path("nodes").get(0).path("scene").asText().contains("开场场景"));
+        assertTrue(zhArc.path("nodes").get(0).path("options").get(0).path("text").asText().contains("交谈"));
+
+        String en = String.valueOf(svc.createDraft(Map.of("mode", "blank", "name", "Localized", "language", "en")).get("draftId"));
+        assertTrue(String.valueOf(svc.readFile(en, "world/overview.md").get("content")).contains("# World Overview"));
+        Map<String, Object> enRegion = svc.scaffold(en, Map.of("kind", "region", "id", "r_harbor", "name", "Harbor",
+                "description", "Foggy docks.", "commonKnowledge", "Fog rolls in every evening."));
+        String enDoc = String.valueOf(svc.readFile(en, "world/regions/" + enRegion.get("id") + ".md").get("content"));
+        assertTrue(enDoc.contains("# Region: Harbor"));
+        assertTrue(enDoc.contains("## Common Knowledge"));
+        svc.scaffold(en, Map.of("kind", "arc", "id", "a_harbor", "name", "Harbor Mystery"));
+        JsonNode enArc = om.readTree(paths.draftDir(en).resolve("arcs/a_harbor/arc.json").toFile());
+        assertTrue(enArc.path("nodes").get(0).path("scene").asText().contains("Opening scene"));
+        assertTrue(enArc.path("nodes").get(0).path("options").get(0).path("text").asText().contains("Talk"));
+    }
+
+    @Test
     void splitWorldEntitiesMovesInlineEntriesAndItemScaffoldCreatesDoc() throws Exception {
         String draftId = String.valueOf(svc.createDraft(Map.of("mode", "blank", "name", "Split World", "language", "en")).get("draftId"));
         String worldJson = """

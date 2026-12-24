@@ -94,6 +94,7 @@ class TavernImportServiceTest {
         JsonNode pub = om.readTree(paths.draftDir(draftId).resolve("characters/" + id + "/public.json").toFile());
         assertEquals("测试角色", pub.path("name").asText());
         JsonNode sec = om.readTree(paths.draftDir(draftId).resolve("characters/" + id + "/secret.json").toFile());
+        assertTrue(sec.path("data").path("persona").asText().contains("## 性格"));
         assertTrue(sec.path("data").path("persona").asText().contains("一位来自酒馆的侦探"));
         assertTrue(sec.path("data").path("persona").asText().contains("雨夜的伦敦"));
         assertTrue(sec.path("data").path("examples").asText().contains("你终于来了"));
