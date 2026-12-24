@@ -2,7 +2,7 @@ package com.wanxiang.engine.service.secret;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.wanxiang.engine.entity.Actor;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.character.CharacterAgentService;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import lombok.RequiredArgsConstructor;

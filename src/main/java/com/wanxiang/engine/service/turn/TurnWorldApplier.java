@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.ActorKind;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.ActorLocationService;
 import com.wanxiang.engine.service.EndingResolver;
 import com.wanxiang.engine.service.EventReactionService;

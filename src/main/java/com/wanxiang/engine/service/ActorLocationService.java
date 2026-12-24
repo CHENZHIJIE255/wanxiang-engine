@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.state.ActorData;

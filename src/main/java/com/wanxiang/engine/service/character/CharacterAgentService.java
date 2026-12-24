@@ -7,7 +7,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.wanxiang.engine.ai.LlmRuntimeConfig;
 import com.wanxiang.engine.ai.TokenCounter;
 import com.wanxiang.engine.entity.Actor;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.service.WanxiangTaskExecutor;
 import com.wanxiang.engine.service.LlmGateway;

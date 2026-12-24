@@ -4,7 +4,7 @@ import com.wanxiang.engine.service.state.SaveStateData;
 
 import java.time.Instant;
 
-/** 存档只读视图：固定字段与独立 data 快照，不暴露 JPA SaveState 实体。 */
+/** 存档只读视图：固定字段与独立 data 快照，不暴露持久化实体。 */
 public final class SaveStateView {
 
     private final String slot;

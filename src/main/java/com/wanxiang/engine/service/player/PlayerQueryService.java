@@ -8,14 +8,14 @@ import com.wanxiang.engine.entity.ArcClue;
 import com.wanxiang.engine.entity.ArcNode;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.Memory;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.repo.ArcClueRepo;
 import com.wanxiang.engine.repo.ArcNodeRepo;
 import com.wanxiang.engine.repo.ArcRepo;
 import com.wanxiang.engine.repo.EventActorRepo;
 import com.wanxiang.engine.repo.EventRepo;
 import com.wanxiang.engine.repo.MemoryRepo;
-import com.wanxiang.engine.repo.SaveRepo;
+import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.service.PrivateMessageService;
 import com.wanxiang.engine.service.SideQuestService;
 import com.wanxiang.engine.service.character.CharacterGoalService;
@@ -43,7 +43,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class PlayerQueryService {
 
-    private final SaveRepo saveRepo;
+    private final SaveStateStore saveStateStore;
     private final ActorReader actorReader;
     private final EventRepo eventRepo;
     private final EventActorRepo eventActorRepo;
@@ -59,7 +59,7 @@ public class PlayerQueryService {
     private final MemoryResponseAssembler memoryResponseAssembler;
 
     public Map<String, Object> state() {
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElse(null);
+        SaveState st = saveStateStore.find(TurnPipeline.SLOT).orElse(null);
         Map<String, Object> m = new LinkedHashMap<>();
         if (st != null) {
             m.put("slot", st.getSlot());
@@ -79,7 +79,7 @@ public class PlayerQueryService {
 
     /** 前端展示用的剧本元信息：标题、节点总数、地区名、结局文案（均来自剧本数据，不写死在页面里） */
     public Map<String, Object> meta() {
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElse(null);
+        SaveState st = saveStateStore.find(TurnPipeline.SLOT).orElse(null);
         Map<String, Object> m = new LinkedHashMap<>();
         SaveStateData data = st == null ? null : SaveStateData.of(st);
         String arcId = data == null ? "" : data.activeArc();
@@ -112,7 +112,7 @@ public class PlayerQueryService {
 
     /** 玩家可见的事实层：已确立事实、已解锁线索、物品、人物、敌方动向 */
     public Map<String, Object> facts() {
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow(() -> new IllegalStateException("No save found"));
+        SaveState st = saveStateStore.find(TurnPipeline.SLOT).orElseThrow(() -> new IllegalStateException("No save found"));
         SaveStateData data = SaveStateData.of(st);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("facts", data.facts());
@@ -182,7 +182,7 @@ public class PlayerQueryService {
 
     /** 玩家视角的当前人物印象：只返回主角自己的 impressions 投影，不返回其他角色的认知 */
     public Map<String, Object> impressions() {
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow(() -> new IllegalStateException("No save found"));
+        SaveState st = saveStateStore.find(TurnPipeline.SLOT).orElseThrow(() -> new IllegalStateException("No save found"));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("observer", st.getPlayerId());
         out.put("impressions", knowledgeService.impressionsOf(st.getPlayerId(), st));
@@ -190,7 +190,7 @@ public class PlayerQueryService {
     }
 
     public Map<String, Object> scene() throws Exception {
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow(() -> new IllegalStateException("No save found"));
+        SaveState st = saveStateStore.find(TurnPipeline.SLOT).orElseThrow(() -> new IllegalStateException("No save found"));
         SaveStateData data = SaveStateData.of(st);
         String arcId = data.activeArc();
         int ord = data.nodeOrd();
@@ -239,7 +239,7 @@ public class PlayerQueryService {
     }
 
     public List<Map<String, Object>> memories(String actorId) {
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow(() -> new IllegalStateException("No save found"));
+        SaveState st = saveStateStore.find(TurnPipeline.SLOT).orElseThrow(() -> new IllegalStateException("No save found"));
         String playerId = st.getPlayerId();
         String playerName = actorReader.find(playerId).map(ActorView::name).orElse(playerId);
         // 公开接口只返回主角自己的记忆，避免把 NPC 的主观记忆/秘密通过 actorId 参数泄露出去
@@ -251,7 +251,7 @@ public class PlayerQueryService {
     }
 
     public List<Map<String, Object>> events() {
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElse(null);
+        SaveState st = saveStateStore.find(TurnPipeline.SLOT).orElse(null);
         String playerId = st == null ? null : st.getPlayerId();
         Set<String> visible = new HashSet<>();
         if (playerId != null && !playerId.isBlank()) {

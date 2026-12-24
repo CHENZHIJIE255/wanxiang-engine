@@ -1,6 +1,6 @@
 package com.wanxiang.engine.service.state;
 
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 
 import java.util.ArrayList;
 import java.util.Collection;

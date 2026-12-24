@@ -2,7 +2,7 @@ package com.wanxiang.engine.service.turn;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.state.SaveStateData;
 
 import java.util.LinkedHashMap;

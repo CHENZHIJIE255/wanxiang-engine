@@ -1,7 +1,7 @@
 package com.wanxiang.engine.service.turn;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

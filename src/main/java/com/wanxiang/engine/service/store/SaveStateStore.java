@@ -1,6 +1,6 @@
 package com.wanxiang.engine.service.store;
 
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 
 import java.util.List;
 import java.util.Optional;

@@ -8,7 +8,7 @@ import com.wanxiang.engine.entity.Belief;
 import com.wanxiang.engine.entity.Event;
 import com.wanxiang.engine.entity.EventActor;
 import com.wanxiang.engine.entity.Memory;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.ThreadItem;
 
 import java.util.List;

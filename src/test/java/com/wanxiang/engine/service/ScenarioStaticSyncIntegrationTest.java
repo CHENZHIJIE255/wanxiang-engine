@@ -5,14 +5,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.wanxiang.engine.entity.Actor;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.TextBlock;
 import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.repo.ArcClueRepo;
 import com.wanxiang.engine.repo.ArcNodeRepo;
 import com.wanxiang.engine.repo.ArcRepo;
 import com.wanxiang.engine.repo.BeliefRepo;
-import com.wanxiang.engine.repo.SaveRepo;
+import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.repo.TemplateRepo;
 import com.wanxiang.engine.repo.TextBlockRepo;
 import com.wanxiang.engine.repo.WorldFactRepo;
@@ -83,7 +83,7 @@ class ScenarioStaticSyncIntegrationTest {
 
     @Autowired ScenarioRuntimeService runtimeService;
     @Autowired ScenarioRuntimePaths runtimePaths;
-    @Autowired SaveRepo saveRepo;
+    @Autowired SaveStateStore saveRepo;
     @Autowired ActorRepo actorRepo;
     @Autowired WorldFactRepo worldFactRepo;
     @Autowired TemplateRepo templateRepo;
@@ -95,7 +95,7 @@ class ScenarioStaticSyncIntegrationTest {
     @Autowired ObjectMapper om;
 
     private SaveState save() {
-        return saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        return saveRepo.find(TurnPipeline.SLOT).orElseThrow();
     }
 
     @Test

@@ -1,7 +1,7 @@
 package com.wanxiang.engine.service;
 
 import com.wanxiang.engine.entity.Actor;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.state.ActorData;
 import com.wanxiang.engine.service.state.SaveStateData;

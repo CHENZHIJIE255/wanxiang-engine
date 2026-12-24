@@ -2,7 +2,7 @@ package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.turn.TurnStateApplier;
 import lombok.RequiredArgsConstructor;

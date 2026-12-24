@@ -1,6 +1,6 @@
 package com.wanxiang.engine.service.secret;
 
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

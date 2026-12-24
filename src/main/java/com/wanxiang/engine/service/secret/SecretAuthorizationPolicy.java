@@ -1,6 +1,6 @@
 package com.wanxiang.engine.service.secret;
 
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.state.SaveStateData;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;

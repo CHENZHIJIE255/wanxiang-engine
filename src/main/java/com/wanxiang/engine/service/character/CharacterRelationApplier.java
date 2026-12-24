@@ -1,6 +1,6 @@
 package com.wanxiang.engine.service.character;
 
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.StateData;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
 import com.wanxiang.engine.service.knowledge.KnowledgeValidator;

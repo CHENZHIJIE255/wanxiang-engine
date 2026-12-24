@@ -1,7 +1,7 @@
 package com.wanxiang.engine.service.read;
 
-import com.wanxiang.engine.entity.SaveState;
-import com.wanxiang.engine.repo.SaveRepo;
+import com.wanxiang.engine.domain.state.SaveState;
+import com.wanxiang.engine.service.store.SaveStateStore;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -20,7 +20,7 @@ class DefaultSaveStateReaderTest {
     @Test
     @SuppressWarnings("unchecked")
     void returnsDetachedSaveStateViewWithDeepCopiedData() {
-        SaveRepo repo = mock(SaveRepo.class);
+        SaveStateStore repo = mock(SaveStateStore.class);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("turnNo", 4);
         data.put("nodeOrd", 2);
@@ -30,7 +30,7 @@ class DefaultSaveStateReaderTest {
         SaveState st = SaveState.builder().slot("slot1").day(2).hour(9).minute(30)
                 .locationId("r_home").playerId("c_hero").chapter("ch1")
                 .data(data).updatedAt(updatedAt).build();
-        when(repo.findById("slot1")).thenReturn(Optional.of(st));
+        when(repo.find("slot1")).thenReturn(Optional.of(st));
 
         DefaultSaveStateReader reader = new DefaultSaveStateReader(repo);
         SaveStateView view = reader.current().orElseThrow();
@@ -48,7 +48,7 @@ class DefaultSaveStateReaderTest {
         assertNull(view.ending());
         assertEquals(List.of("fact-1"), view.data().facts());
 
-        // 实体或嵌套列表后续修改不影响已生成视图；视图写入也不回写原存档
+        // 原始状态或嵌套列表后续修改不影响已生成视图；视图写入也不回写原存档
         ((List<String>) st.getData().get("facts")).add("fact-2");
         data.put("turnNo", 99);
         assertEquals(List.of("fact-1"), view.data().facts());

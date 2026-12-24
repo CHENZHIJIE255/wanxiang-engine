@@ -1,7 +1,7 @@
 package com.wanxiang.engine.service;
 
-import com.wanxiang.engine.entity.SaveState;
-import com.wanxiang.engine.repo.SaveRepo;
+import com.wanxiang.engine.domain.state.SaveState;
+import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.service.coordination.ApplicationCoordinator;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
 import com.wanxiang.engine.service.state.SaveStateData;
@@ -40,7 +40,7 @@ public class SaveSlotService {
     private final ScenarioRuntimePaths runtimePaths;
     private final TurnSnapshotService turnSnapshotService;
     private final ApplicationCoordinator coordinator;
-    private final SaveRepo saveRepo;
+    private final SaveStateStore saveStateStore;
     private final LocalLogService localLogService;
     private final SaveSlotStore slotStore;
 
@@ -70,7 +70,7 @@ public class SaveSlotService {
                     .comparing((Map<String, Object> m) -> String.valueOf(m.getOrDefault("updatedAt", ""))).reversed()
                     .thenComparing(m -> String.valueOf(m.get("id"))));
         }
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElse(null);
+        SaveState st = saveStateStore.find(TurnPipeline.SLOT).orElse(null);
         if (st != null) {
             Map<String, Object> current = new LinkedHashMap<>();
             SaveStateData data = SaveStateData.of(st);
@@ -89,7 +89,7 @@ public class SaveSlotService {
         Map<String, Object> body = req == null ? Map.of() : req;
         return coordinator.withTurnLock(() -> {
             String activeId = requireActiveScenario();
-            SaveState st = saveRepo.findById(TurnPipeline.SLOT)
+            SaveState st = saveStateStore.find(TurnPipeline.SLOT)
                     .orElseThrow(() -> new IllegalStateException("No save found; start a scenario before saving"));
             int turnNo = SaveStateData.of(st).turnNo();
             String name = body.get("name") == null ? "" : String.valueOf(body.get("name")).trim();
@@ -140,7 +140,7 @@ public class SaveSlotService {
         return coordinator.withTurnLock(() -> {
             String activeId = requireActiveScenario();
             Path dir = requireSlotDir(activeId, slotId);
-            SaveState st = saveRepo.findById(TurnPipeline.SLOT)
+            SaveState st = saveStateStore.find(TurnPipeline.SLOT)
                     .orElseThrow(() -> new IllegalStateException("No save found; start a scenario before saving"));
             Map<String, Object> old = slotStore.readSlotMeta(dir, slotId);
             String name = old == null || old.get("name") == null ? "Save " + SaveStateData.of(st).turnNo() : String.valueOf(old.get("name"));
@@ -230,7 +230,7 @@ public class SaveSlotService {
             // 读取存档槽后开启新的回滚基线，不跨分支保留旧回合快照
             turnSnapshotService.resetAndCaptureCurrent();
             turnSnapshotService.exportPlayState(runtimePaths.playStateDir(activeId));
-            SaveState st = saveRepo.findById(TurnPipeline.SLOT)
+            SaveState st = saveStateStore.find(TurnPipeline.SLOT)
                     .orElseThrow(() -> new IllegalStateException("Save slot restore did not produce a save state"));
             int turnNo = SaveStateData.of(st).turnNo();
             Map<String, Object> out = new LinkedHashMap<>();

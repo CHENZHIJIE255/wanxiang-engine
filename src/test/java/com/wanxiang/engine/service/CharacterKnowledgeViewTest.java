@@ -6,10 +6,10 @@ import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.Memory;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.repo.MemoryRepo;
-import com.wanxiang.engine.repo.SaveRepo;
+import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.service.character.CharacterInputBuilder;
 import com.wanxiang.engine.service.character.CharacterMemorySlice;
 import com.wanxiang.engine.service.character.CharacterMemoryViewBuilder;
@@ -54,7 +54,7 @@ class CharacterKnowledgeViewTest {
     }
 
     @Autowired ActorRepo actorRepo;
-    @Autowired SaveRepo saveRepo;
+    @Autowired SaveStateStore saveRepo;
     @Autowired KnowledgeService knowledgeService;
     @Autowired KnowledgeValidator knowledgeValidator;
     @Autowired CharacterViewBuilder viewBuilder;
@@ -69,7 +69,7 @@ class CharacterKnowledgeViewTest {
     String scenarioDir;
 
     private SaveState save() {
-        return saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        return saveRepo.find(TurnPipeline.SLOT).orElseThrow();
     }
 
     private Actor player() {

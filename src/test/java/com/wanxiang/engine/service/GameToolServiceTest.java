@@ -9,7 +9,7 @@ import com.wanxiang.engine.entity.Event;
 import com.wanxiang.engine.entity.EventActor;
 import com.wanxiang.engine.entity.EventRole;
 import com.wanxiang.engine.entity.Memory;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.repo.EventActorRepo;
 import com.wanxiang.engine.repo.EventRepo;
 import com.wanxiang.engine.repo.ActorRepo;

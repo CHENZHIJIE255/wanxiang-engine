@@ -9,7 +9,7 @@ import com.wanxiang.engine.entity.Event;
 import com.wanxiang.engine.entity.EventActor;
 import com.wanxiang.engine.entity.Membership;
 import com.wanxiang.engine.entity.OrgKnowledge;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.WorldFact;
 import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.repo.BeliefRepo;

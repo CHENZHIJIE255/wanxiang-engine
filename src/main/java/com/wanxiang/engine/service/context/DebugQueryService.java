@@ -1,7 +1,7 @@
 package com.wanxiang.engine.service.context;
 
-import com.wanxiang.engine.entity.SaveState;
-import com.wanxiang.engine.repo.SaveRepo;
+import com.wanxiang.engine.domain.state.SaveState;
+import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.service.knowledge.KnowledgeBase;
 import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.turn.TurnPipeline;
@@ -16,7 +16,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class DebugQueryService {
 
-    private final SaveRepo saveRepo;
+    private final SaveStateStore saveStateStore;
     private final ContextBuilder contextBuilder;
     private final KnowledgeBase knowledgeBase;
 
@@ -27,7 +27,7 @@ public class DebugQueryService {
     }
 
     public Map<String, Object> debugPrompts(String narration) throws Exception {
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow(() -> new IllegalStateException("没有存档"));
+        SaveState st = saveStateStore.find(TurnPipeline.SLOT).orElseThrow(() -> new IllegalStateException("没有存档"));
         String last = narration != null ? narration : SaveStateData.of(st).lastSceneOr("（等待本回合叙事）");
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("gm", contextBuilder.build(st, "（预览输入）"));

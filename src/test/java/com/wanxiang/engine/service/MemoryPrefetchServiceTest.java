@@ -4,10 +4,10 @@ import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.Memory;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.repo.MemoryRepo;
-import com.wanxiang.engine.repo.SaveRepo;
+import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.service.character.CharacterInputBuilder;
 import com.wanxiang.engine.service.character.CharacterMemorySlice;
 import com.wanxiang.engine.service.character.CharacterViewBuilder;
@@ -48,13 +48,13 @@ class MemoryPrefetchServiceTest {
     @Autowired CharacterViewBuilder viewBuilder;
     @Autowired CharacterInputBuilder characterInputBuilder;
     @Autowired MemoryRepo memoryRepo;
-    @Autowired SaveRepo saveRepo;
+    @Autowired SaveStateStore saveRepo;
     @Autowired ActorRepo actorRepo;
     @Autowired KnowledgeService knowledgeService;
 
     @Test
     void prefetchesRelevantLimitedSliceAndFallsBackOnDemand() {
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState st = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         Actor actor = actorRepo.findAll().stream()
                 .filter(a -> a.getKind() == ActorKind.INDIVIDUAL)
                 .filter(a -> a.getControl() == Control.AI)
@@ -97,7 +97,7 @@ class MemoryPrefetchServiceTest {
 
     @Test
     void prefetchesSubjectMemoriesForMentionedTarget() {
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState st = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         List<Actor> ai = actorRepo.findAll().stream()
                 .filter(a -> a.getKind() == ActorKind.INDIVIDUAL)
                 .filter(a -> a.getControl() == Control.AI)

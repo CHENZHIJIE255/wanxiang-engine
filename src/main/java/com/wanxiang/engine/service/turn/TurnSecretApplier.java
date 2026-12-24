@@ -1,6 +1,6 @@
 package com.wanxiang.engine.service.turn;
 
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.secret.SecretClaimService;

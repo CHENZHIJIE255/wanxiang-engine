@@ -7,7 +7,7 @@ import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Arc;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.Event;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.Template;
 import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.repo.ArcNodeRepo;

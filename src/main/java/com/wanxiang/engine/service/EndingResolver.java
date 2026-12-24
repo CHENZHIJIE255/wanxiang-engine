@@ -1,7 +1,7 @@
 package com.wanxiang.engine.service;
 
 import com.wanxiang.engine.entity.Arc;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.repo.ArcRepo;
 import com.wanxiang.engine.service.state.ArcData;
 import com.wanxiang.engine.service.state.SaveStateData;

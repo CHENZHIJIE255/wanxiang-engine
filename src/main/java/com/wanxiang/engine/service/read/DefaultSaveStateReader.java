@@ -1,20 +1,20 @@
 package com.wanxiang.engine.service.read;
 
-import com.wanxiang.engine.entity.SaveState;
-import com.wanxiang.engine.repo.SaveRepo;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.state.SaveStateData;
+import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.service.turn.TurnPipeline;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.Optional;
 
-/** SaveStateReader 默认实现：包装 SaveRepo 并生成独立 SaveStateView 快照。 */
+/** SaveStateReader 默认实现：通过 SaveStateStore 读取领域状态并生成独立 SaveStateView 快照。 */
 @Service
 @RequiredArgsConstructor
 public class DefaultSaveStateReader implements SaveStateReader {
 
-    private final SaveRepo saveRepo;
+    private final SaveStateStore saveStateStore;
 
     @Override
     public Optional<SaveStateView> current() {
@@ -24,7 +24,7 @@ public class DefaultSaveStateReader implements SaveStateReader {
     @Override
     public Optional<SaveStateView> load(String slot) {
         if (slot == null || slot.isBlank()) return Optional.empty();
-        return saveRepo.findById(slot).map(this::toView);
+        return saveStateStore.find(slot).map(this::toView);
     }
 
     private SaveStateView toView(SaveState st) {

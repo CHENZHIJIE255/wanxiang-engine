@@ -1,8 +1,10 @@
 package com.wanxiang.engine.editor.draft;
 
+import com.wanxiang.engine.domain.state.SaveState;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wanxiang.engine.repo.SaveRepo;
+import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.scenario.ScenarioManifest;
 import com.wanxiang.engine.scenario.ScenarioPackage;
 import com.wanxiang.engine.scenario.ValidationResult;
@@ -43,7 +45,7 @@ public class DraftPreviewService {
     private final TurnPipeline turnPipeline;
     private final ApplicationCoordinator coordinator;
     private final TurnSnapshotService turnSnapshotService;
-    private final SaveRepo saveRepo;
+    private final SaveStateStore saveStateStore;
     private final ObjectMapper om;
     private final LocalLogService localLogService;
     private final FileStore fileStore;
@@ -83,7 +85,7 @@ public class DraftPreviewService {
         String oldId = runtimePaths.activeScenarioId();
         Path oldDir = runtimePaths.activeScenarioDirOrNull();
         if (oldId != null && !runtimePaths.isPreviewRuntimeId(oldId) && oldDir != null) {
-            if (saveRepo.existsById(TurnPipeline.SLOT)) {
+            if (saveStateStore.exists(TurnPipeline.SLOT)) {
                 turnSnapshotService.exportPlayState(runtimePaths.playStateDir(oldId));
             }
             writeOrigin(oldId);

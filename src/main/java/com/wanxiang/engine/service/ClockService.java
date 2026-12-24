@@ -1,6 +1,6 @@
 package com.wanxiang.engine.service;
 
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import org.springframework.stereotype.Service;
 
 /** 世界时钟推进；到点事件/时间锚点/日程检查由 ScheduledEventService 在时钟推进后执行 */

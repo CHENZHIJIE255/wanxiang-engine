@@ -6,12 +6,12 @@ import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.Memory;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.repo.EventActorRepo;
 import com.wanxiang.engine.repo.EventRepo;
 import com.wanxiang.engine.repo.MemoryRepo;
-import com.wanxiang.engine.repo.SaveRepo;
+import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.service.turn.TurnPipeline;
 import com.wanxiang.engine.service.turn.TurnStateApplier;
 import org.junit.jupiter.api.Test;
@@ -47,7 +47,7 @@ class MemoryWriteGuardTest {
     }
 
     @Autowired TurnStateApplier turnStateApplier;
-    @Autowired SaveRepo saveRepo;
+    @Autowired SaveStateStore saveRepo;
     @Autowired ActorRepo actorRepo;
     @Autowired ObjectMapper om;
     @Autowired MemoryRepo memoryRepo;
@@ -56,7 +56,7 @@ class MemoryWriteGuardTest {
 
     @Test
     void deduplicatesMemoryNotesCapsNewMemoriesPerActorAndKeepsStandaloneNotes() throws Exception {
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState st = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         List<Actor> ai = actorRepo.findAll().stream()
                 .filter(a -> a.getKind() == ActorKind.INDIVIDUAL)
                 .filter(a -> a.getControl() == Control.AI)

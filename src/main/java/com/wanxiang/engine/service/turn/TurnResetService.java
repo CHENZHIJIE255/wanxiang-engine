@@ -6,7 +6,7 @@ import com.wanxiang.engine.entity.ArcClue;
 import com.wanxiang.engine.entity.Belief;
 import com.wanxiang.engine.entity.BeliefLayer;
 import com.wanxiang.engine.entity.Control;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.TruthValue;
 import com.wanxiang.engine.service.IdGen;
 import com.wanxiang.engine.service.TransientActorService;

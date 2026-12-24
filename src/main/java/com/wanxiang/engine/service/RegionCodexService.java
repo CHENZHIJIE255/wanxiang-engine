@@ -4,13 +4,13 @@ import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Belief;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.Membership;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.TextBlock;
 import com.wanxiang.engine.repo.ArcClueRepo;
 import com.wanxiang.engine.repo.BeliefRepo;
 import com.wanxiang.engine.repo.MembershipRepo;
 import com.wanxiang.engine.repo.MemoryRepo;
-import com.wanxiang.engine.repo.SaveRepo;
+import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.repo.TextBlockRepo;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
 import com.wanxiang.engine.service.read.ActorReader;
@@ -41,7 +41,7 @@ import java.util.Set;
 public class RegionCodexService {
 
     private final ActorReader actorReader;
-    private final SaveRepo saveRepo;
+    private final SaveStateStore saveStateStore;
     private final MembershipRepo membershipRepo;
     private final BeliefRepo beliefRepo;
     private final ArcClueRepo arcClueRepo;
@@ -51,7 +51,7 @@ public class RegionCodexService {
     private final KnowledgeService knowledgeService;
 
     public Map<String, Object> playerCodex() {
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElse(null);
+        SaveState st = saveStateStore.find(TurnPipeline.SLOT).orElse(null);
         Map<String, Object> out = new LinkedHashMap<>();
         out.putAll(buildRegions(st));
         out.put("factions", buildFactions(st));
@@ -61,7 +61,7 @@ public class RegionCodexService {
     }
 
     public Map<String, Object> playerRegionCodex() {
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElse(null);
+        SaveState st = saveStateStore.find(TurnPipeline.SLOT).orElse(null);
         return buildRegions(st);
     }
 

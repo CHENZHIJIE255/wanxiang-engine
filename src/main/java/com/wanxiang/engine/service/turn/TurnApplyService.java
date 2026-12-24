@@ -3,7 +3,7 @@ package com.wanxiang.engine.service.turn;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.entity.Actor;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.ClockService;
 import com.wanxiang.engine.service.ScheduledEventService;
 import com.wanxiang.engine.service.StallGuardService;

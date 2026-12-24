@@ -8,7 +8,7 @@ import com.wanxiang.engine.entity.ArcNode;
 import com.wanxiang.engine.entity.Belief;
 import com.wanxiang.engine.entity.Membership;
 import com.wanxiang.engine.entity.OwnerType;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.Template;
 import com.wanxiang.engine.entity.TextBlock;
 import com.wanxiang.engine.entity.TruthValue;
@@ -22,7 +22,7 @@ import com.wanxiang.engine.repo.EventActorRepo;
 import com.wanxiang.engine.repo.EventRepo;
 import com.wanxiang.engine.repo.MembershipRepo;
 import com.wanxiang.engine.repo.MemoryRepo;
-import com.wanxiang.engine.repo.SaveRepo;
+import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.repo.TemplateRepo;
 import com.wanxiang.engine.repo.TextBlockRepo;
 import com.wanxiang.engine.repo.WorldFactRepo;
@@ -80,7 +80,7 @@ class TurnPipelineIntegrationTest {
 
     @Autowired TurnPipeline pipeline;
     @Autowired ScriptedLlm scriptedLlm;
-    @Autowired SaveRepo saveRepo;
+    @Autowired SaveStateStore saveRepo;
     @Autowired ActorRepo actorRepo;
     @Autowired ArcNodeRepo arcNodeRepo;
     @Autowired ArcRepo arcRepo;
@@ -109,7 +109,7 @@ class TurnPipelineIntegrationTest {
     void setUp() {
         scriptedLlm.reset();
         pipeline.reset();
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState st = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         playerId = st.getPlayerId();
         playerName = actorReader.find(playerId).map(ActorView::name).orElse(playerId);
     }
@@ -164,7 +164,7 @@ class TurnPipelineIntegrationTest {
         d1.put("newEvents", List.of(Map.of("summary", "第一回合事件", "witnessed_by", List.of(playerId))));
         scriptTurn(factResponse(d1), "第一回合叙事。");
         pipeline.run("第一回合行动");
-        assertEquals(1, saveRepo.findById(TurnPipeline.SLOT).orElseThrow().getData().get("turnNo"));
+        assertEquals(1, saveRepo.find(TurnPipeline.SLOT).orElseThrow().getData().get("turnNo"));
 
         Map<String, Object> d2 = new LinkedHashMap<>();
         d2.put("time", "+20m");
@@ -172,12 +172,12 @@ class TurnPipelineIntegrationTest {
         d2.put("newEvents", List.of(Map.of("summary", "第二回合事件", "witnessed_by", List.of(playerId))));
         scriptTurn(factResponse(d2), "第二回合叙事。");
         pipeline.run("第二回合行动");
-        assertEquals(2, saveRepo.findById(TurnPipeline.SLOT).orElseThrow().getData().get("turnNo"));
+        assertEquals(2, saveRepo.find(TurnPipeline.SLOT).orElseThrow().getData().get("turnNo"));
 
         Map<String, Object> res = pipeline.rollback(1);
         assertEquals(true, res.get("rolledBack"));
         assertEquals(1, res.get("turnNo"));
-        SaveState st1 = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState st1 = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         assertEquals(1, SaveStateData.of(st1).turnNo());
         assertTrue(Boolean.TRUE.equals(SaveStateData.of(st1).flags().get("rollback_flag_1")));
         assertFalse(SaveStateData.of(st1).flags().containsKey("rollback_flag_2"));
@@ -189,7 +189,7 @@ class TurnPipelineIntegrationTest {
 
         Map<String, Object> res0 = pipeline.rollback(1);
         assertEquals(0, res0.get("turnNo"));
-        SaveState st0 = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState st0 = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         assertEquals(0, SaveStateData.of(st0).turnNo());
         assertTrue(SaveStateData.of(st0).flags().isEmpty());
         assertEquals(0, eventRepo.count());
@@ -201,7 +201,7 @@ class TurnPipelineIntegrationTest {
         // 回滚后仍可继续新回合（线性历史）
         scriptTurn(factResponse(Map.of("time", "+10m", "flags", Map.of("replay_flag", true))), "回滚后重玩。");
         pipeline.run("回滚后行动");
-        SaveState replayed = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState replayed = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         assertEquals(1, SaveStateData.of(replayed).turnNo());
         assertTrue(Boolean.TRUE.equals(SaveStateData.of(replayed).flags().get("replay_flag")));
     }
@@ -213,7 +213,7 @@ class TurnPipelineIntegrationTest {
         Map<String, Object> rolled = pipeline.rollback(1);
         assertEquals(0, ((Number) rolled.get("turnNo")).intValue());
 
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState st = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         Actor player = actorRepo.findById(st.getPlayerId()).orElseThrow();
         assertTrue(player.getData().containsKey("publicInfo"), "v3 快照恢复后必须同步回角色静态信息");
         Arc arc = arcRepo.findById(SaveStateData.of(st).activeArc()).orElseThrow();
@@ -287,7 +287,7 @@ class TurnPipelineIntegrationTest {
             d2.put("new_facts", List.of("存档槽分支二"));
             scriptTurn(factResponse(d2), "存档槽第二回合。");
             pipeline.run("第二回合行动");
-            assertEquals(2, SaveStateData.of(saveRepo.findById(TurnPipeline.SLOT).orElseThrow()).turnNo());
+            assertEquals(2, SaveStateData.of(saveRepo.find(TurnPipeline.SLOT).orElseThrow()).turnNo());
 
             // 覆盖导入出来的存档槽为当前第 2 回合
             Map<String, Object> overwritten = saveSlotService.overwrite(importedId);
@@ -298,7 +298,7 @@ class TurnPipelineIntegrationTest {
             Map<String, Object> loaded = saveSlotService.load(slotId);
             assertEquals(true, loaded.get("loaded"));
             assertEquals(1, ((Number) loaded.get("turnNo")).intValue());
-            SaveState restored = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+            SaveState restored = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
             assertEquals(1, SaveStateData.of(restored).turnNo());
             assertTrue(SaveStateData.of(restored).facts().contains("存档槽分支一"));
             assertFalse(SaveStateData.of(restored).facts().contains("存档槽分支二"));
@@ -344,7 +344,7 @@ class TurnPipelineIntegrationTest {
             deltas.put("items", List.of(new LinkedHashMap<>(Map.of("name", "Codex Token", "count", 2, "worldItem", "cx_token"))));
             scriptTurn(factResponse(deltas), "You arrive in Codex City.");
             pipeline.run("travel to Codex City");
-            SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+            SaveState st = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
             assertEquals("r_cx_city", st.getLocationId());
             List<String> visited = SaveStateData.of(st).visitedRegions();
             assertTrue(visited.contains("r_cx_city"));
@@ -431,7 +431,7 @@ class TurnPipelineIntegrationTest {
         Actor follower = actorRepo.findByName("TempFollower").orElseThrow();
         assertTrue(Boolean.TRUE.equals(follower.getData().get("transient")));
         assertTrue(follower.getTemplates().contains(templateId));
-        Map<?, ?> pst = (Map<?, ?>) saveRepo.findById(TurnPipeline.SLOT).orElseThrow().getData().get("partyStatus");
+        Map<?, ?> pst = (Map<?, ?>) saveRepo.find(TurnPipeline.SLOT).orElseThrow().getData().get("partyStatus");
         assertEquals("with", ((Map<?, ?>) pst.get("TempFollower")).get("mode"));
         assertEquals("leading the way", ((Map<?, ?>) pst.get("TempFollower")).get("where"));
 
@@ -447,7 +447,7 @@ class TurnPipelineIntegrationTest {
                         Map.of("TempFollower", Map.of("mode", "away", "where", "left (sent home)")))),
                 "You thank TempFollower and send him home.");
         pipeline.run("dismiss TempFollower");
-        Map<?, ?> afterGone = (Map<?, ?>) saveRepo.findById(TurnPipeline.SLOT).orElseThrow().getData().get("partyStatus");
+        Map<?, ?> afterGone = (Map<?, ?>) saveRepo.find(TurnPipeline.SLOT).orElseThrow().getData().get("partyStatus");
         assertFalse(afterGone.containsKey("TempFollower"));
         assertTrue(actorRepo.findByName("TempFollower").isPresent());
 
@@ -485,7 +485,7 @@ class TurnPipelineIntegrationTest {
 
     @Test
     void partyStatusPersistsAcrossTurnsAndShowsInBothContexts() throws Exception {
-        SaveState initial = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState initial = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         Actor local = partyActors(initial).stream().filter(a -> !ActorData.of(a).remote()).findFirst().orElseThrow();
 
         scriptTurn(factResponse(Map.of("party_status",
@@ -493,7 +493,7 @@ class TurnPipelineIntegrationTest {
                 "You leave " + local.getName() + " at the station.");
         pipeline.run("split up");
 
-        Map<?, ?> pst = (Map<?, ?>) saveRepo.findById(TurnPipeline.SLOT).orElseThrow().getData().get("partyStatus");
+        Map<?, ?> pst = (Map<?, ?>) saveRepo.find(TurnPipeline.SLOT).orElseThrow().getData().get("partyStatus");
         assertEquals("away", ((Map<?, ?>) pst.get(local.getName())).get("mode"));
 
         scriptTurn(factResponse(Map.of()), "You head to the depot alone.");
@@ -509,7 +509,7 @@ class TurnPipelineIntegrationTest {
         assertTrue(narrativeReview.contains("- " + local.getName() + "：不在身边：guarding the station"));
 
         pipeline.reset();
-        SaveState after = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState after = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         assertFalse(after.getData().containsKey("partyStatus"));
         assertFalse(after.getData().containsKey("followers"));
         assertFalse(after.getData().containsKey("followersDefault"));
@@ -517,7 +517,7 @@ class TurnPipelineIntegrationTest {
 
     @Test
     void eventReactionsApplyFlagsFactsAffinityAndIntents() throws Exception {
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState st = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         List<?> party = (List<?>) st.getData().get("party");
         Actor ally = actorRepo.findById(String.valueOf(party.get(0))).orElseThrow();
 
@@ -542,7 +542,7 @@ class TurnPipelineIntegrationTest {
         scriptTurn(factResponse(deltas), "TriggerEvent happened.");
         pipeline.run("act");
 
-        SaveState after = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState after = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         assertEquals(true, ((Map<?, ?>) after.getData().get("flags")).get("reacted_flag"));
         assertTrue(((List<?>) after.getData().get("facts")).contains("Reaction fact"));
         Map<?, ?> intents = (Map<?, ?>) after.getData().get("intents");
@@ -563,7 +563,7 @@ class TurnPipelineIntegrationTest {
         scriptTurn(factResponse(deltas), "You fill out some paperwork at the town office.");
         Map<String, Object> result = pipeline.run("fill forms");
         assertNull(result.get("ending"));
-        SaveState after = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState after = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         Object flags = after.getData().get("flags");
         assertTrue(!(flags instanceof Map<?, ?> m) || !Boolean.TRUE.equals(m.get("brief_delivered")));
     }
@@ -610,7 +610,7 @@ class TurnPipelineIntegrationTest {
                 failReview, "{\"pass\":true}",
                 narrativeResponse("Rewritten draft."), "{\"time\":\"+10m\"}", failReview, "{\"pass\":true}");
         assertThrows(IllegalStateException.class, () -> pipeline.run("act"));
-        SaveState saved = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState saved = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         assertEquals(0, SaveStateData.of(saved).turnNo(), "二次审校失败时不得落库回合状态");
     }
 
@@ -619,7 +619,7 @@ class TurnPipelineIntegrationTest {
         scriptedLlm.enqueue(factResponse(Map.of()), narrativeResponse("First draft."), "{\"time\":\"+10m\"}",
                 "not-json-review", "{\"pass\":true}");
         assertThrows(IllegalStateException.class, () -> pipeline.run("act"));
-        SaveState saved = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState saved = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         assertEquals(0, SaveStateData.of(saved).turnNo(), "任一必需审校组缺失时都必须阻断落库");
     }
 
@@ -666,7 +666,7 @@ class TurnPipelineIntegrationTest {
         scriptedLlm.enqueue(factResponse(Map.of()), narrativeResponse("First draft."), "{\"time\":\"+10m\"}",
                 "not-json-review", "also-not-json-review");
         assertThrows(IllegalStateException.class, () -> pipeline.run("act"));
-        SaveState saved = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState saved = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         assertEquals(0, SaveStateData.of(saved).turnNo(), "审校无有效结果时不得跳过审校直接落库");
     }
 
@@ -698,7 +698,7 @@ class TurnPipelineIntegrationTest {
         assertTrue(afterTurn.stream().anyMatch(b -> b.getText().equals("Runtime belief")));
         assertTrue(afterTurn.stream().anyMatch(b -> b.getText().equals(picked.getText())
                 && Math.abs(b.getCertainty() - 0.1) < 1e-6));
-        assertTrue(saveRepo.findById(TurnPipeline.SLOT).orElseThrow().getData().containsKey("lastFacts"));
+        assertTrue(saveRepo.find(TurnPipeline.SLOT).orElseThrow().getData().containsKey("lastFacts"));
 
         pipeline.reset();
         List<Belief> afterReset = beliefRepo.findByHolderId(playerId);
@@ -707,7 +707,7 @@ class TurnPipelineIntegrationTest {
         Belief restored = afterReset.stream().filter(b -> b.getText().equals(picked.getText())).findFirst().orElseThrow();
         assertEquals(originalCertainty, restored.getCertainty(), 1e-9);
         assertEquals(originalTruth, restored.getTruthValue());
-        assertFalse(saveRepo.findById(TurnPipeline.SLOT).orElseThrow().getData().containsKey("lastFacts"));
+        assertFalse(saveRepo.find(TurnPipeline.SLOT).orElseThrow().getData().containsKey("lastFacts"));
     }
 
     @Test
@@ -716,17 +716,17 @@ class TurnPipelineIntegrationTest {
             Map<String, Object> r = pipeline.run("action " + i);
             assertNotNull(r.get("narration"));
         }
-        assertFalse(saveRepo.findById(TurnPipeline.SLOT).orElseThrow().getData().containsKey("summary"));
+        assertFalse(saveRepo.find(TurnPipeline.SLOT).orElseThrow().getData().containsKey("summary"));
         Map<String, Object> tenth = pipeline.run("action 10");
         assertNotNull(tenth.get("narration"));
-        assertNotNull(saveRepo.findById(TurnPipeline.SLOT).orElseThrow().getData().get("summary"));
+        assertNotNull(saveRepo.find(TurnPipeline.SLOT).orElseThrow().getData().get("summary"));
         assertTrue(scriptedLlm.transactionFlags().stream().noneMatch(Boolean::booleanValue),
                 "Summary LLM call must run outside database transactions");
     }
 
     @Test
     void nodeAdvancesWhenConfiguredAdvanceFlagIsSet() throws Exception {
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState st = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         String arcId = String.valueOf(st.getData().get("activeArc"));
         ArcNode first = arcNodeRepo.findByArcIdOrderByOrdAsc(arcId).get(0);
         Map<String, Object> original = first.getTrigger() == null ? new LinkedHashMap<>() : new LinkedHashMap<>(first.getTrigger());
@@ -743,7 +743,7 @@ class TurnPipelineIntegrationTest {
                     "{\"time\":\"+10m\"}", "{\"pass\":true}");
             pipeline.run("advance the main line");
 
-            SaveState after = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+            SaveState after = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
             assertEquals(1, ((Number) after.getData().get("nodeOrd")).intValue(),
                     "advanceAnyFlags 命中时应自动推进节点，不依赖模型手写 advance=true");
         } finally {
@@ -755,7 +755,7 @@ class TurnPipelineIntegrationTest {
 
     @Test
     void nodeAdvanceKeywordIgnoresNegatedUsage() throws Exception {
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState st = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         String arcId = String.valueOf(st.getData().get("activeArc"));
         ArcNode first = arcNodeRepo.findByArcIdOrderByOrdAsc(arcId).get(0);
         Map<String, Object> original = first.getTrigger() == null ? new LinkedHashMap<>() : new LinkedHashMap<>(first.getTrigger());
@@ -767,13 +767,13 @@ class TurnPipelineIntegrationTest {
             scriptedLlm.enqueue(factResponse(Map.of("time", "+10m")), narrativeResponse("他压着枪，没有开枪，只是继续等待。"),
                     "{\"time\":\"+10m\"}", "{\"pass\":true}");
             pipeline.run("hold fire");
-            assertEquals(0, ((Number) saveRepo.findById(TurnPipeline.SLOT).orElseThrow()
+            assertEquals(0, ((Number) saveRepo.find(TurnPipeline.SLOT).orElseThrow()
                     .getData().get("nodeOrd")).intValue(), "否定句里的关键词不应触发节点推进");
 
             scriptedLlm.enqueue(factResponse(Map.of("time", "+10m")), narrativeResponse("他开枪击中了目标。"),
                     "{\"time\":\"+10m\"}", "{\"pass\":true}");
             pipeline.run("fire");
-            assertEquals(1, ((Number) saveRepo.findById(TurnPipeline.SLOT).orElseThrow()
+            assertEquals(1, ((Number) saveRepo.find(TurnPipeline.SLOT).orElseThrow()
                     .getData().get("nodeOrd")).intValue());
         } finally {
             first.setTrigger(original);
@@ -784,7 +784,7 @@ class TurnPipelineIntegrationTest {
 
     @Test
     void hiddenEventWitnessListDoesNotGivePlayerMemoryOrAccess() throws Exception {
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState st = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         Actor ally = partyActors(st).stream().filter(a -> !ActorData.of(a).remote()).findFirst().orElseThrow();
         String summary = "HiddenOffscreenEventOnlyAllyKnows";
         Map<String, Object> deltas = new LinkedHashMap<>();
@@ -809,7 +809,7 @@ class TurnPipelineIntegrationTest {
 
     @Test
     void offscreenAgendaAdvancesForAbsentCharacterAndResetClearsProgress() throws Exception {
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState st = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         Actor remote = partyActors(st).stream().filter(actor -> ActorData.of(actor).remote()).findFirst().orElseThrow();
         Map<String, Object> deltas = new LinkedHashMap<>();
         deltas.put("time", "+2h");
@@ -817,7 +817,7 @@ class TurnPipelineIntegrationTest {
                 "{\"time\":\"+10m\"}", "{\"pass\":true}");
         pipeline.run("wait quietly");
 
-        SaveState after = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState after = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         assertTrue(after.getData().get("agendaProgress") instanceof Map<?, ?> ap && ap.containsKey(remote.getId()),
                 "不在场/远程角色应推进自己的 agenda");
         assertTrue(after.getData().get("offscreenNotices") instanceof List<?> notices && !notices.isEmpty());
@@ -825,7 +825,7 @@ class TurnPipelineIntegrationTest {
                 && e.getSummary().contains("【幕后】") && e.getSummary().contains(remote.getName())));
 
         pipeline.reset();
-        SaveState reset = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState reset = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         assertFalse(reset.getData().containsKey("agendaProgress"));
         assertFalse(reset.getData().containsKey("offscreenNotices"));
     }
@@ -849,7 +849,7 @@ class TurnPipelineIntegrationTest {
         assertEquals(5, scriptedLlm.calls(), "pass=true 带 patch 时不需要重写叙事");
         assertEquals("A short narration.", result.get("narration"));
         assertEquals(0, ((List<?>) result.get("facts")).size(), "facts_patch 改为 partial 后不再出现在公开 full 事实中");
-        SaveState after = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState after = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         assertEquals(true, ((Map<?, ?>) after.getData().get("flags")).get("reviewer_patched_flag"));
         assertTrue(((List<?>) after.getData().get("facts")).contains("Reviewer corrected world fact"));
         assertEquals(1, ((Number) after.getData().get("nodeOrd")).intValue(), "审校 patch 的 advance=true 应推进节点");
@@ -870,7 +870,7 @@ class TurnPipelineIntegrationTest {
         pipeline.run("look around");
 
         assertEquals(5, scriptedLlm.calls(), "facts + narrative + recorder + two reviewer groups");
-        Map<?, ?> flags = (Map<?, ?>) saveRepo.findById(TurnPipeline.SLOT).orElseThrow().getData().get("flags");
+        Map<?, ?> flags = (Map<?, ?>) saveRepo.find(TurnPipeline.SLOT).orElseThrow().getData().get("flags");
         assertEquals(true, flags.get("narrative_review_flag"));
         assertEquals(true, flags.get("knowledge_review_flag"));
         List<String> prompts = scriptedLlm.prompts();
@@ -897,7 +897,7 @@ class TurnPipelineIntegrationTest {
 
         assertEquals(9, scriptedLlm.calls());
         assertEquals("Rewritten draft.", result.get("narration"));
-        Map<?, ?> flags = (Map<?, ?>) saveRepo.findById(TurnPipeline.SLOT).orElseThrow().getData().get("flags");
+        Map<?, ?> flags = (Map<?, ?>) saveRepo.find(TurnPipeline.SLOT).orElseThrow().getData().get("flags");
         assertEquals(true, flags.get("reviewer_flag_from_first"), "第一次审校的 patch 应在二次审校重写后保留");
         assertFalse(flags.containsKey("not_allowed"));
     }
@@ -910,7 +910,7 @@ class TurnPipelineIntegrationTest {
         scriptTurn(factResponse(Map.of("time", "+10m")), "Second turn narration.");
         pipeline.run("second action");
 
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState st = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         assertEquals("Second turn narration.", st.getData().get("lastNarration"));
         assertFalse(((List<?>) st.getData().get("lastOptions")).isEmpty());
         List<Map<String, Object>> history = (List<Map<String, Object>>) st.getData().get("recentTurns");
@@ -945,7 +945,7 @@ class TurnPipelineIntegrationTest {
         assertEquals(0, ((Number) fresh.get("turnNo")).intValue());
         assertTrue(((List<?>) fresh.get("history")).isEmpty());
         assertFalse(((List<?>) fresh.get("options")).isEmpty());
-        SaveState reset = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState reset = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         assertFalse(reset.getData().containsKey("recentTurns"));
         assertFalse(reset.getData().containsKey("lastNarration"));
         assertFalse(reset.getData().containsKey("lastOptions"));
@@ -973,7 +973,7 @@ class TurnPipelineIntegrationTest {
         } finally {
             pool.shutdownNow();
         }
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState st = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         assertEquals(2, ((Number) st.getData().get("turnNo")).intValue());
         assertEquals(1, st.getDay());
         assertEquals(8, st.getHour());
@@ -998,7 +998,7 @@ class TurnPipelineIntegrationTest {
 
     @Test
     void antiStallDirectiveIsInjectedWhenRepeatedBlockDetected() throws Exception {
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState st = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         Map<String, Object> guard = new LinkedHashMap<>();
         guard.put("blockedStreak", 2);
         guard.put("repeatInputCount", 2);
@@ -1014,7 +1014,7 @@ class TurnPipelineIntegrationTest {
                 "GM prompt should contain ANTI-STALL directive");
         assertTrue(scriptedLlm.prompts().stream().anyMatch(p -> p.contains("TestNpc") && p.contains("pass=false")),
                 "reviewer prompt should contain anti-stall review directive");
-        SaveState after = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState after = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         assertTrue(after.getData().get("stallGuard") instanceof Map<?, ?>,
                 "stallGuard state should remain persisted after the turn");
     }
@@ -1028,7 +1028,7 @@ class TurnPipelineIntegrationTest {
                 "测试货场：还须本人到场认签才放行。"));
         scriptTurn(factResponse(deltas), "A quiet turn.");
         pipeline.run("wait quietly");
-        SaveState after = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState after = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         List<String> facts = (List<String>) after.getData().get("facts");
         assertTrue(facts.contains("测试货场：必须先到登记处盖章才能进入。"));
         assertFalse(facts.contains("测试货场：还须本人到场认签才放行。"),
@@ -1057,7 +1057,7 @@ class TurnPipelineIntegrationTest {
         scriptTurn(factResponse(d1), "A new optional task appears.");
         pipeline.run("ask the clerk");
 
-        SaveState after1 = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState after1 = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         Map<?, ?> locations = (Map<?, ?>) after1.getData().get("actorLocations");
         assertNotNull(locations);
         String giverId = actorRepo.findByName("TestGiver").orElseThrow().getId();
@@ -1075,7 +1075,7 @@ class TurnPipelineIntegrationTest {
         scriptTurn(factResponse(d2), "Both conditions are met.");
         pipeline.run("finish the task");
 
-        SaveState after2 = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState after2 = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         Map<?, ?> quests2 = (Map<?, ?>) after2.getData().get("sideQuests");
         Map<?, ?> quest = (Map<?, ?>) quests2.values().iterator().next();
         assertEquals("completed", quest.get("status"));
@@ -1097,7 +1097,7 @@ class TurnPipelineIntegrationTest {
         scriptTurn(factResponse(d1), "第一回合，街道暂时安静。");
         Map<String, Object> res1 = pipeline.run("在街边等待");
         assertTrue(((List<?>) res1.get("scheduledEvents")).isEmpty(), "未到点不应触发");
-        SaveState st1 = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState st1 = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         List<Map<String, Object>> pending = (List<Map<String, Object>>) st1.getData().get(ScheduledEventService.KEY);
         assertNotNull(pending);
         assertEquals(1, pending.size());
@@ -1141,7 +1141,7 @@ class TurnPipelineIntegrationTest {
                         "args", Map.of("query", "工具检索测试", "limit", 2)))));
         scriptedLlm.enqueue(toolCall, factResponse(deltas), narrativeResponse("工具查询后的叙事。"), "{\"time\":\"+10m\"}", "{\"pass\":true}");
         pipeline.run("检查历史线索");
-        assertEquals(1, SaveStateData.of(saveRepo.findById(TurnPipeline.SLOT).orElseThrow()).turnNo());
+        assertEquals(1, SaveStateData.of(saveRepo.find(TurnPipeline.SLOT).orElseThrow()).turnNo());
         assertTrue(scriptedLlm.prompts().stream().anyMatch(p -> p.contains("GM 工具结果") && p.contains("工具检索测试")),
                 "事实层应收到工具返回的历史事件结果");
         assertTrue(scriptedLlm.prompts().stream().anyMatch(p -> p.contains("工具查询后的叙事") || p.contains("e_tool_test")),

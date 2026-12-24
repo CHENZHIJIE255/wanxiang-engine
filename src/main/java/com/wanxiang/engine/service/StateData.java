@@ -1,5 +1,7 @@
 package com.wanxiang.engine.service;
 
+import com.wanxiang.engine.domain.state.SaveState;
+
 /** 通用值解析小工具：map 行字段数值解析与文本截断；存档状态读写统一走 SaveStateData。 */
 public final class StateData {
 

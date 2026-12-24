@@ -3,7 +3,7 @@ package com.wanxiang.engine.service;
 import com.wanxiang.engine.ai.LlmResult;
 import com.wanxiang.engine.ai.LlmService;
 import lombok.extern.slf4j.Slf4j;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.prompt.PromptAuditService;
 import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.prompt.PromptDeduper;

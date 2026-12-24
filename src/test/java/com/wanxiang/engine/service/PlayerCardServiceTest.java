@@ -5,10 +5,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.Belief;
 import com.wanxiang.engine.entity.Control;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.repo.BeliefRepo;
-import com.wanxiang.engine.repo.SaveRepo;
+import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.repo.TextBlockRepo;
 import com.wanxiang.engine.service.context.ContextBuilder;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
@@ -77,7 +77,7 @@ class PlayerCardServiceTest {
     @Autowired ActorRepo actorRepo;
     @Autowired TextBlockRepo textBlockRepo;
     @Autowired BeliefRepo beliefRepo;
-    @Autowired SaveRepo saveRepo;
+    @Autowired SaveStateStore saveRepo;
     @Autowired TurnPipeline pipeline;
     @Autowired ContextBuilder contextBuilder;
     @Autowired KnowledgeService knowledgeService;
@@ -112,7 +112,7 @@ class PlayerCardServiceTest {
 
     @Test
     void customizeProtagonistCardAtStart() throws Exception {
-        SaveState st0 = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState st0 = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         String playerId = st0.getPlayerId();
         Map<String, Object> before = service.getCard();
         assertEquals("preset", before.get("mode"));
@@ -179,7 +179,7 @@ class PlayerCardServiceTest {
         }
         assertTrue(checkedKnown > 0 && checkedUnknown > 0, "场景中应同时存在知情与不知情角色以验证改名传播");
 
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState st = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         assertEquals(2, ((List<?>) st.getData().get("inventory")).size());
         String ctx = contextBuilder.build(st, "test input");
         assertTrue(ctx.contains("Test Protagonist的档案】"));
@@ -194,7 +194,7 @@ class PlayerCardServiceTest {
         assertEquals("Test Protagonist", actorRepo.findById(playerId).orElseThrow().getName());
 
         pipeline.reset();
-        SaveState afterReset = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState afterReset = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         assertEquals("Test Protagonist", actorRepo.findById(playerId).orElseThrow().getName());
         assertEquals(2, ((List<?>) afterReset.getData().get("inventory")).size());
 
@@ -215,7 +215,7 @@ class PlayerCardServiceTest {
 
     @Test
     void addNewProtagonistKeepsOriginalAndCanRestore() throws Exception {
-        SaveState st0 = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState st0 = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         String originalId = st0.getPlayerId();
         Actor original0 = actorRepo.findById(originalId).orElseThrow();
         String originalName = original0.getName();
@@ -238,7 +238,7 @@ class PlayerCardServiceTest {
         assertEquals(Control.PLAYER, custom.getControl());
         assertEquals("Added Hero", custom.getName());
 
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState st = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         assertEquals(customId, st.getPlayerId());
         assertTrue(((List<?>) st.getData().get("party")).contains(originalId));
         assertTrue(Files.isRegularFile(runtimePaths.overridesDir().resolve("characters").resolve(customId).resolve("public.json")));
@@ -247,7 +247,7 @@ class PlayerCardServiceTest {
         // 静态同步 + 应用覆盖后仍保持新主角与原主角 NPC 状态
         scenarioLoader.syncStaticFrom(scenarioTemp);
         overrideService.applyActiveOverrides();
-        st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        st = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         assertEquals(customId, st.getPlayerId());
         assertEquals(Control.PLAYER, actorRepo.findById(customId).orElseThrow().getControl());
         assertEquals(Control.AI, actorRepo.findById(originalId).orElseThrow().getControl());
@@ -260,7 +260,7 @@ class PlayerCardServiceTest {
         Map<String, Object> view2 = service.saveCard(req2);
         assertEquals(customId, view2.get("playerId"));
         assertEquals("Added Hero 2", view2.get("name"));
-        st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        st = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         assertFalse(((List<?>) st.getData().get("party")).contains(originalId));
         assertEquals(1, actorRepo.findAll().stream().filter(a -> "Added Hero 2".equals(a.getName())).count());
 
@@ -270,7 +270,7 @@ class PlayerCardServiceTest {
         assertEquals(originalId, restored.get("playerId"));
         assertTrue(actorRepo.findById(customId).isEmpty());
         assertEquals(Control.PLAYER, actorRepo.findById(originalId).orElseThrow().getControl());
-        st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        st = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         assertEquals(originalId, st.getPlayerId());
         assertEquals(originalParty, st.getData().get("party"));
         assertFalse(Files.exists(runtimePaths.overridesDir().resolve("characters").resolve(customId)));
@@ -278,7 +278,7 @@ class PlayerCardServiceTest {
 
     @Test
     void customProtagonistCardSupportsFullEditableFieldsAndNoAgenda() throws Exception {
-        SaveState st0 = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState st0 = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         String originalId = st0.getPlayerId();
         Actor original = actorRepo.findById(originalId).orElseThrow();
         Map<String, Object> before = service.getCard();
@@ -359,7 +359,7 @@ class PlayerCardServiceTest {
         assertEquals("This world is not my home", savedBeliefs.get(0).getText());
         assertTrue(textBlockRepo.findByOwnerIdAndField(customId, "examples").orElseThrow().getContent().contains("watches first"));
         assertTrue(textBlockRepo.findByOwnerIdAndField(customId, "secrets").orElseThrow().getContent().contains("another universe"));
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState st = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         assertEquals(25, ((Number) ((Map<?, ?>) ((List<?>) st.getData().get("inventory")).get(1)).get("count")).intValue());
 
         // 保存后重新读取完整卡片

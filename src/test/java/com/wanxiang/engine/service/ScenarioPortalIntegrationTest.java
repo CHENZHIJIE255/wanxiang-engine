@@ -3,9 +3,9 @@ package com.wanxiang.engine.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.wanxiang.engine.entity.Actor;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.repo.ActorRepo;
-import com.wanxiang.engine.repo.SaveRepo;
+import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.service.scenario.ScenarioArchiveService;
 import com.wanxiang.engine.service.scenario.ScenarioLibraryService;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
@@ -88,12 +88,12 @@ class ScenarioPortalIntegrationTest {
     @Autowired TurnPipeline pipeline;
     @Autowired TurnSnapshotService snapshotService;
     @Autowired ScriptedLlm scriptedLlm;
-    @Autowired SaveRepo saveRepo;
+    @Autowired SaveStateStore saveRepo;
     @Autowired ActorRepo actorRepo;
     @Autowired ObjectMapper om;
 
     private SaveState save() {
-        return saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        return saveRepo.find(TurnPipeline.SLOT).orElseThrow();
     }
 
     private String factJson(String playerId, String playerName, String marker) throws Exception {

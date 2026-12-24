@@ -6,11 +6,11 @@ import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Arc;
 import com.wanxiang.engine.entity.Belief;
 import com.wanxiang.engine.entity.Control;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.TextBlock;
 import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.repo.ArcRepo;
-import com.wanxiang.engine.repo.SaveRepo;
+import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.repo.TextBlockRepo;
 import com.wanxiang.engine.repo.WorldFactRepo;
 import com.wanxiang.engine.service.character.CharacterInputBuilder;
@@ -60,7 +60,7 @@ class ContextBuilderTest {
 
     @Autowired ContextBuilder contextBuilder;
     @Autowired KnowledgeBase knowledgeBase;
-    @Autowired SaveRepo saveRepo;
+    @Autowired SaveStateStore saveRepo;
     @Autowired ActorRepo actorRepo;
     @Autowired ActorReader actorReader;
     @Autowired TextBlockRepo textBlockRepo;
@@ -75,7 +75,7 @@ class ContextBuilderTest {
     @Autowired KnowledgeValidator knowledgeValidator;
 
     private SaveState save() {
-        return saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        return saveRepo.find(TurnPipeline.SLOT).orElseThrow();
     }
 
     private List<Actor> partyActors(SaveState st) {

@@ -1,7 +1,7 @@
 package com.wanxiang.engine.service.character;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.PrivateMessageService;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
 import com.wanxiang.engine.service.knowledge.KnowledgeValidator;

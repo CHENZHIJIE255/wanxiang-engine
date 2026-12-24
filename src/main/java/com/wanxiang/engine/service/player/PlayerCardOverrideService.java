@@ -9,12 +9,12 @@ import com.wanxiang.engine.entity.Belief;
 import com.wanxiang.engine.entity.BeliefLayer;
 import com.wanxiang.engine.entity.Control;
 import com.wanxiang.engine.entity.OwnerType;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.TextBlock;
 import com.wanxiang.engine.entity.TruthValue;
 import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.repo.BeliefRepo;
-import com.wanxiang.engine.repo.SaveRepo;
+import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.repo.TextBlockRepo;
 import com.wanxiang.engine.scenario.CharacterDef;
 import com.wanxiang.engine.service.IdGen;
@@ -53,7 +53,7 @@ public class PlayerCardOverrideService {
     private final ActorRepo actorRepo;
     private final BeliefRepo beliefRepo;
     private final TextBlockRepo textBlockRepo;
-    private final SaveRepo saveRepo;
+    private final SaveStateStore saveStateStore;
     private final IdGen idGen;
     private final FileStore fileStore;
 
@@ -255,7 +255,7 @@ public class PlayerCardOverrideService {
             actorRepo.save(original);
         }
         if (dirtyActor) actorRepo.save(custom);
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElse(null);
+        SaveState st = saveStateStore.find(TurnPipeline.SLOT).orElse(null);
         if (st == null) return;
         SaveStateData stateData = SaveStateData.of(st);
         boolean changed = false;
@@ -288,7 +288,7 @@ public class PlayerCardOverrideService {
                 changed = true;
             }
         }
-        if (changed) saveRepo.save(st);
+        if (changed) saveStateStore.save(st);
     }
 
     private void upsertTextBlock(String ownerId, String field, String content, boolean gmOnly) {

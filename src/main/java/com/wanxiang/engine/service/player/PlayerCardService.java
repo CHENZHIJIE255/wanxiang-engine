@@ -9,12 +9,12 @@ import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Belief;
 import com.wanxiang.engine.entity.BeliefLayer;
 import com.wanxiang.engine.entity.Control;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.entity.TextBlock;
 import com.wanxiang.engine.entity.TruthValue;
 import com.wanxiang.engine.repo.ActorRepo;
 import com.wanxiang.engine.repo.BeliefRepo;
-import com.wanxiang.engine.repo.SaveRepo;
+import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.repo.TextBlockRepo;
 import com.wanxiang.engine.service.IdGen;
 import com.wanxiang.engine.service.character.CharacterDataSupport;
@@ -47,7 +47,7 @@ public class PlayerCardService {
     private final ActorRepo actorRepo;
     private final TextBlockRepo textBlockRepo;
     private final BeliefRepo beliefRepo;
-    private final SaveRepo saveRepo;
+    private final SaveStateStore saveStateStore;
     private final IdGen idGen;
     private final TurnSnapshotService turnSnapshotService;
     private final ScenarioRuntimePaths runtimePaths;
@@ -60,7 +60,7 @@ public class PlayerCardService {
     private final FileStore fileStore;
 
     public Map<String, Object> getCard() {
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT)
+        SaveState st = saveStateStore.find(TurnPipeline.SLOT)
                 .orElseThrow(() -> new IllegalStateException("No save found; start or import a scenario first"));
         Actor player = actorRepo.findById(st.getPlayerId())
                 .orElseThrow(() -> new IllegalStateException("Protagonist character card not found: " + st.getPlayerId()));
@@ -77,7 +77,7 @@ public class PlayerCardService {
     }
 
     private Map<String, Object> doSaveCard(Map<String, Object> req) throws Exception {
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT)
+        SaveState st = saveStateStore.find(TurnPipeline.SLOT)
                 .orElseThrow(() -> new IllegalStateException("No save found; start or import a scenario first"));
         if (SaveStateData.of(st).turnNo() > 0 || SaveStateData.of(st).ending() != null) {
             throw new IllegalArgumentException("The protagonist card can only be edited at turn 0; reset the game first");
@@ -265,7 +265,7 @@ public class PlayerCardService {
         SaveStateData stateData = SaveStateData.of(st);
         stateData.inventory(inv);
         stateData.initialInventory(inv);
-        saveRepo.save(st);
+        saveStateStore.save(st);
         turnSnapshotService.captureCurrentSnapshot();
         log.info("主角卡已更新：{}（{}）", name, playerId);
         return playerCardOptionsService.withMode(viewBuilder.toView(player, false), st);
@@ -535,7 +535,7 @@ public class PlayerCardService {
         }
         stateData.inventory(inv);
         stateData.initialInventory(inv);
-        saveRepo.save(st);
+        saveStateStore.save(st);
         turnSnapshotService.captureCurrentSnapshot();
         log.info("{}新增自定义主角：{}（{}）；原主角 {}（{}）保留为{}", editing ? "已更新" : "已",
                 name, customId, original.getName(), originalId, "party".equals(keepOriginalAs) ? "队友" : "NPC");
@@ -632,7 +632,7 @@ public class PlayerCardService {
         }
         stateData.clearCustomPlayer();
         playerCardOverrideService.clearPlayerSelection();
-        saveRepo.save(st);
+        saveStateStore.save(st);
         turnSnapshotService.captureCurrentSnapshot();
         log.info("已恢复原主角：{}（{}）；移除自定义主角 {}", original.getName(), originalId, customId);
         return playerCardOptionsService.withMode(viewBuilder.toView(original, false), st);

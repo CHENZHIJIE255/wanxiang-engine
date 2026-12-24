@@ -1,7 +1,7 @@
 package com.wanxiang.engine.service.prompt;
 
 import com.wanxiang.engine.ai.LlmRuntimeConfig;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
 import com.wanxiang.engine.service.store.FileStore;
 import com.wanxiang.engine.support.LogRedactor;

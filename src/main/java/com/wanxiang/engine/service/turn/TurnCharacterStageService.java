@@ -3,7 +3,7 @@ package com.wanxiang.engine.service.turn;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.character.CharacterAgentService;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.secret.SecretExposureService;

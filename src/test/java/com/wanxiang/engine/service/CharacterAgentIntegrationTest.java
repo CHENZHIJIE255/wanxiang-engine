@@ -4,9 +4,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.entity.Actor;
 import com.wanxiang.engine.entity.ActorKind;
 import com.wanxiang.engine.entity.Control;
-import com.wanxiang.engine.entity.SaveState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.repo.ActorRepo;
-import com.wanxiang.engine.repo.SaveRepo;
+import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.service.character.CharacterAgentService;
 import com.wanxiang.engine.service.character.CharacterInputBuilder;
 import com.wanxiang.engine.service.character.CharacterViewBuilder;
@@ -87,7 +87,7 @@ class CharacterAgentIntegrationTest {
 
     @Autowired TurnPipeline pipeline;
     @Autowired ScriptedLlm scriptedLlm;
-    @Autowired SaveRepo saveRepo;
+    @Autowired SaveStateStore saveRepo;
     @Autowired ActorRepo actorRepo;
     @Autowired ActorReader actorReader;
     @Autowired KnowledgeService knowledgeService;
@@ -116,7 +116,7 @@ class CharacterAgentIntegrationTest {
         pipeline.reset();
         secretsDir = runtimePaths.secretsDir().toString();
         auditDir = runtimePaths.auditDir().toString();
-        SaveState st = saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        SaveState st = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
         playerId = st.getPlayerId();
         playerName = actorReader.find(playerId).map(ActorView::name).orElse(playerId);
         playerActor = actorRepo.findById(playerId).orElseThrow();
@@ -126,7 +126,7 @@ class CharacterAgentIntegrationTest {
     }
 
     private SaveState save() {
-        return saveRepo.findById(TurnPipeline.SLOT).orElseThrow();
+        return saveRepo.find(TurnPipeline.SLOT).orElseThrow();
     }
 
     private Map<String, Object> playerSecret() {
