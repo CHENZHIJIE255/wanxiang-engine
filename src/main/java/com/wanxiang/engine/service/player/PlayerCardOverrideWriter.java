@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.wanxiang.engine.domain.actor.Actor;
+import com.wanxiang.engine.domain.player.PlayerCardRules;
 import com.wanxiang.engine.domain.shared.Control;
 import com.wanxiang.engine.domain.shared.OwnerType;
 import com.wanxiang.engine.domain.content.TextBlock;
@@ -281,10 +282,9 @@ public class PlayerCardOverrideWriter {
         ObjectNode sec = (ObjectNode) om.readTree(fileStore.readString(secFile));
 
         String coverName = data.path("cover").path("name").asText("");
-        String publicName = coverName.isBlank() ? name : coverName.replaceAll("[（(].*$", "").trim();
         pub.put("id", playerId);
         pub.put("name", name);
-        pub.put("publicName", publicName.isBlank() ? name : publicName);
+        pub.put("publicName", PlayerCardRules.coverPublicName(name, coverName));
         ObjectNode pd = pub.path("data").isObject() ? (ObjectNode) pub.get("data") : pub.putObject("data");
         for (String key : new String[]{"role", "aliases", "cover", "known", "gender", "age", "appearance"}) {
             if (data.has(key)) pd.set(key, data.get(key).deepCopy());

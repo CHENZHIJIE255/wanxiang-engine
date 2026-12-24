@@ -128,6 +128,31 @@ class ModuleBoundaryTest {
                 + String.join("\n", violations));
     }
 
+    @Test
+    void playerCardDocumentRendererStaysFreeOfStorageAndStateAccess() throws IOException {
+        Path file = SOURCE_ROOT.resolve("com/wanxiang/engine/service/player/PlayerCardDocumentRenderer.java");
+        assertTrue(Files.isRegularFile(file), "missing PlayerCardDocumentRenderer");
+        List<String> violations = new ArrayList<>();
+        List<String> lines = Files.readAllLines(file);
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i).trim();
+            if (!line.startsWith("import ")) continue;
+            for (String forbidden : List.of(
+                    "com.wanxiang.engine.service.store.",
+                    "com.wanxiang.engine.repo.",
+                    "com.wanxiang.engine.adapter.",
+                    "com.wanxiang.engine.service.read.",
+                    "com.wanxiang.engine.service.state.",
+                    "java.nio.file.")) {
+                if (line.startsWith("import " + forbidden)) {
+                    violations.add(SOURCE_ROOT.relativize(file) + ":" + (i + 1) + " " + line);
+                }
+            }
+        }
+        assertTrue(violations.isEmpty(), "PlayerCardDocumentRenderer must stay a pure renderer (no I/O/storage/raw state):\n"
+                + String.join("\n", violations));
+    }
+
     private List<Path> allMainJavaFiles() throws IOException {
         try (Stream<Path> files = Files.walk(SOURCE_ROOT)) {
             return files.filter(p -> p.toString().endsWith(".java")).toList();

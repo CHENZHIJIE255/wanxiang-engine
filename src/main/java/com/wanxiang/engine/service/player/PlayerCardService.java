@@ -2,7 +2,6 @@ package com.wanxiang.engine.service.player;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.domain.shared.ActorKind;
@@ -11,6 +10,7 @@ import com.wanxiang.engine.domain.shared.BeliefLayer;
 import com.wanxiang.engine.domain.shared.Control;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.domain.content.TextBlock;
+import com.wanxiang.engine.domain.player.PlayerCardRules;
 import com.wanxiang.engine.domain.shared.TruthValue;
 import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.store.BeliefStore;
@@ -32,7 +32,6 @@ import org.springframework.stereotype.Service;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -58,6 +57,7 @@ public class PlayerCardService {
     private final PlayerCardValidationService validation;
     private final PlayerCardOverrideWriter overrideWriter;
     private final FileStore fileStore;
+    private final PlayerCardDocumentRenderer documentRenderer;
 
     public Map<String, Object> getCard() {
         SaveState st = saveStateStore.find(TurnPipeline.SLOT)
@@ -126,82 +126,31 @@ public class PlayerCardService {
         String coverLanguage = PlayerCardValidationService.limit(PlayerCardValidationService.str(req, "coverLanguage", PlayerCardValidationService.coverField(existing, "language")), 150, "Language/accent");
         List<String> coverDocs = PlayerCardValidationService.list(req, "coverDocuments", 12, 80, "Cover documents");
 
-        String persona = PlayerCardValidationService.str(req, "persona", "");
-        if (persona.isBlank()) {
-            TextBlock oldPersona = contentStore.findTextBlockByOwnerIdAndField(playerId, "persona").orElse(null);
-            persona = oldPersona == null ? "" : oldPersona.getContent();
-            if (persona.isBlank()) persona = "# " + name + "\n\n" + role + "\n";
-        }
+        String personaRequested = PlayerCardValidationService.str(req, "persona", "");
+        TextBlock oldPersona = personaRequested.isBlank()
+                ? contentStore.findTextBlockByOwnerIdAndField(playerId, "persona").orElse(null) : null;
+        String persona = PlayerCardRules.personaForExisting(personaRequested,
+                oldPersona == null ? "" : oldPersona.getContent(), name, oldName, role);
         if (persona.length() > 4000) throw new IllegalArgumentException("Persona/background must be at most 4000 characters");
-        if (!oldName.isBlank() && !oldName.equals(name)) persona = persona.replace(oldName, name);
 
-        // ---- 文件：card.json（旧格式）或 public.json + secret.json（新格式）----
-        ObjectNode card;
-        if (newFormat) {
-            card = om.createObjectNode();
-            card.put("id", playerId);
-            card.put("name", name);
-            ObjectNode baseData = card.putObject("data");
-            Map<String, Object> src = ActorData.of(player).toMapCopy();
-            for (String internal : List.of("publicInfo", "secretInfo", "relations", "impressions", "publicName")) src.remove(internal);
-            baseData.setAll((ObjectNode) om.valueToTree(src));
-        } else {
-            JsonNode oldCard = om.readTree(readDir.resolve("card.json").toFile());
-            card = oldCard.isObject() ? (ObjectNode) oldCard : om.createObjectNode();
-            card.put("id", playerId);
-            card.put("name", name);
-        }
-        if (card.path("kind").asText("").isBlank()) card.put("kind", "INDIVIDUAL");
-        if (card.path("control").asText("").isBlank()) card.put("control", "PLAYER");
-        ObjectNode data = card.path("data").isObject() ? (ObjectNode) card.get("data") : card.putObject("data");
         boolean roleChanged = !role.equals(PlayerCardValidationService.str(existing, "role", ""));
-        data.put("role", role);
-        if (!gender.isBlank()) data.put("gender", gender); else data.remove("gender");
-        if (!age.isBlank()) data.put("age", age); else data.remove("age");
-        if (!appearance.isBlank()) data.put("appearance", appearance); else data.remove("appearance");
-        ArrayNode ab = data.putArray("abilities");
-        for (String s : abilities) ab.add(s);
-        ArrayNode itemsNode = data.putArray("items");
-        int idx = 1;
-        for (String s : items) {
-            ObjectNode item = itemsNode.addObject();
-            item.put("id", "i_custom_" + idx++);
-            item.put("name", s);
+        JsonNode legacyCardBase = null;
+        if (!newFormat) {
+            Path legacyCardFile = readDir.resolve("card.json");
+            if (fileStore.exists(legacyCardFile)) legacyCardBase = om.readTree(fileStore.readString(legacyCardFile));
         }
-        ObjectNode motives = data.path("motives").isObject() ? (ObjectNode) data.get("motives") : data.putObject("motives");
-        ObjectNode current = motives.path("current").isObject() ? (ObjectNode) motives.get("current") : motives.putObject("current");
-        if (!currentGoal.isBlank()) {
-            current.put("text", currentGoal);
-            if (!current.has("weight")) current.put("weight", 50);
-        }
-        ArrayNode cstr = data.putArray("constraints");
-        for (String s : constraints) cstr.add(s);
-        ObjectNode cover = data.path("cover").isObject() ? (ObjectNode) data.get("cover") : data.putObject("cover");
-        cover.put("name", coverName);
-        cover.put("job", coverJob);
-        cover.put("language", coverLanguage);
-        if (!appearance.isBlank()) cover.put("appearance", appearance);
-        ArrayNode docs = cover.putArray("documents");
-        for (String s : coverDocs) docs.add(s);
-        ArrayNode aliases = data.putArray("aliases");
-        LinkedHashSet<String> aliasSet = new LinkedHashSet<>();
-        aliasSet.add(name);
-        if (!coverName.isBlank()) {
-            aliasSet.add(coverName);
-            String base = coverName.replaceAll("[（(].*$", "").trim();
-            if (!base.isBlank()) aliasSet.add(base);
-        }
-        for (String s : aliasSet) aliases.add(s);
-        data.put("known", true);
-        if (!data.has("stats")) {
-            ObjectNode stats = data.putObject("stats");
-            stats.put("hp", 100);
-            stats.put("stability", 100);
-        }
+        // ---- 文件：card.json（旧格式）或 public.json + secret.json（新格式）----
+        PlayerCardDocumentRenderer.ExistingCardResult rendered = documentRenderer.renderExistingCard(
+                new PlayerCardDocumentRenderer.ExistingCardInput(
+                        playerId, name, role, gender, age, appearance, currentGoal,
+                        abilities, items, constraints, coverName, coverJob, coverLanguage, coverDocs,
+                        newFormat, existing, legacyCardBase));
+        ObjectNode card = rendered.card();
+        ObjectNode data = rendered.data();
         if (newFormat) {
             overrideWriter.writeNewFormatFiles(readDir, writeDir, playerId, name, persona, data, oldName, card, roleChanged);
         } else {
-            fileStore.writeString(writeDir.resolve("card.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(card) + "\n");
+            fileStore.writeString(writeDir.resolve("card.json"), documentRenderer.prettyJson(card));
             fileStore.writeString(writeDir.resolve("persona.md"), persona);
         }
 
@@ -220,8 +169,8 @@ public class PlayerCardService {
                 if (data.has(key)) newData.put(key, om.convertValue(data.get(key), Object.class));
                 else newData.remove(key);
             }
-            ObjectNode pub = (ObjectNode) om.readTree(writeDir.resolve("public.json").toFile());
-            ObjectNode sec = (ObjectNode) om.readTree(writeDir.resolve("secret.json").toFile());
+            ObjectNode pub = (ObjectNode) om.readTree(fileStore.readString(writeDir.resolve("public.json")));
+            ObjectNode sec = (ObjectNode) om.readTree(fileStore.readString(writeDir.resolve("secret.json")));
             Map<String, Object> pubInfo = om.convertValue(pub.path("data"), om.getTypeFactory().constructMapType(LinkedHashMap.class, String.class, Object.class));
             pubInfo.put("publicName", pub.path("publicName").asText(name));
             Map<String, Object> secInfo = om.convertValue(sec.path("data"), om.getTypeFactory().constructMapType(LinkedHashMap.class, String.class, Object.class));
@@ -246,8 +195,8 @@ public class PlayerCardService {
 
         if (newFormat) {
             String oldCoverName = PlayerCardValidationService.coverField(existing, "name");
-            String oldPublicName = oldCoverName.isBlank() ? oldName : oldCoverName.replaceAll("[（(].*$", "").trim();
-            String newPublicName = coverName.isBlank() ? name : coverName.replaceAll("[（(].*$", "").trim();
+            String oldPublicName = PlayerCardRules.coverPublicName(oldName, oldCoverName);
+            String newPublicName = PlayerCardRules.coverPublicName(name, coverName);
             if (!oldName.equals(name) || !oldPublicName.equals(newPublicName)) {
                 overrideWriter.updateOtherCharactersOnPlayerRename(staticCharDir, overrideRoot, playerId, oldName, name,
                         oldPublicName, newPublicName, coverJob);
@@ -344,7 +293,7 @@ public class PlayerCardService {
         String coverLanguage = PlayerCardValidationService.limit(PlayerCardValidationService.str(req, "coverLanguage", ""), 150, "Language/accent");
         List<String> coverDocs = PlayerCardValidationService.list(req, "coverDocuments", 12, 80, "Cover documents");
         String persona = PlayerCardValidationService.str(req, "persona", "");
-        if (persona.isBlank()) persona = "# " + name + "\n\n" + role + "\n";
+        if (persona.isBlank()) persona = PlayerCardRules.defaultPersona(name, role);
         if (persona.length() > 4000) throw new IllegalArgumentException("Persona/background must be at most 4000 characters");
         String examples = PlayerCardValidationService.limit(PlayerCardValidationService.str(req, "examples", ""), 4000, "Examples");
 
@@ -352,121 +301,21 @@ public class PlayerCardService {
         Path customDir = PlayerCardOverrideWriter.characterOverrideDir(overrideRoot, customId);
         fileStore.createDirectories(customDir);
 
-        String coverPublicName = coverName.isBlank() ? name : coverName.replaceAll("[（(].*$", "").trim();
-        if (coverPublicName.isBlank()) coverPublicName = name;
-        String publicName = publicNameIn.isBlank() ? coverPublicName : publicNameIn;
+        PlayerCardDocumentRenderer.NewProtagonistResult rendered = documentRenderer.renderNewProtagonist(
+                new PlayerCardDocumentRenderer.NewProtagonistInput(
+                        customId, name, role, publicNameIn, trueName, trueIdentity, regionId, aliasesInput,
+                        gender, age, appearance, coverName, coverJob, coverLanguage, coverDocs,
+                        currentGoal, currentWeight, ultimateGoal, ultimateWeight, arcGoal, arcWeight,
+                        abilities, constraints, items, stats, secrets, beliefs, relations, persona, examples,
+                        custom != null ? ActorData.of(custom).toMapCopy() : null));
+        ObjectNode pub = rendered.pub();
+        ObjectNode sec = rendered.sec();
+        String publicName = rendered.publicName();
+        Map<String, Object> newData = rendered.newActorData();
 
-        ObjectNode pub = om.createObjectNode();
-        pub.put("id", customId);
-        pub.put("name", name);
-        pub.put("publicName", publicName);
-        pub.put("kind", "INDIVIDUAL");
-        pub.put("control", "PLAYER");
-        pub.putArray("templates");
-        ObjectNode pd = pub.putObject("data");
-        pd.put("role", role);
-        if (!regionId.isBlank()) pd.put("regionId", regionId);
-        ArrayNode aliases = pd.putArray("aliases");
-        LinkedHashSet<String> aliasSet = new LinkedHashSet<>();
-        if (!aliasesInput.isEmpty()) aliasSet.addAll(aliasesInput);
-        else {
-            aliasSet.add(name);
-            if (!coverName.isBlank()) {
-                aliasSet.add(coverName);
-                String base = coverName.replaceAll("[（(].*$", "").trim();
-                if (!base.isBlank()) aliasSet.add(base);
-            }
-        }
-        for (String a : aliasSet) aliases.add(a);
-        pd.put("known", true);
-        if (!gender.isBlank()) pd.put("gender", gender);
-        if (!age.isBlank()) pd.put("age", age);
-        if (!appearance.isBlank()) pd.put("appearance", appearance);
-        ObjectNode cover = pd.putObject("cover");
-        cover.put("name", coverName);
-        cover.put("job", coverJob);
-        cover.put("language", coverLanguage);
-        if (!appearance.isBlank()) cover.put("appearance", appearance);
-        ArrayNode docs = cover.putArray("documents");
-        for (String d : coverDocs) docs.add(d);
-
-        ObjectNode sec = om.createObjectNode();
-        sec.put("id", customId);
-        sec.put("trueName", trueName);
-        sec.put("trueIdentity", trueIdentity);
-        ObjectNode sd = sec.putObject("data");
-        sd.put("persona", persona);
-        sd.put("examples", examples);
-        ArrayNode secretsNode = sd.putArray("secrets");
-        for (Map<String, Object> secret : secrets) {
-            ObjectNode so = secretsNode.addObject();
-            so.put("id", String.valueOf(secret.get("id")));
-            so.put("text", String.valueOf(secret.get("text")));
-            ArrayNode kws = so.putArray("keywords");
-            for (Object kw : (List<?>) secret.get("keywords")) kws.add(String.valueOf(kw));
-            ArrayNode kb = so.putArray("knownBy");
-            for (Object id : (List<?>) secret.get("knownBy")) kb.add(String.valueOf(id));
-        }
-        ObjectNode statsNode = sd.putObject("stats");
-        for (Map.Entry<String, Object> e : stats.entrySet()) {
-            statsNode.put(e.getKey(), ((Number) e.getValue()).doubleValue());
-        }
-        ArrayNode itemArr = sd.putArray("items");
-        int idx = 1;
-        for (Map<String, Object> item : items) {
-            ObjectNode io = itemArr.addObject();
-            io.put("id", "i_custom_" + idx++);
-            io.put("name", String.valueOf(item.get("name")));
-            if (item.get("count") instanceof Number n && n.intValue() != 1) io.put("count", n.intValue());
-            if (item.get("worldItem") != null && !String.valueOf(item.get("worldItem")).isBlank()) {
-                io.put("worldItem", String.valueOf(item.get("worldItem")));
-            }
-        }
-        ArrayNode ab = sd.putArray("abilities");
-        for (String a : abilities) ab.add(a);
-        ObjectNode motives = sd.putObject("motives");
-        putMotive(motives, "ultimate", ultimateGoal, ultimateWeight);
-        putMotive(motives, "arc", arcGoal, arcWeight);
-        putMotive(motives, "current", currentGoal, currentWeight);
-        if (motives.isEmpty()) sd.remove("motives");
-        ArrayNode cstr = sd.putArray("constraints");
-        for (String c : constraints) cstr.add(c);
-        sec.set("beliefs", om.valueToTree(beliefs));
-
-        fileStore.writeString(customDir.resolve("public.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(pub) + "\n");
-        fileStore.writeString(customDir.resolve("secret.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(sec) + "\n");
-        StringBuilder relText = new StringBuilder();
-        for (Map<String, Object> r : relations) relText.append(om.writeValueAsString(r)).append("\n");
-        fileStore.writeString(customDir.resolve("relations.jsonl"), relText.toString());
-
-        Map<String, Object> pubData = om.convertValue(pd, om.getTypeFactory().constructMapType(LinkedHashMap.class, String.class, Object.class));
-        Map<String, Object> secData = om.convertValue(sd, om.getTypeFactory().constructMapType(LinkedHashMap.class, String.class, Object.class));
-        Map<String, Object> newData = custom != null
-                ? ActorData.of(custom).toMapCopy() : new LinkedHashMap<>();
-        for (String key : List.of("publicInfo", "secretInfo", "publicName",
-                "role", "regionId", "aliases", "cover", "known", "gender", "age", "appearance",
-                "stats", "items", "abilities", "motives", "constraints", "agenda")) {
-            newData.remove(key);
-        }
-        Map<String, Object> publicInfo = new LinkedHashMap<>(pubData);
-        publicInfo.put("publicName", publicName);
-        Map<String, Object> secretInfo = new LinkedHashMap<>(secData);
-        secretInfo.put("trueName", trueName);
-        secretInfo.put("trueIdentity", trueIdentity);
-        newData.put("publicInfo", publicInfo);
-        newData.put("secretInfo", secretInfo);
-        newData.put("publicName", publicName);
-        newData.put("trueName", trueName);
-        newData.put("trueIdentity", trueIdentity);
-        for (String key : List.of("role", "regionId", "aliases", "cover", "known", "gender", "age", "appearance")) {
-            if (pubData.containsKey(key)) newData.put(key, pubData.get(key));
-        }
-        for (String key : List.of("stats", "items", "abilities", "motives", "constraints")) {
-            if (secData.containsKey(key)) newData.put(key, secData.get(key));
-        }
-        newData.put("relations", CharacterDataSupport.deepCopyList(om, relations));
-        newData.put("initialRelations", CharacterDataSupport.deepCopyList(om, relations));
-        newData.put("impressions", CharacterDataSupport.buildImpressions(customId, relations, 0));
+        fileStore.writeString(customDir.resolve("public.json"), documentRenderer.prettyJson(pub));
+        fileStore.writeString(customDir.resolve("secret.json"), documentRenderer.prettyJson(sec));
+        fileStore.writeString(customDir.resolve("relations.jsonl"), rendered.relationsJsonl());
 
         if (custom == null) {
             custom = Actor.builder().id(customId).kind(ActorKind.INDIVIDUAL).control(Control.PLAYER)
@@ -480,7 +329,7 @@ public class PlayerCardService {
         actorStore.save(custom);
         overrideWriter.upsertOrDeleteTextBlock(customId, "persona", persona, false);
         overrideWriter.upsertOrDeleteTextBlock(customId, "examples", examples, false);
-        overrideWriter.upsertOrDeleteTextBlock(customId, "secrets", joinedSecrets(secrets), true);
+        overrideWriter.upsertOrDeleteTextBlock(customId, "secrets", PlayerCardRules.joinedSecrets(secrets), true);
         saveBeliefs(customId, beliefs);
 
         SaveStateData stateData = SaveStateData.of(st);
@@ -542,13 +391,6 @@ public class PlayerCardService {
         return playerCardOptionsService.withMode(viewBuilder.toView(custom, true), st);
     }
 
-    private void putMotive(ObjectNode motives, String key, String text, double weight) {
-        if (text == null || text.isBlank()) return;
-        ObjectNode node = motives.putObject(key);
-        node.put("text", text);
-        node.put("weight", weight);
-    }
-
     private void saveBeliefs(String holderId, List<Map<String, Object>> beliefs) {
         for (Belief old : beliefStore.findByHolderId(holderId)) beliefStore.delete(old);
         for (Map<String, Object> b : beliefs) {
@@ -561,12 +403,6 @@ public class PlayerCardService {
                     .falsifiable(Boolean.TRUE.equals(b.get("falsifiable")))
                     .build());
         }
-    }
-
-    private static String joinedSecrets(List<Map<String, Object>> secrets) {
-        StringBuilder sb = new StringBuilder();
-        for (Map<String, Object> s : secrets) sb.append("- ").append(s.get("text")).append("\n");
-        return sb.toString();
     }
 
     private Map<String, Object> doRestoreOriginal(SaveState st) throws Exception {
