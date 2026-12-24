@@ -29,8 +29,11 @@ class ScenarioArchiveServiceTest {
                 "{\"scenarioId\":\"s_test\",\"name\":\"Test Scenario\",\"playerId\":\"c_hero\",\"startArc\":\"a_main\",\"entry\":{\"location\":\"r_test\"}}");
         Files.writeString(root.resolve("world/world.json"),
                 "{\"regions\":[{\"id\":\"r_test\",\"name\":\"Test Region\"}]}");
-        Files.writeString(root.resolve("characters/c_hero/card.json"),
-                "{\"id\":\"c_hero\",\"name\":\"Hero\",\"control\":\"PLAYER\"}");
+        Files.writeString(root.resolve("characters/c_hero/public.json"),
+                "{\"id\":\"c_hero\",\"name\":\"Hero\",\"publicName\":\"Hero\",\"kind\":\"INDIVIDUAL\",\"control\":\"PLAYER\",\"templates\":[],\"data\":{\"role\":\"reporter\",\"known\":true}}");
+        Files.writeString(root.resolve("characters/c_hero/secret.json"),
+                "{\"id\":\"c_hero\",\"trueName\":\"Hero\",\"trueIdentity\":\"agent\",\"data\":{\"persona\":\"p\",\"secrets\":[],\"items\":[],\"stats\":{},\"abilities\":[],\"constraints\":[]},\"beliefs\":[]}");
+        Files.writeString(root.resolve("characters/c_hero/relations.jsonl"), "");
         Files.writeString(root.resolve("arcs/a_main/arc.json"),
                 "{\"id\":\"a_main\",\"title\":\"Main\",\"kind\":\"MAIN\",\"nodes\":[{\"id\":\"n1\",\"ord\":1,\"scene\":\"Start\",\"options\":[{\"kind\":\"talk\",\"text\":\"Look around\"}]}]}");
     }
@@ -48,17 +51,10 @@ class ScenarioArchiveServiceTest {
     }
 
     @Test
-    void structuredCharacterPublicAndSecretAreAccepted(@TempDir Path dir) throws Exception {
+    void missingSecretJsonIsRejected(@TempDir Path dir) throws Exception {
         Path root = dir.resolve("scenario");
         writeScenario(root);
-        Files.delete(root.resolve("characters/c_hero/card.json"));
-        Files.writeString(root.resolve("characters/c_hero/public.json"),
-                "{\"id\":\"c_hero\",\"name\":\"Hero\",\"publicName\":\"Hero\",\"kind\":\"INDIVIDUAL\",\"control\":\"PLAYER\",\"data\":{\"role\":\"reporter\"}}");
-        Files.writeString(root.resolve("characters/c_hero/secret.json"),
-                "{\"id\":\"c_hero\",\"trueName\":\"Hero\",\"trueIdentity\":\"agent\",\"data\":{},\"beliefs\":[]}");
-        Files.writeString(root.resolve("characters/c_hero/relations.jsonl"), "");
         assertEquals("Test Scenario", ScenarioArchiveService.validateScenario(FS, root, om));
-        // 只有 public.json 没有 secret.json 视为不完整
         Files.delete(root.resolve("characters/c_hero/secret.json"));
         assertThrows(IllegalArgumentException.class, () -> ScenarioArchiveService.validateScenario(FS, root, om));
     }
@@ -129,11 +125,6 @@ class ScenarioArchiveServiceTest {
 
         deleteTree(root.resolve("templates"));
         Path charDir = root.resolve("characters/c_hero");
-        Files.delete(charDir.resolve("card.json"));
-        Files.writeString(charDir.resolve("public.json"),
-                "{\"id\":\"c_hero\",\"name\":\"Hero\",\"publicName\":\"Hero\",\"kind\":\"INDIVIDUAL\",\"control\":\"PLAYER\",\"data\":{\"role\":\"reporter\"}}");
-        Files.writeString(charDir.resolve("secret.json"),
-                "{\"id\":\"c_hero\",\"trueName\":\"Hero\",\"trueIdentity\":\"agent\",\"data\":{},\"beliefs\":[]}");
         Files.writeString(charDir.resolve("relations.jsonl"),
                 "{\"observer\":\"c_hero\",\"subject\":\"c_missing\",\"text\":\"x\"}\n");
         IllegalArgumentException relErr = assertThrows(IllegalArgumentException.class,
@@ -171,23 +162,19 @@ class ScenarioArchiveServiceTest {
     void unknownFieldsAndInvalidStructuredFieldsAreReported(@TempDir Path dir) throws Exception {
         Path root = dir.resolve("scenario");
         writeScenario(root);
-        Files.writeString(root.resolve("characters/c_hero/card.json"),
-                "{\"id\":\"c_hero\",\"name\":\"Hero\",\"control\":\"PLAYER\",\"rol\":\"typo\"}");
+        Path charDir = root.resolve("characters/c_hero");
+        Files.writeString(charDir.resolve("public.json"),
+                "{\"id\":\"c_hero\",\"name\":\"Hero\",\"publicName\":\"Hero\",\"kind\":\"INDIVIDUAL\",\"control\":\"PLAYER\",\"data\":{\"role\":\"reporter\"},\"rol\":\"typo\"}");
         IllegalArgumentException unknownErr = assertThrows(IllegalArgumentException.class,
                 () -> ScenarioArchiveService.validateScenario(FS, root, om));
         assertTrue(unknownErr.getMessage().contains("has unknown field: rol"));
 
         writeScenario(root);
-        Files.delete(root.resolve("characters/c_hero/card.json"));
-        Path charDir = root.resolve("characters/c_hero");
-        Files.writeString(charDir.resolve("public.json"),
-                "{\"id\":\"c_hero\",\"name\":\"Hero\",\"publicName\":\"Hero\",\"kind\":\"INDIVIDUAL\",\"control\":\"PLAYER\",\"data\":{\"role\":\"reporter\"}}");
         Files.writeString(charDir.resolve("secret.json"),
                 "{\"id\":\"c_hero\",\"trueName\":\"Hero\",\"trueIdentity\":\"agent\",\"data\":{"
                         + "\"items\":[{\"id\":\"i1\",\"name\":\"X\",\"worldItem\":\"missing_item\"}],"
                         + "\"agenda\":{\"title\":\"a\",\"hoursPerStep\":0,\"steps\":[\"s\"]}},"
                         + "\"beliefs\":[{\"text\":\"b\",\"layer\":\"BAD_LAYER\",\"certainty\":2,\"truthValue\":\"MAYBE\"}]}");
-        Files.writeString(charDir.resolve("relations.jsonl"), "");
         IllegalArgumentException fieldErr = assertThrows(IllegalArgumentException.class,
                 () -> ScenarioArchiveService.validateScenario(FS, root, om));
         assertTrue(fieldErr.getMessage().contains("worldItem"));

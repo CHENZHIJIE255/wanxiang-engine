@@ -1,7 +1,6 @@
 package com.wanxiang.engine.service.player;
 
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.domain.shared.ActorKind;
@@ -154,30 +153,7 @@ public class PlayerCardOverrideService {
                 }
             }
             log.info("已应用运行时主角覆盖：{}（{}）", name, actorId);
-        } else if (actor != null && fileStore.isRegularFile(dir.resolve("card.json"))) {
-            JsonNode card = om.readTree(fileStore.readString(dir.resolve("card.json")));
-            String name = card.path("name").asText(actor.getName());
-            if (!name.isBlank()) actor.setName(name);
-            if (card.hasNonNull("control") && !card.path("control").asText("").isBlank()) {
-                actor.setControl(Control.valueOf(card.path("control").asText()));
-            }
-            if (card.hasNonNull("kind") && !card.path("kind").asText("").isBlank()) {
-                actor.setKind(ActorKind.valueOf(card.path("kind").asText()));
-            }
-            Map<String, Object> data = ActorData.of(actor).toMapCopy();
-            if (card.path("data").isObject()) {
-                Map<String, Object> staticData = om.convertValue(card.path("data"),
-                        om.getTypeFactory().constructMapType(LinkedHashMap.class, String.class, Object.class));
-                data.putAll(staticData);
-            }
-            actor.setData(data);
-            actorStore.save(actor);
-            for (String field : List.of("persona", "examples", "secrets")) {
-                Path md = dir.resolve(field + ".md");
-                if (fileStore.isRegularFile(md)) upsertTextBlock(actorId, field, fileStore.readString(md), "secrets".equals(field));
-            }
         }
-
         // 其他角色/主角的关系种子覆盖：只更新 initialRelations，保留当前运行时 relations/impressions
         Path relFile = dir.resolve("relations.jsonl");
         if (fileStore.isRegularFile(relFile)) {

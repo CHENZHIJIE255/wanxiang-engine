@@ -130,7 +130,6 @@ public final class ScenarioPackage {
             for (Path dir : fileStore.list(charsDir).stream().filter(fileStore::isDirectory).sorted().toList()) {
                 Path pubFile = dir.resolve("public.json");
                 Path secFile = dir.resolve("secret.json");
-                Path cardFile = dir.resolve("card.json");
                 boolean hasPub = fileStore.isRegularFile(pubFile);
                 boolean hasSec = fileStore.isRegularFile(secFile);
                 if (hasPub || hasSec) {
@@ -141,11 +140,7 @@ public final class ScenarioPackage {
                             root.relativize(pubFile).toString());
                     CharacterDef.SecretFile sec = readFile(fileStore, secFile, CharacterDef.SecretFile.class, om,
                             root.relativize(secFile).toString());
-                    out.add(new CharacterEntry(dir, true, pub, sec, null));
-                } else if (fileStore.isRegularFile(cardFile)) {
-                    CharacterDef.LegacyCard card = readFile(fileStore, cardFile, CharacterDef.LegacyCard.class, om,
-                            root.relativize(cardFile).toString());
-                    out.add(new CharacterEntry(dir, false, null, null, card));
+                    out.add(new CharacterEntry(dir, pub, sec));
                 }
             }
         } catch (IllegalArgumentException e) {
@@ -214,25 +209,18 @@ public final class ScenarioPackage {
 
     public static final class CharacterEntry {
         private final Path dir;
-        private final boolean structured;
         private final CharacterDef.PublicFile publicFile;
         private final CharacterDef.SecretFile secretFile;
-        private final CharacterDef.LegacyCard legacyCard;
 
-        public CharacterEntry(Path dir, boolean structured, CharacterDef.PublicFile publicFile,
-                              CharacterDef.SecretFile secretFile, CharacterDef.LegacyCard legacyCard) {
+        public CharacterEntry(Path dir, CharacterDef.PublicFile publicFile, CharacterDef.SecretFile secretFile) {
             this.dir = dir;
-            this.structured = structured;
             this.publicFile = publicFile;
             this.secretFile = secretFile;
-            this.legacyCard = legacyCard;
         }
 
         public Path getDir() { return dir; }
-        public boolean isStructured() { return structured; }
         public CharacterDef.PublicFile getPublicFile() { return publicFile; }
         public CharacterDef.SecretFile getSecretFile() { return secretFile; }
-        public CharacterDef.LegacyCard getLegacyCard() { return legacyCard; }
     }
 
     public static final class ArcEntry {

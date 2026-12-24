@@ -1,6 +1,5 @@
 package com.wanxiang.engine.service.player;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.wanxiang.engine.domain.actor.Actor;
@@ -101,7 +100,6 @@ public class PlayerCardService {
         Path writeDir = PlayerCardOverrideWriter.characterOverrideDir(overrideRoot, playerId);
         boolean existingOverride = fileStore.exists(writeDir.resolve("public.json")) && fileStore.exists(writeDir.resolve("secret.json"));
         Path readDir = existingOverride ? writeDir : staticCharDir;
-        boolean newFormat = fileStore.exists(staticCharDir.resolve("public.json")) && fileStore.exists(staticCharDir.resolve("secret.json"));
         fileStore.createDirectories(writeDir);
 
         Map<String, Object> existing = ActorData.of(player).toMapCopy();
@@ -134,73 +132,55 @@ public class PlayerCardService {
         if (persona.length() > 4000) throw new IllegalArgumentException("Persona/background must be at most 4000 characters");
 
         boolean roleChanged = !role.equals(PlayerCardValidationService.str(existing, "role", ""));
-        JsonNode legacyCardBase = null;
-        if (!newFormat) {
-            Path legacyCardFile = readDir.resolve("card.json");
-            if (fileStore.exists(legacyCardFile)) legacyCardBase = om.readTree(fileStore.readString(legacyCardFile));
-        }
-        // ---- 文件：card.json（旧格式）或 public.json + secret.json（新格式）----
+        // ---- 文件：public.json + secret.json ----
         PlayerCardDocumentRenderer.ExistingCardResult rendered = documentRenderer.renderExistingCard(
                 new PlayerCardDocumentRenderer.ExistingCardInput(
                         playerId, name, role, gender, age, appearance, currentGoal,
                         abilities, items, constraints, coverName, coverJob, coverLanguage, coverDocs,
-                        newFormat, existing, legacyCardBase));
+                        existing));
         ObjectNode card = rendered.card();
         ObjectNode data = rendered.data();
-        if (newFormat) {
-            overrideWriter.writeNewFormatFiles(readDir, writeDir, playerId, name, persona, data, oldName, card, roleChanged);
-        } else {
-            fileStore.writeString(writeDir.resolve("card.json"), documentRenderer.prettyJson(card));
-            fileStore.writeString(writeDir.resolve("persona.md"), persona);
-        }
+        overrideWriter.writeNewFormatFiles(readDir, writeDir, playerId, name, persona, data, oldName, card, roleChanged);
 
         // ---- 运行时文件：persona / examples / secrets 与 TextBlock（静态目录不改）----
         overrideWriter.upsertTextBlock(playerId, "persona", persona, false);
         overrideWriter.updateNameInDoc(readDir, writeDir, "examples", oldName, name);
         overrideWriter.updateNameInDoc(readDir, writeDir, "secrets", oldName, name);
 
-        // ---- 数据库：Actor ----
-        Map<String, Object> newData;
-        if (newFormat) {
-            // 新格式：以现有 Actor.data 为底（保留 relations/impressions/initialRelations 等引擎数据），只替换角色卡可见字段
-            newData = new LinkedHashMap<>(existing);
-            for (String key : List.of("role", "gender", "age", "appearance", "abilities", "items", "motives", "constraints",
-                    "cover", "aliases", "known", "stats")) {
-                if (data.has(key)) newData.put(key, om.convertValue(data.get(key), Object.class));
-                else newData.remove(key);
-            }
-            ObjectNode pub = (ObjectNode) om.readTree(fileStore.readString(writeDir.resolve("public.json")));
-            ObjectNode sec = (ObjectNode) om.readTree(fileStore.readString(writeDir.resolve("secret.json")));
-            Map<String, Object> pubInfo = om.convertValue(pub.path("data"), om.getTypeFactory().constructMapType(LinkedHashMap.class, String.class, Object.class));
-            pubInfo.put("publicName", pub.path("publicName").asText(name));
-            Map<String, Object> secInfo = om.convertValue(sec.path("data"), om.getTypeFactory().constructMapType(LinkedHashMap.class, String.class, Object.class));
-            secInfo.put("trueName", sec.path("trueName").asText(name));
-            secInfo.put("trueIdentity", sec.path("trueIdentity").asText(""));
-            newData.put("publicName", pub.path("publicName").asText(name));
-            newData.put("publicInfo", pubInfo);
-            newData.put("secretInfo", secInfo);
-            if (!(newData.get("relations") instanceof List<?>)) newData.put("relations", new ArrayList<>());
-            if (!(newData.get("initialRelations") instanceof List<?>)) newData.put("initialRelations", new ArrayList<>());
-            if (!(newData.get("impressions") instanceof Map<?, ?>)) {
-                @SuppressWarnings("unchecked")
-                List<Map<String, Object>> rels = (List<Map<String, Object>>) newData.get("relations");
-                newData.put("impressions", CharacterDataSupport.buildImpressions(playerId, rels, 0));
-            }
-        } else {
-            newData = om.convertValue(data, om.getTypeFactory().constructMapType(LinkedHashMap.class, String.class, Object.class));
+        // ---- 数据库：Actor：以现有 Actor.data 为底（保留 relations/impressions/initialRelations 等引擎数据），只替换角色卡可见字段 ----
+        Map<String, Object> newData = new LinkedHashMap<>(existing);
+        for (String key : List.of("role", "gender", "age", "appearance", "abilities", "items", "motives", "constraints",
+                "cover", "aliases", "known", "stats")) {
+            if (data.has(key)) newData.put(key, om.convertValue(data.get(key), Object.class));
+            else newData.remove(key);
+        }
+        ObjectNode pub = (ObjectNode) om.readTree(fileStore.readString(writeDir.resolve("public.json")));
+        ObjectNode sec = (ObjectNode) om.readTree(fileStore.readString(writeDir.resolve("secret.json")));
+        Map<String, Object> pubInfo = om.convertValue(pub.path("data"), om.getTypeFactory().constructMapType(LinkedHashMap.class, String.class, Object.class));
+        pubInfo.put("publicName", pub.path("publicName").asText(name));
+        Map<String, Object> secInfo = om.convertValue(sec.path("data"), om.getTypeFactory().constructMapType(LinkedHashMap.class, String.class, Object.class));
+        secInfo.put("trueName", sec.path("trueName").asText(name));
+        secInfo.put("trueIdentity", sec.path("trueIdentity").asText(""));
+        newData.put("publicName", pub.path("publicName").asText(name));
+        newData.put("publicInfo", pubInfo);
+        newData.put("secretInfo", secInfo);
+        if (!(newData.get("relations") instanceof List<?>)) newData.put("relations", new ArrayList<>());
+        if (!(newData.get("initialRelations") instanceof List<?>)) newData.put("initialRelations", new ArrayList<>());
+        if (!(newData.get("impressions") instanceof Map<?, ?>)) {
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> rels = (List<Map<String, Object>>) newData.get("relations");
+            newData.put("impressions", CharacterDataSupport.buildImpressions(playerId, rels, 0));
         }
         player.setName(name);
         player.setData(newData);
         actorStore.save(player);
 
-        if (newFormat) {
-            String oldCoverName = PlayerCardValidationService.coverField(existing, "name");
-            String oldPublicName = PlayerCardRules.coverPublicName(oldName, oldCoverName);
-            String newPublicName = PlayerCardRules.coverPublicName(name, coverName);
-            if (!oldName.equals(name) || !oldPublicName.equals(newPublicName)) {
-                overrideWriter.updateOtherCharactersOnPlayerRename(staticCharDir, overrideRoot, playerId, oldName, name,
-                        oldPublicName, newPublicName, coverJob);
-            }
+        String oldCoverName = PlayerCardValidationService.coverField(existing, "name");
+        String oldPublicName = PlayerCardRules.coverPublicName(oldName, oldCoverName);
+        String newPublicName = PlayerCardRules.coverPublicName(name, coverName);
+        if (!oldName.equals(name) || !oldPublicName.equals(newPublicName)) {
+            overrideWriter.updateOtherCharactersOnPlayerRename(staticCharDir, overrideRoot, playerId, oldName, name,
+                    oldPublicName, newPublicName, coverJob);
         }
 
         // ---- 数据库：主角当前档案 / 随身物品（开局同步到 inventory 与 initialInventory）----

@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 主角卡文件渲染器：把已校验字段渲染为 card.json / public.json / secret.json / Actor.data 结构。
+ * 主角卡文件渲染器：把已校验字段渲染为 public.json / secret.json / Actor.data 结构。
  * 不读写文件、不访问数据库、不调用 LLM；持久化仍由 PlayerCardService 与 PlayerCardOverrideWriter 负责。
  */
 @Component
@@ -39,9 +39,7 @@ public class PlayerCardDocumentRenderer {
             String coverJob,
             String coverLanguage,
             List<String> coverDocuments,
-            boolean newFormat,
-            Map<String, Object> existingActorData,
-            JsonNode legacyCardBase
+            Map<String, Object> existingActorData
     ) {}
 
     public record ExistingCardResult(ObjectNode card, ObjectNode data, List<String> aliases, String coverPublicName) {}
@@ -91,21 +89,13 @@ public class PlayerCardDocumentRenderer {
     ) {}
 
     public ExistingCardResult renderExistingCard(ExistingCardInput input) {
-        ObjectNode card;
-        if (input.newFormat()) {
-            card = om.createObjectNode();
-            card.put("id", input.playerId());
-            card.put("name", input.name());
-            ObjectNode baseData = card.putObject("data");
-            Map<String, Object> src = new LinkedHashMap<>(input.existingActorData() == null ? Map.of() : input.existingActorData());
-            for (String internal : List.of("publicInfo", "secretInfo", "relations", "impressions", "publicName")) src.remove(internal);
-            baseData.setAll((ObjectNode) om.valueToTree(src));
-        } else {
-            JsonNode oldCard = input.legacyCardBase();
-            card = oldCard != null && oldCard.isObject() ? (ObjectNode) oldCard.deepCopy() : om.createObjectNode();
-            card.put("id", input.playerId());
-            card.put("name", input.name());
-        }
+        ObjectNode card = om.createObjectNode();
+        card.put("id", input.playerId());
+        card.put("name", input.name());
+        ObjectNode baseData = card.putObject("data");
+        Map<String, Object> src = new LinkedHashMap<>(input.existingActorData() == null ? Map.of() : input.existingActorData());
+        for (String internal : List.of("publicInfo", "secretInfo", "relations", "impressions", "publicName")) src.remove(internal);
+        baseData.setAll((ObjectNode) om.valueToTree(src));
         if (card.path("kind").asText("").isBlank()) card.put("kind", "INDIVIDUAL");
         if (card.path("control").asText("").isBlank()) card.put("control", "PLAYER");
         ObjectNode data = card.path("data").isObject() ? (ObjectNode) card.get("data") : card.putObject("data");

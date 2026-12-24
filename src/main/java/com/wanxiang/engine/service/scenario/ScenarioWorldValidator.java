@@ -183,43 +183,39 @@ final class ScenarioWorldValidator {
 
         for (ScenarioPackage.CharacterEntry e : pkg.getCharacters()) {
             String dirName = e.getDir().getFileName().toString();
-            if (e.isStructured()) {
-                CharacterDef.PublicFile pub = e.getPublicFile();
-                CharacterDef.SecretFile sec = e.getSecretFile();
-                String base = "characters/" + dirName + "/public.json";
-                ext(c, base, pub);
-                ext(c, base + ".data", pub.getData());
-                if (pub.getData() != null) ext(c, base + ".data.cover", pub.getData().getCover());
-                String secBase = "characters/" + dirName + "/secret.json";
-                ext(c, secBase, sec);
-                ext(c, secBase + ".data", sec.getData());
-                if (sec.getData() != null) {
-                    if (sec.getData().getSecrets() != null) {
-                        for (int i = 0; i < sec.getData().getSecrets().size(); i++) {
-                            ext(c, secBase + ".data.secrets[" + i + "]", sec.getData().getSecrets().get(i));
-                        }
-                    }
-                    if (sec.getData().getItems() != null) {
-                        for (int i = 0; i < sec.getData().getItems().size(); i++) {
-                            ext(c, secBase + ".data.items[" + i + "]", sec.getData().getItems().get(i));
-                        }
-                    }
-                    CharacterDef.MotivesDef motives = sec.getData().getMotives();
-                    if (motives != null) {
-                        ext(c, secBase + ".data.motives", motives);
-                        ext(c, secBase + ".data.motives.ultimate", motives.getUltimate());
-                        ext(c, secBase + ".data.motives.arc", motives.getArc());
-                        ext(c, secBase + ".data.motives.current", motives.getCurrent());
-                    }
-                    ext(c, secBase + ".data.agenda", sec.getData().getAgenda());
-                }
-                if (sec.getBeliefs() != null) {
-                    for (int i = 0; i < sec.getBeliefs().size(); i++) {
-                        ext(c, secBase + ".beliefs[" + i + "]", sec.getBeliefs().get(i));
+            CharacterDef.PublicFile pub = e.getPublicFile();
+            CharacterDef.SecretFile sec = e.getSecretFile();
+            String base = "characters/" + dirName + "/public.json";
+            ext(c, base, pub);
+            ext(c, base + ".data", pub.getData());
+            if (pub.getData() != null) ext(c, base + ".data.cover", pub.getData().getCover());
+            String secBase = "characters/" + dirName + "/secret.json";
+            ext(c, secBase, sec);
+            ext(c, secBase + ".data", sec.getData());
+            if (sec.getData() != null) {
+                if (sec.getData().getSecrets() != null) {
+                    for (int i = 0; i < sec.getData().getSecrets().size(); i++) {
+                        ext(c, secBase + ".data.secrets[" + i + "]", sec.getData().getSecrets().get(i));
                     }
                 }
-            } else {
-                ext(c, "characters/" + dirName + "/card.json", e.getLegacyCard());
+                if (sec.getData().getItems() != null) {
+                    for (int i = 0; i < sec.getData().getItems().size(); i++) {
+                        ext(c, secBase + ".data.items[" + i + "]", sec.getData().getItems().get(i));
+                    }
+                }
+                CharacterDef.MotivesDef motives = sec.getData().getMotives();
+                if (motives != null) {
+                    ext(c, secBase + ".data.motives", motives);
+                    ext(c, secBase + ".data.motives.ultimate", motives.getUltimate());
+                    ext(c, secBase + ".data.motives.arc", motives.getArc());
+                    ext(c, secBase + ".data.motives.current", motives.getCurrent());
+                }
+                ext(c, secBase + ".data.agenda", sec.getData().getAgenda());
+            }
+            if (sec.getBeliefs() != null) {
+                for (int i = 0; i < sec.getBeliefs().size(); i++) {
+                    ext(c, secBase + ".beliefs[" + i + "]", sec.getBeliefs().get(i));
+                }
             }
         }
         for (ScenarioPackage.ArcEntry e : pkg.getArcs()) {

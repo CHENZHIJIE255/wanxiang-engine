@@ -514,14 +514,12 @@ final class DraftScaffoldService {
                 for (Path d : fileStore.list(charsDir)) {
                     if (!fileStore.isDirectory(d)) continue;
                     ids.add(d.getFileName().toString());
-                    for (String fn : List.of("public.json", "card.json")) {
-                        Path f = d.resolve(fn);
-                        if (!fileStore.isRegularFile(f)) continue;
-                        try {
-                            String cid = om.readTree(fileStore.readString(f)).path("id").asText("");
-                            if (!cid.isBlank()) ids.add(cid);
-                        } catch (Exception ignored) { }
-                    }
+                    Path f = d.resolve("public.json");
+                    if (!fileStore.isRegularFile(f)) continue;
+                    try {
+                        String cid = om.readTree(fileStore.readString(f)).path("id").asText("");
+                        if (!cid.isBlank()) ids.add(cid);
+                    } catch (Exception ignored) { }
                 }
             } catch (Exception ignored) { }
         }

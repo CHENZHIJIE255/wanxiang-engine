@@ -2,7 +2,6 @@ package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.wanxiang.engine.service.player.PlayerCardDocumentRenderer;
 import org.junit.jupiter.api.Test;
 
@@ -32,7 +31,7 @@ class PlayerCardDocumentRendererTest {
                 "c_hero", "安娜", "记者", "", "29", "灰大衣", "查清真相",
                 List.of("推理"), List.of("笔记本", "手枪"), List.of("不伤无辜"),
                 "安娜（记者）", "记者", "德语", List.of("记者证"),
-                true, existing, null));
+                existing));
 
         assertEquals("c_hero", result.card().path("id").asText());
         assertEquals("安娜", result.card().path("name").asText());
@@ -63,27 +62,6 @@ class PlayerCardDocumentRendererTest {
         assertEquals(80, data.path("stats").path("hp").asInt());
         assertEquals("安娜", result.coverPublicName());
         assertTrue(renderer.prettyJson(result.card()).endsWith("\n"));
-    }
-
-    @Test
-    void rendersExistingLegacyCardPreservingUnknownFields() {
-        ObjectNode legacy = om.createObjectNode();
-        legacy.put("legacyField", "keep-me");
-        legacy.putObject("data").put("custom", "value");
-        var result = renderer.renderExistingCard(new PlayerCardDocumentRenderer.ExistingCardInput(
-                "c_hero", "新名", "侦探", "female", "30", "外套", "",
-                List.of(), List.of("放大镜"), List.of(),
-                "", "职员", "英语", List.of(),
-                false, Map.of(), legacy));
-
-        assertEquals("keep-me", result.card().path("legacyField").asText());
-        assertEquals("value", result.data().path("custom").asText());
-        assertEquals("新名", result.card().path("name").asText());
-        assertEquals("female", result.data().path("gender").asText());
-        assertEquals("侦探", result.data().path("role").asText());
-        assertEquals("放大镜", result.data().path("items").get(0).path("name").asText());
-        assertTrue(result.data().path("stats").path("stability").isNumber());
-        assertEquals(List.of("新名"), om.convertValue(result.data().path("aliases"), List.class));
     }
 
     @Test

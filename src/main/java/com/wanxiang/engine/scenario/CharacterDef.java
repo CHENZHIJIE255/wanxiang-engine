@@ -10,7 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** 角色卡（public.json / secret.json / 旧 card.json）的类型化 JavaBean 模型 */
+/** 角色卡（public.json / secret.json）的类型化 JavaBean 模型 */
 public final class CharacterDef {
 
     private CharacterDef() {}
@@ -169,17 +169,4 @@ public final class CharacterDef {
         private String how;
     }
 
-    /** 旧格式 card.json */
-    @Data
-    @NoArgsConstructor
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    public static class LegacyCard extends Extensible {
-        private String id;
-        private String name;
-        private String kind = "INDIVIDUAL";
-        private String control;
-        private List<String> templates = new ArrayList<>();
-        private Map<String, Object> data = new LinkedHashMap<>();
-        private List<BeliefDef> beliefs = new ArrayList<>();
-    }
 }

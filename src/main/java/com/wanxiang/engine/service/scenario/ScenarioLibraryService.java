@@ -165,7 +165,7 @@ public class ScenarioLibraryService {
                 for (Path d : packageStore.listDirectories(charsDir)) {
                     String name = d.getFileName().toString();
                     if (name.startsWith(".")) continue;
-                    if (packageStore.isRegularFile(d.resolve("public.json")) || packageStore.isRegularFile(d.resolve("card.json"))) characters++;
+                    if (packageStore.isRegularFile(d.resolve("public.json"))) characters++;
                 }
             } catch (Exception ignored) { }
         }

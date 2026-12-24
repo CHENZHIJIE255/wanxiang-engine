@@ -11,7 +11,6 @@ import com.wanxiang.engine.domain.actor.Attitude;
 import com.wanxiang.engine.domain.actor.Belief;
 import com.wanxiang.engine.domain.event.EventActor;
 import com.wanxiang.engine.scenario.CharacterDef;
-import com.wanxiang.engine.scenario.ScenarioFileLimits;
 import com.wanxiang.engine.scenario.ScenarioPackage;
 import com.wanxiang.engine.service.IdGen;
 import com.wanxiang.engine.service.character.CharacterDataSupport;
@@ -35,7 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** 剧本静态同步：结构化/旧版角色卡、角色文本块与初始信念，并清理已移除固定角色的运行时孤儿记录。 */
+/** 剧本静态同步：结构化角色卡、角色文本块与初始信念，并清理已移除固定角色的运行时孤儿记录。 */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -55,17 +54,12 @@ class ScenarioCharacterSyncer {
         Set<String> presentIds = new LinkedHashSet<>();
         if (characters != null) {
             for (ScenarioPackage.CharacterEntry entry : characters) {
-                String id = trim(entry.isStructured() ? entry.getPublicFile().getId() : entry.getLegacyCard().getId());
+                String id = trim(entry.getPublicFile().getId());
                 if (id.isEmpty()) throw new IllegalArgumentException("Character is missing id: " + entry.getDir().getFileName());
                 if (!presentIds.add(id)) throw new IllegalArgumentException("Duplicate character ID: " + id);
                 Actor existing = actorStore.findById(id).orElse(null);
-                if (entry.isStructured()) {
-                    if (existing == null) loadStructuredCharacter(entry);
-                    else syncExistingStructuredCharacter(existing, entry);
-                } else {
-                    if (existing == null) loadLegacyCharacter(entry);
-                    else syncExistingLegacyCharacter(existing, entry);
-                }
+                if (existing == null) loadStructuredCharacter(entry);
+                else syncExistingStructuredCharacter(existing, entry);
             }
         }
         for (Actor a : new ArrayList<>(actorStore.findByKind(ActorKind.INDIVIDUAL))) {
@@ -186,47 +180,6 @@ class ScenarioCharacterSyncer {
         upsertCharacterTextBlock(id, "secrets", joinedSecrets(sec.getData()), true);
     }
 
-    private void loadLegacyCharacter(ScenarioPackage.CharacterEntry entry) throws Exception {
-        Path dir = entry.getDir();
-        CharacterDef.LegacyCard card = entry.getLegacyCard();
-        String id = trim(card.getId());
-        String name = trim(card.getName());
-        if (name.isEmpty()) name = id;
-        Actor actor = Actor.builder()
-                .id(id)
-                .name(name)
-                .kind(ActorKind.valueOf(defaultIfBlank(card.getKind(), "INDIVIDUAL")))
-                .control(notBlank(card.getControl()) ? Control.valueOf(card.getControl()) : null)
-                .templates(templateList(card.getTemplates()))
-                .data(card.getData() == null ? new LinkedHashMap<>() : new LinkedHashMap<>(card.getData()))
-                .build();
-        actorStore.save(actor);
-        for (String field : List.of("persona", "examples", "secrets")) {
-            upsertCharacterTextBlock(id, field, readMd(dir.resolve(field + ".md")), "secrets".equals(field));
-        }
-        saveBeliefs(id, card.getBeliefs());
-    }
-
-    private void syncExistingLegacyCharacter(Actor actor, ScenarioPackage.CharacterEntry entry) throws Exception {
-        String id = actor.getId();
-        CharacterDef.LegacyCard card = entry.getLegacyCard();
-        String name = trim(card.getName());
-        Map<String, Object> data = ActorData.of(actor).toMapCopy();
-        for (String key : List.of("publicInfo", "secretInfo", "publicName")) data.remove(key);
-        if (card.getData() != null) data.putAll(card.getData());
-        actor.setName(name.isEmpty() ? id : name);
-        actor.setKind(ActorKind.valueOf(defaultIfBlank(card.getKind(), "INDIVIDUAL")));
-        if (notBlank(card.getControl())) actor.setControl(Control.valueOf(card.getControl()));
-        actor.setTemplates(templateList(card.getTemplates()));
-        actor.setData(data);
-        actorStore.save(actor);
-        for (String field : List.of("persona", "examples", "secrets")) {
-            Path md = entry.getDir().resolve(field + ".md");
-            String content = fileStore.isRegularFile(md) ? readMd(md) : "";
-            upsertCharacterTextBlock(id, field, content, "secrets".equals(field));
-        }
-    }
-
     private void saveBeliefs(String holderId, List<CharacterDef.BeliefDef> beliefs) {
         for (Belief old : beliefStore.findByHolderId(holderId)) beliefStore.delete(old);
         if (beliefs == null) return;
@@ -288,10 +241,6 @@ class ScenarioCharacterSyncer {
     private java.util.List<Map<String, Object>> parseRelationsFile(Path file) throws Exception {
         if (!fileStore.exists(file)) return new ArrayList<>();
         return CharacterDataSupport.parseRelations(om, fileStore.readString(file));
-    }
-
-    private String readMd(Path md) throws Exception {
-        return fileStore.isRegularFile(md) ? ScenarioFileLimits.readText(fileStore, md, "character file " + md.getFileName()) : "";
     }
 
     @SuppressWarnings("unchecked")

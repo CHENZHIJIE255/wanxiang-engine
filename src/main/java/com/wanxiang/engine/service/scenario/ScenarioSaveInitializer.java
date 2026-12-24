@@ -157,7 +157,6 @@ class ScenarioSaveInitializer {
         if (characters == null || playerId == null || playerId.isBlank()) return out;
         String pid = playerId.trim();
         for (ScenarioPackage.CharacterEntry entry : characters) {
-            if (!entry.isStructured()) continue;
             String id = trim(entry.getPublicFile().getId());
             if (!pid.equals(id)) continue;
             CharacterDef.SecretData secData = entry.getSecretFile().getData();
@@ -199,10 +198,9 @@ class ScenarioSaveInitializer {
         List<Map<String, Object>> list = new ArrayList<>();
         if (characters == null) return list;
         for (ScenarioPackage.CharacterEntry entry : characters) {
-            String holderId = trim(entry.isStructured() ? entry.getPublicFile().getId() : entry.getLegacyCard().getId());
+            String holderId = trim(entry.getPublicFile().getId());
             if (holderId.isEmpty()) continue;
-            List<CharacterDef.BeliefDef> beliefs = entry.isStructured()
-                    ? entry.getSecretFile().getBeliefs() : entry.getLegacyCard().getBeliefs();
+            List<CharacterDef.BeliefDef> beliefs = entry.getSecretFile().getBeliefs();
             if (beliefs == null) continue;
             for (CharacterDef.BeliefDef b : beliefs) {
                 Map<String, Object> m = new LinkedHashMap<>();
