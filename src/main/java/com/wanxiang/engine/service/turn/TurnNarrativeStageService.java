@@ -20,7 +20,7 @@ import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.scenario.ScenarioPromptService;
 import com.wanxiang.engine.service.knowledge.ObserverTextSanitizer;
 import com.wanxiang.engine.service.secret.SecretClaimService;
-import com.wanxiang.engine.service.secret.SecretMatcher;
+import com.wanxiang.engine.domain.secret.SecretMatcher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

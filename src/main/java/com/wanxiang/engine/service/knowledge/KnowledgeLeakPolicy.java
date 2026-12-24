@@ -4,7 +4,7 @@ import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.state.ActorData;
-import com.wanxiang.engine.service.secret.SecretMatcher;
+import com.wanxiang.engine.domain.secret.SecretMatcher;
 
 import java.util.List;
 import java.util.Map;

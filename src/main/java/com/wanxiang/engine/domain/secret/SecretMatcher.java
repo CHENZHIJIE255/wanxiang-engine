@@ -1,4 +1,4 @@
-package com.wanxiang.engine.service.secret;
+package com.wanxiang.engine.domain.secret;
 
 import java.text.Normalizer;
 import java.util.ArrayList;
@@ -10,7 +10,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 秘密文本匹配的统一策略（纯函数，无 Spring 依赖）：
+ * 秘密文本匹配的统一领域策略（纯函数，无 Spring/Jackson/持久化依赖）：
  * - keywords / 秘密原文匹配；
  * - NFKC + 只保留字母数字的归一化（防空格、标点、全角、零宽字符拆字绕过）；
  * - 拆字变体清理。
