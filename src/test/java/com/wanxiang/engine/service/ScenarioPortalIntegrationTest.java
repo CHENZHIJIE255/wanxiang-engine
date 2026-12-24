@@ -57,7 +57,6 @@ class ScenarioPortalIntegrationTest {
         rewriteManifest(libraryRoot.resolve("beta"), "s_beta", "Beta Scenario");
         registry.add("wanxiang.scenarios-dir", () -> libraryRoot.toString());
         registry.add("wanxiang.runtime-dir", () -> runtimeRoot.toString());
-        registry.add("wanxiang.scenario-dir", () -> libraryRoot.resolve("alpha").toString());
     }
 
     private static void rewriteManifest(Path dir, String scenarioId, String name) throws Exception {

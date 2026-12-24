@@ -42,7 +42,6 @@ class ApiContractIntegrationTest {
         Path scenarios = tempRoot.resolve("scenarios");
         copyTree(Paths.get("scenarios/timecop_1924"), scenarios.resolve("timecop_1924"));
         registry.add("wanxiang.scenarios-dir", () -> scenarios.toString());
-        registry.add("wanxiang.scenario-dir", () -> scenarios.resolve("timecop_1924").toString());
         registry.add("wanxiang.runtime-dir", () -> tempRoot.resolve("runtime").toString());
         registry.add("wanxiang.logs.dir", () -> tempRoot.resolve("logs").toString());
     }

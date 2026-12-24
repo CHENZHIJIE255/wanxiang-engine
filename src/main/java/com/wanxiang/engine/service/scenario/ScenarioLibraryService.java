@@ -36,11 +36,6 @@ public class ScenarioLibraryService {
 
     public List<Map<String, Object>> list() {
         LinkedHashSet<String> ids = new LinkedHashSet<>(runtimePaths.listLibraryIds());
-        String activeId = runtimePaths.activeScenarioId();
-        Path activeDir = runtimePaths.activeScenarioDirOrNull();
-        if (activeId != null && activeDir != null && packageStore.isRegularFile(activeDir.resolve("scenario.json"))) {
-            ids.add(activeId); // 兼容 wanxiang.scenario-dir 指向剧本库外部的单测/旧配置
-        }
         List<Map<String, Object>> out = new ArrayList<>();
         for (String id : ids) out.add(describe(id));
         return out;

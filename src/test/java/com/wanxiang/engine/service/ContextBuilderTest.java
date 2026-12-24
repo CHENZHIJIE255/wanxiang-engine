@@ -44,8 +44,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:wanxiang_context_test;DB_CLOSE_DELAY=-1;NON_KEYWORDS=DAY,HOUR,MINUTE",
         "spring.jpa.hibernate.ddl-auto=validate",
-        "wanxiang.llm.mock=true",
-        "wanxiang.scenario-dir=scenarios/timecop_1924"
+        "wanxiang.llm.mock=true"
 })
 class ContextBuilderTest {
 
@@ -54,7 +53,10 @@ class ContextBuilderTest {
     @DynamicPropertySource
     static void runtimeDirs(DynamicPropertyRegistry registry) throws Exception {
         runtimeTemp = Files.createTempDirectory("wanxiang-runtime-context-");
-        registry.add("wanxiang.runtime-dir", () -> runtimeTemp.resolve("runtime").toString());
+        Path runtimeRoot = runtimeTemp.resolve("runtime");
+        Files.createDirectories(runtimeRoot);
+        Files.writeString(runtimeRoot.resolve(".active"), "timecop_1924\n");
+        registry.add("wanxiang.runtime-dir", runtimeRoot::toString);
     }
 
     @Autowired ContextBuilder contextBuilder;

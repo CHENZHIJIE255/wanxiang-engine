@@ -56,7 +56,6 @@ jobs:
           java -Dfile.encoding=UTF-8 -jar target/wanxiang-engine-0.1.0.jar \
             --server.port=18080 \
             --wanxiang.llm.mock=true \
-            --wanxiang.scenario-dir=scenarios/timecop_1924 \
             --wanxiang.runtime-dir=/tmp/wanxiang-e2e-runtime \
             > /tmp/wanxiang-e2e-backend.log 2>&1 &
           for i in $(seq 1 45); do

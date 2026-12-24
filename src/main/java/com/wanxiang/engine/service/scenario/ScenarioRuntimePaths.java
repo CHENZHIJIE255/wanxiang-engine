@@ -19,9 +19,6 @@ import java.util.regex.Pattern;
  * - 活动剧本标记（<runtimeRoot>/.active），记录门户最后打开的剧本；
  * - 每个剧本独立的运行时目录：
  *   <runtimeRoot>/<scenarioId>/{secrets,audit,snapshots,saves/current}。
- *
- * 保留 wanxiang.secrets.dir / wanxiang.audit.dir / wanxiang.snapshots.dir 覆盖项，便于旧配置和单测使用；
- * 生产环境不设置这些覆盖项时，自动按活动剧本隔离。
  */
 @Slf4j
 @Service
@@ -32,49 +29,25 @@ public class ScenarioRuntimePaths {
 
     private final Path scenariosRoot;
     private final Path runtimeRoot;
-    private final Path legacyScenarioDir;
-    private final Path legacySecretsDir;
-    private final Path legacyAuditDir;
-    private final Path legacySnapshotsDir;
     private final FileStore fileStore;
 
     private volatile String activeId;
     private volatile Path activeDir;
 
-    public ScenarioRuntimePaths(
-            String scenariosDir,
-            String scenarioDir,
-            String runtimeDir,
-            String secretsDir,
-            String auditDir,
-            String snapshotsDir) {
-        this(scenariosDir, scenarioDir, runtimeDir, secretsDir, auditDir, snapshotsDir, new LocalFileStore());
+    public ScenarioRuntimePaths(String scenariosDir, String runtimeDir) {
+        this(scenariosDir, runtimeDir, new LocalFileStore());
     }
 
     @Autowired
     public ScenarioRuntimePaths(
             @Value("${wanxiang.scenarios-dir:scenarios}") String scenariosDir,
-            @Value("${wanxiang.scenario-dir:}") String scenarioDir,
             @Value("${wanxiang.runtime-dir:}") String runtimeDir,
-            @Value("${wanxiang.secrets.dir:}") String secretsDir,
-            @Value("${wanxiang.audit.dir:}") String auditDir,
-            @Value("${wanxiang.snapshots.dir:}") String snapshotsDir,
             FileStore fileStore) {
         this.fileStore = fileStore == null ? new LocalFileStore() : fileStore;
         this.scenariosRoot = Path.of(blankTo(scenariosDir, "scenarios")).toAbsolutePath().normalize();
-        this.legacyScenarioDir = blank(scenarioDir) ? null : Path.of(scenarioDir).toAbsolutePath().normalize();
-        this.legacySecretsDir = blank(secretsDir) ? null : Path.of(secretsDir).toAbsolutePath().normalize();
-        this.legacyAuditDir = blank(auditDir) ? null : Path.of(auditDir).toAbsolutePath().normalize();
-        this.legacySnapshotsDir = blank(snapshotsDir) ? null : Path.of(snapshotsDir).toAbsolutePath().normalize();
-        if (!blank(runtimeDir)) {
-            this.runtimeRoot = Path.of(runtimeDir).toAbsolutePath().normalize();
-        } else if (legacySecretsDir != null) {
-            // 旧测试/单剧本配置只指定了 secrets/audit/snapshots 目录：把活动标记放在它们共同的父目录
-            this.runtimeRoot = legacySecretsDir.getParent() == null ? Path.of("data/scenarios").toAbsolutePath().normalize()
-                    : legacySecretsDir.getParent();
-        } else {
-            this.runtimeRoot = Path.of("data/scenarios").toAbsolutePath().normalize();
-        }
+        this.runtimeRoot = blank(runtimeDir)
+                ? Path.of("data/scenarios").toAbsolutePath().normalize()
+                : Path.of(runtimeDir).toAbsolutePath().normalize();
     }
 
     public Path scenariosRoot() {
@@ -155,32 +128,11 @@ public class ScenarioRuntimePaths {
         return dir;
     }
 
-    /** 解析活动剧本目录：优先剧本库目录；若不存在则允许旧的 wanxiang.scenario-dir 外部目录（单测/兼容） */
+    /** 解析剧本库中的剧本目录：目录存在且包含 scenario.json 才有效 */
     public Path resolveActiveScenarioDir(String id) {
         if (!isValidId(id)) return null;
         Path lib = scenarioDir(id);
-        if (fileStore.isRegularFile(lib.resolve("scenario.json"))) return lib;
-        String legacyId = legacyScenarioId();
-        if (legacyScenarioDir != null && id.equals(legacyId) && fileStore.isRegularFile(legacyScenarioDir.resolve("scenario.json"))) {
-            return legacyScenarioDir;
-        }
-        return null;
-    }
-
-    public Path legacyScenarioDir() {
-        return legacyScenarioDir;
-    }
-
-    /** 旧配置 wanxiang.scenario-dir 对应的剧本 ID（若目录存在） */
-    public String legacyScenarioId() {
-        if (legacyScenarioDir == null || !fileStore.isDirectory(legacyScenarioDir)) return null;
-        if (!fileStore.isRegularFile(legacyScenarioDir.resolve("scenario.json"))) return null;
-        Path fileName = legacyScenarioDir.getFileName();
-        if (fileName != null) {
-            String name = fileName.toString();
-            if (isValidId(name)) return name;
-        }
-        return sanitizeId(legacyScenarioDir.getFileName() == null ? "scenario" : legacyScenarioDir.getFileName().toString());
+        return fileStore.isRegularFile(lib.resolve("scenario.json")) ? lib : null;
     }
 
     /** 列出剧本库中带 scenario.json 的剧本目录名（不含隐藏/临时目录） */
@@ -264,30 +216,22 @@ public class ScenarioRuntimePaths {
         return overridesDir(requireActiveId());
     }
 
-    // ---- 当前活动剧本的运行时目录（旧覆盖项优先，否则按剧本隔离）----
+    // ---- 当前活动剧本的运行时目录（按剧本隔离）----
 
     public Path secretsDir() {
-        return legacySecretsDir != null ? legacySecretsDir : secretsDir(requireActiveId());
+        return secretsDir(requireActiveId());
     }
 
     public Path auditDir() {
-        return legacyAuditDir != null ? legacyAuditDir : auditDir(requireActiveId());
+        return auditDir(requireActiveId());
     }
 
     public Path snapshotsDir() {
-        return legacySnapshotsDir != null ? legacySnapshotsDir : snapshotsDir(requireActiveId());
+        return snapshotsDir(requireActiveId());
     }
 
     public Path playStateDir() {
         return playStateDir(requireActiveId());
-    }
-
-    public boolean usesLegacyOverrides() {
-        return legacySecretsDir != null || legacyAuditDir != null || legacySnapshotsDir != null;
-    }
-
-    public boolean isDefaultRuntimeLayout() {
-        return runtimeRoot.equals(Path.of("data/scenarios").toAbsolutePath().normalize());
     }
 
     private String requireActiveId() {

@@ -54,7 +54,6 @@ class ScenarioStaticSyncIntegrationTest {
         rewriteManifest(libraryRoot.resolve("beta"), "Beta Scenario");
         registry.add("wanxiang.scenarios-dir", () -> libraryRoot.toString());
         registry.add("wanxiang.runtime-dir", () -> tempRoot.resolve("runtime").toString());
-        registry.add("wanxiang.scenario-dir", () -> libraryRoot.resolve("alpha").toString());
     }
 
     private static void rewriteManifest(Path dir, String name) throws Exception {

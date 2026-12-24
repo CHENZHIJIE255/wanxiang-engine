@@ -53,10 +53,11 @@ class PlayerCardServiceTest {
     private static Path scenarioTemp;
 
     @DynamicPropertySource
-    static void scenarioDir(DynamicPropertyRegistry registry) throws Exception {
-        scenarioTemp = Files.createTempDirectory("wanxiang-scenario-card-");
+    static void scenarioLibrary(DynamicPropertyRegistry registry) throws Exception {
+        Path libraryRoot = Files.createTempDirectory("wanxiang-scenario-card-");
+        scenarioTemp = libraryRoot.resolve("timecop_1924");
         copyTree(Paths.get("scenarios/timecop_1924"), scenarioTemp);
-        registry.add("wanxiang.scenario-dir", () -> scenarioTemp.toString());
+        registry.add("wanxiang.scenarios-dir", libraryRoot::toString);
     }
 
     private static void copyTree(Path src, Path dst) throws Exception {

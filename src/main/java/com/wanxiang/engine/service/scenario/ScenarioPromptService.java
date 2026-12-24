@@ -22,7 +22,6 @@ public class ScenarioPromptService {
 
     private final ObjectMapper om;
     private final ScenarioRuntimePaths runtimePaths;
-    private final String fixedScenarioDir;
     private final FileStore fileStore;
     private volatile Map<String, String> extras;
     private volatile String loadedDir;
@@ -35,16 +34,7 @@ public class ScenarioPromptService {
     public ScenarioPromptService(ObjectMapper om, ScenarioRuntimePaths runtimePaths, FileStore fileStore) {
         this.om = om;
         this.runtimePaths = runtimePaths;
-        this.fixedScenarioDir = null;
         this.fileStore = fileStore == null ? new LocalFileStore() : fileStore;
-    }
-
-    /** 兼容单测/直接构造：固定使用某个剧本目录 */
-    public ScenarioPromptService(ObjectMapper om, String scenarioDir) {
-        this.om = om;
-        this.runtimePaths = null;
-        this.fixedScenarioDir = scenarioDir;
-        this.fileStore = new LocalFileStore();
     }
 
     /** 剧本热替换/切换后清空补充提示词缓存 */
@@ -122,15 +112,11 @@ public class ScenarioPromptService {
     }
 
     private String currentRootKey() {
-        if (fixedScenarioDir != null) return fixedScenarioDir;
-        if (runtimePaths == null) return "";
         Path dir = runtimePaths.activeScenarioDirOrNull();
         return dir == null ? "" : dir.toString();
     }
 
     private Path currentRoot() {
-        if (fixedScenarioDir != null) return Path.of(fixedScenarioDir);
-        if (runtimePaths == null) return null;
         return runtimePaths.activeScenarioDirOrNull();
     }
 

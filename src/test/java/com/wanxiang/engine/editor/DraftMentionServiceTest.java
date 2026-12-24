@@ -25,7 +25,7 @@ class DraftMentionServiceTest {
 
     @BeforeEach
     void setUp(@TempDir Path dir) throws Exception {
-        ScenarioRuntimePaths paths = new ScenarioRuntimePaths(dir.resolve("scenarios").toString(), "", dir.resolve("runtime").toString(), "", "", "");
+        ScenarioRuntimePaths paths = new ScenarioRuntimePaths(dir.resolve("scenarios").toString(), dir.resolve("runtime").toString());
         LocalLogService logs = new LocalLogService(om, new com.wanxiang.engine.service.store.LocalFileStore());
         ReflectionTestUtils.setField(logs, "logsDir", dir.resolve("logs").toString());
         draftService = new DraftService(paths, om, logs);

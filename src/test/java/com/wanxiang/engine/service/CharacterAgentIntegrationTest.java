@@ -63,13 +63,11 @@ class CharacterAgentIntegrationTest {
         registry.add("wanxiang.runtime-dir", () -> runtimeTemp.resolve("runtime").toString());
     }
 
-    private static Path scenarioTemp;
-
     @DynamicPropertySource
-    static void scenarioDir(DynamicPropertyRegistry registry) throws Exception {
-        scenarioTemp = Files.createTempDirectory("wanxiang-scenario-agent-");
-        copyTree(Paths.get("scenarios/timecop_1924"), scenarioTemp);
-        registry.add("wanxiang.scenario-dir", () -> scenarioTemp.toString());
+    static void scenarioLibrary(DynamicPropertyRegistry registry) throws Exception {
+        Path libraryRoot = Files.createTempDirectory("wanxiang-scenario-agent-");
+        copyTree(Paths.get("scenarios/timecop_1924"), libraryRoot.resolve("timecop_1924"));
+        registry.add("wanxiang.scenarios-dir", libraryRoot::toString);
     }
 
     private static void copyTree(Path src, Path dst) throws Exception {

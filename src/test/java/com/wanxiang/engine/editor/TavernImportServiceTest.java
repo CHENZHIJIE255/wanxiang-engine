@@ -42,7 +42,7 @@ class TavernImportServiceTest {
         Path runtimeRoot = dir.resolve("runtime");
         Files.createDirectories(libraryRoot);
         Files.createDirectories(runtimeRoot);
-        paths = new ScenarioRuntimePaths(libraryRoot.toString(), "", runtimeRoot.toString(), "", "", "");
+        paths = new ScenarioRuntimePaths(libraryRoot.toString(), runtimeRoot.toString());
         LocalLogService logs = new LocalLogService(om, new com.wanxiang.engine.service.store.LocalFileStore());
         ReflectionTestUtils.setField(logs, "logsDir", dir.resolve("logs").toString());
         draftService = new DraftService(paths, om, logs);

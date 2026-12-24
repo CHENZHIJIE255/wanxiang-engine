@@ -58,27 +58,18 @@ public class ScenarioRuntimeService implements ApplicationRunner {
         fileStore.createDirectories(runtimePaths.runtimeRoot());
         // 草稿试玩恢复由 editor 模块的 DraftPreviewRecoveryRunner 在更高优先级先执行
         String markerId = runtimePaths.readMarker();
-        boolean hadMarker = markerId != null && runtimePaths.isValidId(markerId);
-
         String activeId = null;
         Path activeDir = null;
-        if (hadMarker) {
+        if (markerId != null && runtimePaths.isValidId(markerId)) {
             activeDir = runtimePaths.resolveActiveScenarioDir(markerId);
             if (activeDir != null) activeId = markerId;
             else log.warn("活动剧本标记指向的剧本不存在：{}，将重新选择初始剧本", markerId);
         }
         if (activeId == null) {
-            String legacyId = runtimePaths.legacyScenarioId();
-            Path legacyDir = runtimePaths.legacyScenarioDir();
-            if (legacyId != null && legacyDir != null && fileStore.isRegularFile(legacyDir.resolve("scenario.json"))) {
-                activeId = legacyId;
-                activeDir = legacyDir;
-            } else {
-                List<String> ids = runtimePaths.listLibraryIds();
-                if (!ids.isEmpty()) {
-                    activeId = ids.get(0);
-                    activeDir = runtimePaths.scenarioDir(activeId);
-                }
+            List<String> ids = runtimePaths.listLibraryIds();
+            if (!ids.isEmpty()) {
+                activeId = ids.get(0);
+                activeDir = runtimePaths.scenarioDir(activeId);
             }
         }
         // 数据库里的存档自带 scenarioKey：活动标记丢失/不一致时以数据库归属为准，避免把旧存档套到别的剧本上
@@ -103,11 +94,6 @@ public class ScenarioRuntimeService implements ApplicationRunner {
         }
         runtimePaths.setActive(activeId, activeDir);
 
-        // 旧单剧本布局迁移：仅首次启动且使用默认 data/scenarios 布局时，把旧的 data/{secrets,audit,snapshots} 复制到该剧本目录
-        if (!hadMarker && runtimePaths.isDefaultRuntimeLayout() && !runtimePaths.usesLegacyOverrides()) {
-            migrateLegacyRuntimeDirs(activeId);
-        }
-
         boolean fresh = scenarioLoader.startupLoad(activeDir);
         scenarioPromptService.reload();
         if (fresh) {
@@ -125,25 +111,6 @@ public class ScenarioRuntimeService implements ApplicationRunner {
             log.warn("启动时保存当前剧本进度包失败（不影响继续游玩）：{}", e.getMessage());
         }
         log.info("启动加载活动剧本：{}（{}，{}）", activeId, activeDir, fresh ? "首次导入" : "沿用现有存档");
-    }
-
-    private void migrateLegacyRuntimeDirs(String activeId) {
-        Path oldSecrets = Path.of("data/secrets").toAbsolutePath().normalize();
-        Path oldAudit = Path.of("data/audit").toAbsolutePath().normalize();
-        Path oldSnapshots = Path.of("data/snapshots").toAbsolutePath().normalize();
-        copyLegacyIfMissing(oldSecrets, runtimePaths.secretsDir(activeId));
-        copyLegacyIfMissing(oldAudit, runtimePaths.auditDir(activeId));
-        copyLegacyIfMissing(oldSnapshots, runtimePaths.snapshotsDir(activeId));
-    }
-
-    private void copyLegacyIfMissing(Path src, Path dst) {
-        try {
-            if (!fileStore.isDirectory(src) || fileStore.exists(dst)) return;
-            fileStore.copyTree(src, dst, true);
-            log.info("已迁移旧运行时目录：{} → {}", src, dst);
-        } catch (Exception e) {
-            log.warn("迁移旧运行时目录失败（{} → {}）：{}", src, dst, e.getMessage());
-        }
     }
 
     /** 打开/切换活动剧本（门户点击进入） */

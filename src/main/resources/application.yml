@@ -43,23 +43,13 @@ wanxiang:
     dir: ${WANXIANG_LOGS_DIR:data/logs}
   # 多剧本门户：剧本库根目录，每个子目录是一个标准剧本包（含 scenario.json）
   scenarios-dir: ${WANXIANG_SCENARIOS_DIR:scenarios}
-  # 可选：首次启动（还没有 activity 标记时）优先打开的剧本目录；之后以门户最后打开的剧本为准
-  scenario-dir: ${SCENARIO_DIR:}
   # 每个剧本独立的运行时目录：<runtime-dir>/<scenarioId>/{secrets,audit,snapshots,saves/current}
   runtime-dir: ${WANXIANG_RUNTIME_DIR:data/scenarios}
   debug:
     enabled: ${WANXIANG_DEBUG:false}
   audit:
-    # 旧版单目录覆盖项，默认留空即按活动剧本隔离；仅用于兼容旧配置
-    dir: ${WANXIANG_AUDIT_DIR:}
     prompts:
       enabled: ${WANXIANG_AUDIT_PROMPTS:true}
-  secrets:
-    # 旧版单目录覆盖项，默认留空即按活动剧本隔离
-    dir: ${WANXIANG_SECRETS_DIR:}
-  snapshots:
-    # 旧版单目录覆盖项，默认留空即按活动剧本隔离
-    dir: ${WANXIANG_SNAPSHOTS_DIR:}
   rollback:
     max-steps: ${WANXIANG_ROLLBACK_MAX_STEPS:10}
   review:

@@ -81,10 +81,9 @@ class PlayerCardAssistantServiceTest {
                 """, StandardCharsets.UTF_8);
         Files.writeString(scenarioDir.resolve("arcs/a_main/truth.md"), "HIDDEN_TRUTH_MARKER\n", StandardCharsets.UTF_8);
 
-        ScenarioRuntimePaths paths = new ScenarioRuntimePaths(
-                dir.resolve("scenarios").toString(), "", dir.resolve("runtime").toString(), "", "", "");
+        ScenarioRuntimePaths paths = new ScenarioRuntimePaths(dir.resolve("scenarios").toString(), dir.resolve("runtime").toString());
         paths.setActive("test", scenarioDir);
-        ScenarioPromptService promptService = new ScenarioPromptService(om, scenarioDir.toString());
+        ScenarioPromptService promptService = new ScenarioPromptService(om, paths);
         llm = new FakeLlm();
         service = new PlayerCardAssistantService(om, llm, paths, promptService, new com.wanxiang.engine.service.store.LocalFileStore());
     }

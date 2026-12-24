@@ -52,7 +52,6 @@ class DraftPreviewIntegrationTest {
         om.writerWithDefaultPrettyPrinter().writeValue(libraryRoot.resolve("alpha/scenario.json").toFile(), man);
         registry.add("wanxiang.scenarios-dir", () -> libraryRoot.toString());
         registry.add("wanxiang.runtime-dir", () -> runtimeRoot.toString());
-        registry.add("wanxiang.scenario-dir", () -> libraryRoot.resolve("alpha").toString());
     }
 
     private static void copyTree(Path src, Path dst) throws Exception {
