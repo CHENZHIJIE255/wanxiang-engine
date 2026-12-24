@@ -35,6 +35,7 @@
 - run.bat / run.ps1：启动脚本
 - scenarios/：示例剧本
 - config/application.example.yml：配置示例
+- LICENSE / THIRD_PARTY_NOTICES.md：项目许可证与第三方组件说明
 - VERSION.txt：版本、提交号与校验信息
 
 更多说明见项目主页的 README。

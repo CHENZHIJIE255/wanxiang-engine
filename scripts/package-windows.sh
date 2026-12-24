@@ -77,7 +77,7 @@ sed -e "s/__JAR__/wanxiang-engine-${VERSION}.jar/g" \
 sed -e "s/__JAR__/wanxiang-engine-${VERSION}.jar/g" \
     -e "s/__VERSION__/${VERSION}/g" \
     scripts/windows/README-Windows-en.txt > "$STAGE/README-Windows-en.txt"
-if [[ -f LICENSE ]]; then cp LICENSE "$STAGE/LICENSE"; fi
+cp LICENSE "$STAGE/LICENSE"
 
 COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 BUILT="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"

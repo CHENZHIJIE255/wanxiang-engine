@@ -203,4 +203,4 @@ mvn -q -DskipTests package
 
 ## 许可证
 
-开源许可证将在正式发布前补充到仓库根目录的 `LICENSE` 文件中。
+本项目基于 [Apache License 2.0](LICENSE) 开源，许可证全文见根目录的 `LICENSE` 文件。

@@ -194,4 +194,4 @@ See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## License
 
-An open-source license will be added to the repository root `LICENSE` file before the official release.
+This project is licensed under the [Apache License 2.0](LICENSE). See the `LICENSE` file in the repository root for the full license text.

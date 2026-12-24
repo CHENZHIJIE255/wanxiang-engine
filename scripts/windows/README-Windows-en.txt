@@ -34,6 +34,7 @@ Wanxiang Engine __VERSION__ - Windows Portable Package
 - run.bat / run.ps1: launchers
 - scenarios/: sample scenarios (Chinese and English)
 - config/application.example.yml: sample configuration
+- LICENSE / THIRD_PARTY_NOTICES.md: project license and third-party notices
 - VERSION.txt: version, commit, and checksum information
 
 See the project README for more details.
