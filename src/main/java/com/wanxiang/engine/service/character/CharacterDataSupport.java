@@ -1,9 +1,8 @@
 package com.wanxiang.engine.service.character;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.wanxiang.engine.service.store.FileStore;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -16,13 +15,6 @@ import java.util.Set;
 public final class CharacterDataSupport {
 
     private CharacterDataSupport() {}
-
-    @SuppressWarnings("unchecked")
-    public static List<Map<String, Object>> parseRelations(ObjectMapper om, Path file) throws Exception {
-        List<Map<String, Object>> out = new ArrayList<>();
-        if (file == null || !Files.exists(file)) return out;
-        return parseRelations(om, Files.readString(file, StandardCharsets.UTF_8));
-    }
 
     @SuppressWarnings("unchecked")
     public static List<Map<String, Object>> parseRelations(ObjectMapper om, String text) {
@@ -114,18 +106,11 @@ public final class CharacterDataSupport {
         return out;
     }
 
-    public static void writeImpressions(ObjectMapper om, Path characterDir, Map<String, Object> impressionsView) throws Exception {
-        if (characterDir == null || impressionsView == null) return;
+    public static void writeImpressions(FileStore fileStore, ObjectMapper om, Path characterDir,
+                                        Map<String, Object> impressionsView) throws Exception {
+        if (fileStore == null || characterDir == null || impressionsView == null) return;
         Path file = characterDir.resolve("impressions.json");
-        Path tmp = characterDir.resolve(".impressions.json.tmp");
-        Files.writeString(tmp, om.writerWithDefaultPrettyPrinter().writeValueAsString(impressionsView) + "\n",
-                StandardCharsets.UTF_8);
-        try {
-            Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                    java.nio.file.StandardCopyOption.ATOMIC_MOVE);
-        } catch (Exception atomicFailed) {
-            Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        }
+        fileStore.writeStringAtomic(file, om.writerWithDefaultPrettyPrinter().writeValueAsString(impressionsView) + "\n");
     }
 
     @SuppressWarnings("unchecked")

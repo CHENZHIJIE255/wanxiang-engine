@@ -16,7 +16,7 @@ class TurnSnapshotSchemaTest {
 
     @Test
     void validatesSnapshotSchemaVersionAndNormalizesLegacyMemories(@TempDir Path dir) throws Exception {
-        SnapshotStore store = new FileSnapshotStore(om, new TurnSnapshotCodec(om));
+        SnapshotStore store = new FileSnapshotStore(om, new TurnSnapshotCodec(om, new com.wanxiang.engine.service.store.LocalFileStore()), new com.wanxiang.engine.service.store.LocalFileStore());
         TurnSnapshotService svc = new TurnSnapshotService(store,
                 null, null, null, null, null, null, null, null, null, null, null, null, null);
         Files.writeString(dir.resolve("meta.json"), "{\"schemaVersion\":999}");

@@ -5,14 +5,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.ai.LlmResult;
 import com.wanxiang.engine.ai.LlmService;
 import com.wanxiang.engine.service.prompt.PromptComposer;
+import com.wanxiang.engine.service.store.FileStore;
 import com.wanxiang.engine.service.scenario.ScenarioPromptService;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -21,7 +20,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Stream;
 
 /** AI 写卡助手：只读取当前剧本的公开资料，生成结构化自定义角色卡草稿（不保存、不改状态） */
 @Slf4j
@@ -34,6 +32,7 @@ public class PlayerCardAssistantService {
     private final LlmService llmService;
     private final ScenarioRuntimePaths runtimePaths;
     private final ScenarioPromptService scenarioPromptService;
+    private final FileStore fileStore;
 
     private record PublicProfile(String context, Map<String, String> actorNames, Set<String> regionIds,
                                  Set<String> worldItems, int actorCount) {}
@@ -168,12 +167,11 @@ public class PlayerCardAssistantService {
             // 角色只读 public.json；严禁读取 secret.json / relations / impressions
             List<String> actorLines = new ArrayList<>();
             Path chars = root.resolve("characters");
-            if (Files.isDirectory(chars)) {
-                try (Stream<Path> dirs = Files.list(chars)) {
-                    for (Path dir : dirs.filter(Files::isDirectory).sorted().toList()) {
+            if (fileStore.isDirectory(chars)) {
+                for (Path dir : fileStore.list(chars).stream().filter(fileStore::isDirectory).sorted().toList()) {
                         if (dir.getFileName().toString().startsWith(".")) continue;
                         Path pubFile = dir.resolve("public.json");
-                        if (!Files.isRegularFile(pubFile)) continue;
+                        if (!fileStore.isRegularFile(pubFile)) continue;
                         JsonNode pub = readJson(pubFile);
                         String id = pub.path("id").asText("");
                         if (id.isBlank() || id.equals(excludeActorId)) continue;
@@ -198,7 +196,6 @@ public class PlayerCardAssistantService {
                         }
                         actorLines.add(clip(line.toString(), 420));
                         if (actorLines.size() >= 24) break;
-                    }
                 }
             }
             ctx.append("\nExisting public characters (ids usable for relations/knownBy):\n");
@@ -242,9 +239,9 @@ public class PlayerCardAssistantService {
     }
 
     private void readSplitEntities(Path dir, boolean region, Map<String, Map<String, Object>> out) {
-        if (!Files.isDirectory(dir)) return;
-        try (Stream<Path> files = Files.list(dir)) {
-            for (Path f : files.filter(Files::isRegularFile).sorted().toList()) {
+        if (!fileStore.isDirectory(dir)) return;
+        try {
+            for (Path f : fileStore.list(dir).stream().filter(fileStore::isRegularFile).sorted().toList()) {
                 String name = f.getFileName().toString();
                 if (name.startsWith(".") || !name.endsWith(".json")) continue;
                 JsonNode node = readJson(f);
@@ -276,8 +273,8 @@ public class PlayerCardAssistantService {
 
     private void appendDoc(StringBuilder sb, String label, Path file) {
         try {
-            if (file == null || !Files.isRegularFile(file)) return;
-            String content = Files.readString(file, StandardCharsets.UTF_8).trim();
+            if (file == null || !fileStore.isRegularFile(file)) return;
+            String content = fileStore.readString(file).trim();
             if (content.isBlank()) return;
             sb.append("[").append(label).append("]\n").append(clip(content, 900)).append("\n");
         } catch (Exception ignored) {
@@ -294,8 +291,8 @@ public class PlayerCardAssistantService {
 
     private JsonNode readJson(Path file) {
         try {
-            if (!Files.isRegularFile(file)) return om.createObjectNode();
-            return om.readTree(file.toFile());
+            if (!fileStore.isRegularFile(file)) return om.createObjectNode();
+            return om.readTree(fileStore.readString(file));
         } catch (Exception e) {
             return om.createObjectNode();
         }

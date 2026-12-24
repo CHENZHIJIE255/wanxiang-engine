@@ -2,6 +2,7 @@ package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.service.character.CharacterDataSupport;
+import com.wanxiang.engine.service.store.LocalFileStore;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
@@ -72,7 +73,7 @@ class CharacterDataSupportTest {
         Path dir = Files.createTempDirectory("wanxiang-impressions-");
         try {
             Map<String, Object> view = CharacterDataSupport.buildImpressions("me", List.of(), 0);
-            CharacterDataSupport.writeImpressions(om, dir, view);
+            CharacterDataSupport.writeImpressions(new LocalFileStore(), om, dir, view);
             String text = Files.readString(dir.resolve("impressions.json"));
             assertTrue(text.contains("\"_generated\""));
             assertTrue(text.contains("\"observer\""));

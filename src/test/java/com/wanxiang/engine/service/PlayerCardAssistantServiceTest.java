@@ -80,7 +80,7 @@ class PlayerCardAssistantServiceTest {
         paths.setActive("test", scenarioDir);
         ScenarioPromptService promptService = new ScenarioPromptService(om, scenarioDir.toString());
         llm = new FakeLlm();
-        service = new PlayerCardAssistantService(om, llm, paths, promptService);
+        service = new PlayerCardAssistantService(om, llm, paths, promptService, new com.wanxiang.engine.service.store.LocalFileStore());
     }
 
     @Test

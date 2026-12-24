@@ -40,7 +40,7 @@ class DraftServiceTest {
         Files.createDirectories(libraryRoot);
         Files.createDirectories(runtimeRoot);
         paths = new ScenarioRuntimePaths(libraryRoot.toString(), "", runtimeRoot.toString(), "", "", "");
-        LocalLogService logs = new LocalLogService(om);
+        LocalLogService logs = new LocalLogService(om, new com.wanxiang.engine.service.store.LocalFileStore());
         ReflectionTestUtils.setField(logs, "logsDir", dir.resolve("logs").toString());
         svc = new DraftService(paths, om, logs);
         copyTree(Paths.get("scenarios/timecop_1924"), libraryRoot.resolve("base"));

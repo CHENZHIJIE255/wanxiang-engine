@@ -58,7 +58,7 @@ class AgentServiceTest {
     void setUp(@TempDir Path dir) throws Exception {
         tempDir = dir;
         paths = new ScenarioRuntimePaths(dir.resolve("scenarios").toString(), "", dir.resolve("runtime").toString(), "", "", "");
-        logs = new LocalLogService(om);
+        logs = new LocalLogService(om, new com.wanxiang.engine.service.store.LocalFileStore());
         ReflectionTestUtils.setField(logs, "logsDir", dir.resolve("logs").toString());
         draftService = new DraftService(paths, om, logs);
         mentionService = new DraftMentionService(draftService, om);

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.read.ActorReader;
+import com.wanxiang.engine.service.store.FileStore;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.state.ActorData;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
@@ -11,7 +12,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -27,6 +27,7 @@ public class PlayerCardOptionsService {
     private final ActorReader actorReader;
     private final ScenarioRuntimePaths runtimePaths;
     private final ObjectMapper om;
+    private final FileStore fileStore;
     private final PlayerCardOverrideService playerCardOverrideService;
 
     public boolean isActiveCustom(SaveState st) {
@@ -85,8 +86,8 @@ public class PlayerCardOptionsService {
         List<String> keys = new ArrayList<>();
         try {
             Path worldFile = runtimePaths.activeScenarioDir().resolve("world/world.json");
-            if (!Files.isRegularFile(worldFile)) return keys;
-            JsonNode docs = om.readTree(worldFile.toFile()).path("docs").path("items");
+            if (!fileStore.isRegularFile(worldFile)) return keys;
+            JsonNode docs = om.readTree(fileStore.readString(worldFile)).path("docs").path("items");
             if (docs.isObject()) docs.fieldNames().forEachRemaining(keys::add);
         } catch (Exception e) {
             log.warn("读取世界物品 key 失败：{}", e.getMessage());

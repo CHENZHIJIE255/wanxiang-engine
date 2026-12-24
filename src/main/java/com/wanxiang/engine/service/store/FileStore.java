@@ -25,6 +25,8 @@ public interface FileStore {
 
     String readString(Path path) throws Exception;
 
+    List<String> readAllLines(Path path) throws Exception;
+
     byte[] readAllBytes(Path path) throws Exception;
 
     void writeString(Path path, String content) throws Exception;
@@ -34,6 +36,8 @@ public interface FileStore {
     void appendString(Path path, String content) throws Exception;
 
     void copy(Path source, Path target, boolean replace) throws Exception;
+
+    void copyTree(Path source, Path target, boolean replace) throws Exception;
 
     void move(Path source, Path target, boolean replace, boolean atomic) throws Exception;
 

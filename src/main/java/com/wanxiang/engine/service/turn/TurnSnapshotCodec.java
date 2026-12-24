@@ -19,10 +19,9 @@ import com.wanxiang.engine.domain.shared.Scope;
 import com.wanxiang.engine.domain.thread.ThreadItem;
 import com.wanxiang.engine.domain.shared.TruthValue;
 import com.wanxiang.engine.service.state.SaveStateSchema;
+import com.wanxiang.engine.service.store.FileStore;
 import org.springframework.stereotype.Component;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -49,9 +48,11 @@ class TurnSnapshotCodec {
             "motives", "constraints", "agenda");
 
     private final ObjectMapper om;
+    private final FileStore fileStore;
 
-    public TurnSnapshotCodec(ObjectMapper om) {
+    public TurnSnapshotCodec(ObjectMapper om, FileStore fileStore) {
         this.om = om;
+        this.fileStore = fileStore;
     }
 
     void write(Path dir, SnapshotTableData data) throws Exception {
@@ -248,12 +249,12 @@ class TurnSnapshotCodec {
     }
 
     private void writeJson(Path file, Object value) throws Exception {
-        Files.writeString(file, om.writerWithDefaultPrettyPrinter().writeValueAsString(value), StandardCharsets.UTF_8);
+        fileStore.writeString(file, om.writerWithDefaultPrettyPrinter().writeValueAsString(value));
     }
 
     private <T> List<T> readList(Path file, TypeReference<List<T>> type) throws Exception {
-        if (!Files.exists(file)) return new ArrayList<>();
-        List<T> list = om.readValue(file.toFile(), type);
+        if (!fileStore.exists(file)) return new ArrayList<>();
+        List<T> list = om.readValue(fileStore.readString(file), type);
         return list == null ? new ArrayList<>() : list;
     }
 

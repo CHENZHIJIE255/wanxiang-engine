@@ -3,8 +3,8 @@ package com.wanxiang.engine.service.turn;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.domain.event.Memory;
+import com.wanxiang.engine.service.store.FileStore;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -15,11 +15,11 @@ final class SnapshotMigration {
 
     private SnapshotMigration() {}
 
-    static int validateDirectory(ObjectMapper om, Path dir) {
+    static int validateDirectory(ObjectMapper om, FileStore fileStore, Path dir) {
         Path meta = dir.resolve("meta.json");
-        if (!Files.exists(meta)) return 1;
+        if (!fileStore.exists(meta)) return 1;
         try {
-            JsonNode node = om.readTree(meta.toFile());
+            JsonNode node = om.readTree(fileStore.readString(meta));
             int version = node == null || !node.hasNonNull("schemaVersion")
                     ? 1 : node.path("schemaVersion").asInt(1);
             if (version > CURRENT_VERSION) {

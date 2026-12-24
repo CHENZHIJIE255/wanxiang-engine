@@ -2,6 +2,8 @@ package com.wanxiang.engine.ai;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.wanxiang.engine.service.store.FileStore;
+import com.wanxiang.engine.service.store.LocalFileStore;
 import com.wanxiang.engine.support.LogRedactor;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import lombok.extern.slf4j.Slf4j;
@@ -10,10 +12,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -161,6 +160,7 @@ public class LlmRuntimeConfig {
     private record Holder(Settings settings, OpenAiLlmService real, MockLlmService mock) {}
 
     private final ObjectMapper om;
+    private final FileStore fileStore;
     private final String settingsFile;
     private final Settings defaults;
     private volatile Settings settings;
@@ -171,7 +171,7 @@ public class LlmRuntimeConfig {
             int timeoutSeconds, boolean jsonMode, String effort, double temperature, int maxTokens) {
         this(om, settingsFile, mock, baseUrl, apiKey, model, timeoutSeconds, jsonMode, effort, temperature, maxTokens,
                 false, "https://www.bing.com/search?format=rss&q={query}", false, "", "", 0.4, 16384, 6500,
-                9000, 5000, 5000, 14000);
+                9000, 5000, 5000, 14000, new LocalFileStore());
     }
 
     public LlmRuntimeConfig(
@@ -179,7 +179,8 @@ public class LlmRuntimeConfig {
             int timeoutSeconds, boolean jsonMode, String effort, double temperature, int maxTokens,
             boolean webSearchEnabled, String webSearchUrl) {
         this(om, settingsFile, mock, baseUrl, apiKey, model, timeoutSeconds, jsonMode, effort, temperature, maxTokens,
-                webSearchEnabled, webSearchUrl, false, "", "", 0.4, 16384, 6500, 9000, 5000, 5000, 14000);
+                webSearchEnabled, webSearchUrl, false, "", "", 0.4, 16384, 6500, 9000, 5000, 5000, 14000,
+                new LocalFileStore());
     }
 
     @Autowired
@@ -206,8 +207,10 @@ public class LlmRuntimeConfig {
             @Value("${wanxiang.context.facts-max-tokens:9000}") int factsMaxTokens,
             @Value("${wanxiang.context.narrative-max-tokens:5000}") int narrativeMaxTokens,
             @Value("${wanxiang.context.recorder-max-tokens:5000}") int recorderMaxTokens,
-            @Value("${wanxiang.context.reviewer-max-tokens:14000}") int reviewerMaxTokens) {
+            @Value("${wanxiang.context.reviewer-max-tokens:14000}") int reviewerMaxTokens,
+            FileStore fileStore) {
         this.om = om;
+        this.fileStore = fileStore == null ? new LocalFileStore() : fileStore;
         this.settingsFile = settingsFile == null || settingsFile.isBlank() ? "config/llm-settings.json" : settingsFile.trim();
         Settings d = new Settings();
         d.setMock(mock);
@@ -499,9 +502,9 @@ public class LlmRuntimeConfig {
     private Settings load(Settings base) {
         Settings out = base.copy();
         Path file = Path.of(settingsFile).toAbsolutePath().normalize();
-        if (!Files.isRegularFile(file)) return out;
+        if (!fileStore.isRegularFile(file)) return out;
         try {
-            JsonNode root = om.readTree(file.toFile());
+            JsonNode root = om.readTree(fileStore.readString(file));
             if (root == null || !root.isObject()) return out;
             if (root.has("mock")) out.setMock(root.path("mock").asBoolean(base.isMock()));
             if (root.hasNonNull("provider")) out.setProvider(root.path("provider").asText(""));
@@ -534,7 +537,7 @@ public class LlmRuntimeConfig {
     private void persist(Settings s) {
         try {
             Path file = Path.of(settingsFile).toAbsolutePath().normalize();
-            Files.createDirectories(file.getParent());
+            fileStore.createDirectories(file.getParent());
             Map<String, Object> map = new LinkedHashMap<>();
             map.put("mock", s.isMock());
             map.put("provider", s.getProvider());
@@ -558,13 +561,7 @@ public class LlmRuntimeConfig {
             map.put("narrativeMaxTokens", s.getNarrativeMaxTokens());
             map.put("recorderMaxTokens", s.getRecorderMaxTokens());
             map.put("reviewerMaxTokens", s.getReviewerMaxTokens());
-            Path tmp = file.resolveSibling("." + file.getFileName() + "." + UUID.randomUUID().toString().substring(0, 8) + ".tmp");
-            Files.writeString(tmp, om.writerWithDefaultPrettyPrinter().writeValueAsString(map) + "\n", StandardCharsets.UTF_8);
-            try {
-                Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (Exception e) {
-                Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
-            }
+            fileStore.writeStringAtomic(file, om.writerWithDefaultPrettyPrinter().writeValueAsString(map) + "\n");
         } catch (Exception e) {
             throw new IllegalStateException("Failed to save model settings: " + e.getMessage(), e);
         }

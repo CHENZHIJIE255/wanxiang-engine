@@ -71,6 +71,11 @@ public class LocalFileStore implements FileStore {
     }
 
     @Override
+    public List<String> readAllLines(Path path) throws Exception {
+        return Files.readAllLines(path, StandardCharsets.UTF_8);
+    }
+
+    @Override
     public byte[] readAllBytes(Path path) throws Exception {
         return Files.readAllBytes(path);
     }
@@ -97,6 +102,22 @@ public class LocalFileStore implements FileStore {
                 ? new CopyOption[]{StandardCopyOption.REPLACE_EXISTING}
                 : new CopyOption[0];
         Files.copy(source, target, options);
+    }
+
+    @Override
+    public void copyTree(Path source, Path target, boolean replace) throws Exception {
+        if (source == null || target == null) return;
+        Path base = source.toAbsolutePath().normalize();
+        Path destRoot = target.toAbsolutePath().normalize();
+        for (Path p : walk(base)) {
+            Path out = destRoot.resolve(base.relativize(p).toString());
+            if (isDirectory(p)) {
+                createDirectories(out);
+            } else {
+                if (out.getParent() != null) createDirectories(out.getParent());
+                copy(p, out, replace);
+            }
+        }
     }
 
     @Override

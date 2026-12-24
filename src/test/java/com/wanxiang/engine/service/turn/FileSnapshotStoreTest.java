@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class FileSnapshotStoreTest {
 
     private final ObjectMapper om = new ObjectMapper().findAndRegisterModules();
-    private final FileSnapshotStore store = new FileSnapshotStore(om, new TurnSnapshotCodec(om));
+    private final FileSnapshotStore store = new FileSnapshotStore(om, new TurnSnapshotCodec(om, new com.wanxiang.engine.service.store.LocalFileStore()), new com.wanxiang.engine.service.store.LocalFileStore());
 
     @Test
     void writesMetaAndTablesThroughStoreAndValidatesSchemaVersion(@TempDir Path dir) throws Exception {

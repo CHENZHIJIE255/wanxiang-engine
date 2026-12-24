@@ -19,7 +19,7 @@ class LocalLogServiceTest {
 
     @Test
     void writesStructuredErrorAndActivityLogsToLocalDirectory(@TempDir Path dir) throws Exception {
-        LocalLogService svc = new LocalLogService(new ObjectMapper());
+        LocalLogService svc = new LocalLogService(new ObjectMapper(), new com.wanxiang.engine.service.store.LocalFileStore());
         ReflectionTestUtils.setField(svc, "logsDir", dir.toString());
         svc.error("api", "Bad request test", new IllegalArgumentException("bad input"),
                 Map.of("httpStatus", 400, "method", "POST", "path", "/api/test"));
@@ -40,7 +40,7 @@ class LocalLogServiceTest {
     @Test
     void neverWritesApiKeysToErrorOrActivityLogs(@TempDir Path dir) throws Exception {
         ObjectMapper om = new ObjectMapper();
-        LocalLogService svc = new LocalLogService(om);
+        LocalLogService svc = new LocalLogService(om, new com.wanxiang.engine.service.store.LocalFileStore());
         ReflectionTestUtils.setField(svc, "logsDir", dir.toString());
         String configuredKey = "custom-gateway-token-987654321";
         LlmRuntimeConfig cfg = new LlmRuntimeConfig(om, dir.resolve("llm-settings.json").toString(),
@@ -68,7 +68,7 @@ class LocalLogServiceTest {
     @Test
     void prunesExpiredJsonlLogsAndCarriesRequestIdFromMdc(@TempDir Path dir) throws Exception {
         ObjectMapper om = new ObjectMapper();
-        LocalLogService svc = new LocalLogService(om);
+        LocalLogService svc = new LocalLogService(om, new com.wanxiang.engine.service.store.LocalFileStore());
         ReflectionTestUtils.setField(svc, "logsDir", dir.toString());
         ReflectionTestUtils.setField(svc, "retentionDays", 7);
         LocalDate today = LocalDate.now();

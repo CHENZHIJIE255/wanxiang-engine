@@ -2,6 +2,7 @@ package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.ai.LlmRuntimeConfig;
+import com.wanxiang.engine.service.store.FileStore;
 import com.wanxiang.engine.support.LogRedactor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -12,10 +13,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -25,7 +23,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 /**
  * 本地错误日志 / 操作日志：以 JSONL 追加写入本地目录（默认 data/logs/）：
@@ -43,6 +40,7 @@ public class LocalLogService {
     private static final Pattern LOG_FILE = Pattern.compile("^(?:error|activity)-(\\d{4}-\\d{2}-\\d{2})\\.log$");
 
     private final ObjectMapper om;
+    private final FileStore fileStore;
 
     @Value("${wanxiang.logs.dir:data/logs}")
     private String logsDir;
@@ -87,9 +85,9 @@ public class LocalLogService {
         int max = Math.max(1, Math.min(limit, 500));
         List<Map<String, Object>> out = new ArrayList<>();
         Path file = dir().resolve("error-" + LocalDate.now().format(DAY) + ".log");
-        if (!Files.isRegularFile(file)) return out;
+        if (!fileStore.isRegularFile(file)) return out;
         try {
-            List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+            List<String> lines = fileStore.readAllLines(file);
             int from = Math.max(0, lines.size() - max);
             for (int i = from; i < lines.size(); i++) {
                 String line = lines.get(i);
@@ -144,11 +142,10 @@ public class LocalLogService {
     private synchronized void append(String prefix, Map<String, Object> entry) {
         try {
             Path dir = dir();
-            Files.createDirectories(dir);
+            fileStore.createDirectories(dir);
             Path file = dir.resolve(prefix + LocalDate.now().format(DAY) + ".log");
             String line = om.writeValueAsString(LogRedactor.redactValue(entry, currentApiKey())) + "\n";
-            Files.writeString(file, line, StandardCharsets.UTF_8,
-                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            fileStore.appendString(file, line);
             pruneOldLogsIfNeeded(dir);
         } catch (Exception e) {
             log.warn("写本地日志失败：{}", LogRedactor.redact(e.getMessage(), currentApiKey()));
@@ -160,13 +157,13 @@ public class LocalLogService {
         if (today.equals(lastPruned)) return;
         lastPruned = today;
         LocalDate cutoff = today.minusDays(Math.max(1, retentionDays));
-        try (Stream<Path> files = Files.list(dir)) {
-            for (Path file : files.toList()) {
+        try {
+            for (Path file : fileStore.list(dir)) {
                 Matcher m = LOG_FILE.matcher(file.getFileName().toString());
                 if (!m.matches()) continue;
                 try {
                     LocalDate date = LocalDate.parse(m.group(1), DAY);
-                    if (date.isBefore(cutoff)) Files.deleteIfExists(file);
+                    if (date.isBefore(cutoff)) fileStore.deleteIfExists(file);
                 } catch (Exception ignored) { }
             }
         } catch (Exception ignored) { }

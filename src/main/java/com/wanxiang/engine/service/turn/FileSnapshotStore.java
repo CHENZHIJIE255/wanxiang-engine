@@ -1,11 +1,10 @@
 package com.wanxiang.engine.service.turn;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.wanxiang.engine.service.store.FileStore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 
@@ -16,6 +15,7 @@ class FileSnapshotStore implements SnapshotStore {
 
     private final ObjectMapper om;
     private final TurnSnapshotCodec snapshotCodec;
+    private final FileStore fileStore;
 
     @Override
     public void write(Path dir, SnapshotTableData data, Map<String, Object> meta) throws Exception {
@@ -25,7 +25,7 @@ class FileSnapshotStore implements SnapshotStore {
 
     @Override
     public int readSchemaVersion(Path dir) {
-        return SnapshotMigration.validateDirectory(om, dir);
+        return SnapshotMigration.validateDirectory(om, fileStore, dir);
     }
 
     @Override
@@ -34,6 +34,6 @@ class FileSnapshotStore implements SnapshotStore {
     }
 
     private void writeJson(Path file, Object value) throws Exception {
-        Files.writeString(file, om.writerWithDefaultPrettyPrinter().writeValueAsString(value), StandardCharsets.UTF_8);
+        fileStore.writeString(file, om.writerWithDefaultPrettyPrinter().writeValueAsString(value));
     }
 }
