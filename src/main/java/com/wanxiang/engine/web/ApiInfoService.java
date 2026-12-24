@@ -120,9 +120,6 @@ public class ApiInfoService {
             add(map, "GET /api/editor/drafts/{draftId}/sessions", "编辑器：AI Agent 会话列表（消息/计划/用量持久化）");
             add(map, "POST /api/editor/drafts/{draftId}/sessions/{sessionId}/messages", "编辑器：向 AI Agent 发消息（可带 @ 提及上下文 mentions，异步工具循环，SSE/轮询获取进度）");
             add(map, "GET /api/editor/drafts/{draftId}/mentions", "编辑器：列出 AI 对话 @ 可引用的分类与草稿细分对象");
-            add(map, "POST /api/editor/drafts/{draftId}/tavern/import", "编辑器：导入 SillyTavern Character Card V2（PNG/JSON）或 World Info JSON（multipart 字段 file，可选 control/importBook/role）");
-            add(map, "GET /api/editor/drafts/{draftId}/tavern/export/worldbook", "编辑器：导出草稿世界事实为 SillyTavern World Info JSON");
-            add(map, "GET /api/editor/drafts/{draftId}/characters/{charId}/tavern-card", "编辑器：导出草稿角色为 SillyTavern Character Card V2 JSON");
             add(map, "GET /api", "公开 API 索引：列出可用接口与调用方式");
             add(map, "POST /api/logs/client-errors", "前端错误上报（脱敏写入本地错误日志）");
             add(map, "POST /api/player-card/assist", "AI 写卡助手：只读取当前剧本公开资料生成角色卡草稿（不保存）");

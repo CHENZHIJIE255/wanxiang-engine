@@ -1,16 +1,13 @@
 package com.wanxiang.engine.web;
 import com.wanxiang.engine.editor.agent.AgentService;
 import com.wanxiang.engine.editor.agent.AgentEventHub;
-import com.wanxiang.engine.editor.draft.TavernImportService;
 import com.wanxiang.engine.editor.draft.DraftPreviewService;
 import com.wanxiang.engine.editor.draft.DraftMentionService;
 import com.wanxiang.engine.editor.draft.DraftService;
 
 import com.wanxiang.engine.scenario.ValidationResult;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,7 +19,6 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,7 +34,6 @@ public class EditorController {
     private final AgentService agentService;
     private final DraftMentionService mentionService;
     private final AgentEventHub eventHub;
-    private final TavernImportService tavernImportService;
 
     // ---- 草稿 ----
 
@@ -159,40 +154,6 @@ public class EditorController {
         out.put("query", query);
         out.put("results", draftService.searchReferences(draftId, query));
         return out;
-    }
-
-    // ---- SillyTavern 角色卡 / 世界书互操作 ----
-
-    @PostMapping(value = "/drafts/{draftId}/tavern/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public Map<String, Object> importTavern(@PathVariable String draftId,
-                                            @RequestParam("file") MultipartFile file,
-                                            @RequestParam(required = false) String control,
-                                            @RequestParam(required = false) Boolean importBook,
-                                            @RequestParam(required = false) String role) throws Exception {
-        if (file == null || file.isEmpty()) throw new IllegalArgumentException("File is empty");
-        if (file.getSize() > 5L * 1024 * 1024) throw new IllegalArgumentException("File exceeds the 5MB limit");
-        return tavernImportService.importFile(draftId, file.getOriginalFilename(), file.getBytes(), control, importBook, role);
-    }
-
-    @GetMapping(value = "/drafts/{draftId}/tavern/export/worldbook", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<String> exportWorldbook(@PathVariable String draftId) throws Exception {
-        draftService.readMeta(draftId);
-        String json = tavernImportService.exportWorldbook(draftId);
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"tavern-worldbook.json\"")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(json);
-    }
-
-    @GetMapping(value = "/drafts/{draftId}/characters/{charId}/tavern-card", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<String> exportTavernCard(@PathVariable String draftId, @PathVariable String charId) throws Exception {
-        draftService.readMeta(draftId);
-        String json = tavernImportService.exportCharacterCard(draftId, charId);
-        String safeName = (charId == null ? "character" : charId).replaceAll("[^A-Za-z0-9_-]", "_");
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + safeName + ".tavern-card.json\"")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(json);
     }
 
     // ---- 隔离试玩 ----

@@ -163,10 +163,6 @@ test('editor workspace renders split panels, saves edited file and shows validat
   await expect(page.locator('.n-modal')).toContainText('新建地区')
   await page.locator('.n-modal button').filter({ hasText: '取消' }).click()
 
-  await page.locator('.editor-side button').filter({ hasText: '酒馆互操作' }).click()
-  await expect(page.locator('.n-modal')).toContainText('导入 / 导出 SillyTavern 内容')
-  await page.locator('.n-modal .modal-actions button').click()
-
   await page.locator('.editor-topbar button').filter({ hasText: '新建草稿' }).click()
   await expect(page.locator('.n-modal')).toContainText('创建方式')
   await page.locator('.n-modal button').filter({ hasText: '取消' }).click()

@@ -16,7 +16,6 @@ import EditorDiffModal from './editor/EditorDiffModal.vue'
 import EditorScaffoldModal from './editor/EditorScaffoldModal.vue'
 import EditorCreateDraftModal from './editor/EditorCreateDraftModal.vue'
 import EditorPublishModal from './editor/EditorPublishModal.vue'
-import EditorTavernModal from './editor/EditorTavernModal.vue'
 import EditorReferencePreviewModal from './editor/EditorReferencePreviewModal.vue'
 
 const emit = defineEmits(['portal', 'play'])
@@ -38,15 +37,13 @@ const {
   previewing, revisions, published, helpModal, diffModal, diffLoading, diffError, diffData,
   scaffoldModal, scaffoldKind, scaffoldSubmitting, scaffoldForm, scaffoldRegionOptions,
   createModal, creating, createForm, publishModal, publishForm, refUploading, refPreview,
-  tavernModal, tavernFile, tavernControl, tavernImportBook, tavernRole, tavernImporting,
-  tavernCharacterId, tavernCharacters, dirty, jsonSyntaxError, diffTitle, saveStatusText,
+  dirty, jsonSyntaxError, diffTitle, saveStatusText,
   currentRevision, errorCount, warningCount, hasErrors, fileTreeRows,
   loadDrafts, selectDraft, refreshDraftMeta, openCreateModal, submitCreate, confirmDeleteDraft,
   publishDraftFromList, refreshFiles, loadRevisions, openScaffold,
   submitScaffold, openFile, saveFile, scheduleAutoSave, cancelAutoSave, formatJson,
   confirmDeleteFile, validateDraft, openPublishModal, submitPublish, startPreview,
   openRevisionDiff, restoreRevision, uploadReferenceFiles, openReference, deleteReference,
-  openTavernModal, onTavernFileChange, importTavern, downloadTavernWorldbook, downloadTavernCard,
   toggleFolder,
 } = useEditorWorkspace({ emit, draftId, agent })
 
@@ -158,7 +155,6 @@ onBeforeUnmount(() => {
           @new-draft="openCreateModal"
           @refresh-files="refreshFiles"
           @open-scaffold="openScaffold"
-          @open-tavern="openTavernModal"
           @toggle-folder="toggleFolder"
           @open-file="openFile"
           @upload-references="uploadReferenceFiles"
@@ -227,21 +223,6 @@ onBeforeUnmount(() => {
         />
       </div>
     </div>
-
-    <EditorTavernModal
-      v-model:show="tavernModal"
-      :tavern-file="tavernFile"
-      v-model:tavernControl="tavernControl"
-      v-model:tavernImportBook="tavernImportBook"
-      v-model:tavernRole="tavernRole"
-      v-model:tavernCharacterId="tavernCharacterId"
-      :tavern-importing="tavernImporting"
-      :tavern-characters="tavernCharacters"
-      @file-change="onTavernFileChange"
-      @import="importTavern"
-      @export-worldbook="downloadTavernWorldbook"
-      @export-card="downloadTavernCard"
-    />
 
     <EditorGuideModal v-model:show="helpModal" :guide-items="guideItems" />
 

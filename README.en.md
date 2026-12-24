@@ -50,7 +50,6 @@ A local AI tabletop RPG engine. A deterministic rules engine owns world state, c
 - Editor AI assistant with tool calling, stage gates, revision snapshots, and diffs
 - Isolated preview runs separated from real scenarios and saves
 - Publish always creates a new scenario ID without overwriting existing scenarios or saves
-- Import/export SillyTavern Character Card V2 and World Info / character cards
 
 ### Model settings
 

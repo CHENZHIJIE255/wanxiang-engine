@@ -16,7 +16,6 @@
 | Readability4J | 1.0.8 | Apache-2.0 | 网页正文提取 |
 | LangChain4j (`langchain4j-open-ai` 及传递依赖) | 1.25.0 | Apache-2.0 | LLM 接口、OpenAI 兼容调用与流式输出 |
 | jtokkit | 1.1.0 | Apache-2.0 | token 计数与 Agent 提示词 token 预算（CL100K_BASE 估算） |
-| Apache Commons Imaging | 1.0.0-alpha6 | Apache-2.0 | 读取 PNG 角色卡 tEXt 文本块 |
 | java-diff-utils | 4.18 | Apache-2.0 | 修订快照行级 diff（Myers 算法） |
 
 ## 前端（Vue / Vite）
@@ -40,11 +39,6 @@
 | 组件 | 许可证 | 说明 |
 |---|---|---|
 | Eclipse Temurin JRE 17（Windows 便携包内置） | GPLv2 with Classpath Exception | 见包内 `jre/legal` 目录 |
-
-## 兼容格式说明
-
-- SillyTavern Character Card V2（PNG/JSON）与 World Info JSON 的导入/导出为本项目**独立实现的公开数据格式解析**，不包含、不复制 SillyTavern 的源代码。SillyTavern 本身采用 AGPL-3.0，本项目与 SillyTavern 无代码合并或派生关系。
-- 本项目支持导入/导出的数据格式仅作为数据交换；不会执行外部角色卡、世界书中的脚本、宏或插件代码。
 
 ## 许可证合规提示
 

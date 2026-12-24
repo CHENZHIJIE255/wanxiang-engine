@@ -6,10 +6,9 @@ import { useEditorFiles } from './editor/useEditorFiles'
 import { useEditorRevisions } from './editor/useEditorRevisions'
 import { useEditorReferences } from './editor/useEditorReferences'
 import { useEditorScaffold } from './editor/useEditorScaffold'
-import { useEditorTavern } from './editor/useEditorTavern'
 
 /**
- * 编辑器工作区编排：按草稿/文件/修订/参考资料/脚手架/SillyTavern 拆分子 composable，
+ * 编辑器工作区编排：按草稿/文件/修订/参考资料/脚手架拆分子 composable，
  * 共享状态在 state 中声明，跨区动作通过 hooks 延迟绑定，保持 EditorView 绑定接口稳定。
  */
 export function useEditorWorkspace({ emit, draftId, agent }) {
@@ -59,15 +58,7 @@ export function useEditorWorkspace({ emit, draftId, agent }) {
     publishModal: ref(false),
     publishForm: ref({ name: '', id: '', keepDraft: false }),
     refUploading: ref(false),
-    refPreview: ref({ open: false, name: '', content: '' }),
-    tavernModal: ref(false),
-    tavernFile: ref(null),
-    tavernControl: ref('AI'),
-    tavernImportBook: ref(true),
-    tavernRole: ref(''),
-    tavernImporting: ref(false),
-    tavernCharacterId: ref(''),
-    tavernCharacters: ref([])
+    refPreview: ref({ open: false, name: '', content: '' })
   }
 
   const hooks = {}
@@ -77,7 +68,6 @@ export function useEditorWorkspace({ emit, draftId, agent }) {
   const revisions = useEditorRevisions({ draftId, state, hooks, t, message, dialog })
   const references = useEditorReferences({ draftId, state, hooks, t, message, dialog })
   const scaffold = useEditorScaffold({ draftId, state, hooks, t, message })
-  const tavern = useEditorTavern({ draftId, state, hooks, t, message })
   const drafts = useEditorDrafts({ draftId, state, hooks, t, message, dialog, emit, agent })
 
   Object.assign(hooks, {
@@ -99,7 +89,6 @@ export function useEditorWorkspace({ emit, draftId, agent }) {
     ...revisions,
     ...references,
     ...scaffold,
-    ...tavern,
     ...drafts
   }
 }
