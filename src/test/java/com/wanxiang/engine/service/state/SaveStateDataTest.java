@@ -1,5 +1,10 @@
 package com.wanxiang.engine.service.state;
 
+import com.wanxiang.engine.domain.chat.ChatMessage;
+import com.wanxiang.engine.domain.chat.ChatRole;
+import com.wanxiang.engine.domain.chat.ChatState;
+import com.wanxiang.engine.domain.combat.CombatState;
+import com.wanxiang.engine.domain.combat.CombatantState;
 import com.wanxiang.engine.domain.state.GameMode;
 import com.wanxiang.engine.domain.state.GameSessionState;
 import com.wanxiang.engine.domain.state.SaveState;
@@ -335,6 +340,49 @@ class SaveStateDataTest {
         assertEquals(0L, repairedCombat.modeEpoch());
         assertFalse(st.getData().containsKey("activeChatId"));
         assertFalse(st.getData().containsKey("modeEpoch"));
+    }
+
+    @Test
+    void persistsTypedCombatAndChatStateAndClearsOnReset() {
+        SaveState st = SaveState.builder().slot("slot1").data(new LinkedHashMap<>()).build();
+        SaveStateData data = SaveStateData.of(st);
+        assertNull(data.combatState());
+        assertNull(data.chatState());
+
+        CombatState combat = new CombatState(
+                "enc_1", 2, List.of("c_hero", "c_enemy"), 1,
+                List.of(
+                        new CombatantState("c_hero", "沈砚", "ally", 7, 10, List.of("wounded")),
+                        new CombatantState("c_enemy", "敌人", "enemy", 0, 8, List.of())),
+                15);
+        data.combatState(combat);
+        assertEquals(combat, data.combatState());
+        assertEquals("enc_1", ((Map<?, ?>) st.getData().get("combatState")).get("encounterId"));
+
+        ChatState chat = new ChatState(
+                "chat_1", "c_ally", "阿岚", 3, 2,
+                List.of(
+                        new ChatMessage(1, ChatRole.PLAYER, "c_hero", "沈砚", "你还好吗？"),
+                        new ChatMessage(2, ChatRole.CHARACTER, "c_ally", "阿岚", "我没事。")),
+                "两人简短交谈。", List.of("阿岚知道暗号"));
+        data.chatState(chat);
+        assertEquals(chat, data.chatState());
+        assertEquals("chat_1", ((Map<?, ?>) st.getData().get("chatState")).get("chatId"));
+
+        assertThrows(IllegalArgumentException.class, () -> new CombatantState("c_1", "甲", "ally", 11, 10, List.of()));
+        assertThrows(IllegalArgumentException.class, () -> new CombatState("enc_1", 1, List.of("c_1"), 2, List.of(), 0));
+        assertThrows(IllegalArgumentException.class, () -> new ChatState("", "c_1", "甲", 0, 0, List.of(), "", List.of()));
+
+        st.getData().put("combatState", "broken");
+        st.getData().put("chatState", new LinkedHashMap<>(Map.of("chatId", "")));
+        assertNull(data.combatState());
+        assertNull(data.chatState(), "损坏的会话状态在读路径返回 null，不阻断页面展示");
+
+        data.combatState(combat);
+        data.chatState(chat);
+        data.clearRuntimeStateForReset();
+        assertFalse(st.getData().containsKey("combatState"));
+        assertFalse(st.getData().containsKey("chatState"));
     }
 
     @Test

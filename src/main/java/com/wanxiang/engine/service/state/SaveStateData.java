@@ -1,5 +1,10 @@
 package com.wanxiang.engine.service.state;
 
+import com.wanxiang.engine.domain.chat.ChatMessage;
+import com.wanxiang.engine.domain.chat.ChatRole;
+import com.wanxiang.engine.domain.chat.ChatState;
+import com.wanxiang.engine.domain.combat.CombatState;
+import com.wanxiang.engine.domain.combat.CombatantState;
 import com.wanxiang.engine.domain.state.GameMode;
 import com.wanxiang.engine.domain.state.GameSessionState;
 import com.wanxiang.engine.domain.state.SaveState;
@@ -131,6 +136,40 @@ public final class SaveStateData {
         else data.put("activeChatId", session.activeChatId());
         if (session.modeEpoch() == 0) data.remove("modeEpoch");
         else data.put("modeEpoch", session.modeEpoch());
+    }
+
+    /** 当前战斗遭遇状态；不存在或损坏时返回 null（读路径不阻断页面展示）。 */
+    public CombatState combatState() {
+        Object rawState = raw().get("combatState");
+        if (!(rawState instanceof Map<?, ?> map)) return null;
+        try {
+            return CombatState.fromMap(map);
+        } catch (Exception e) {
+            log.warn("忽略无效战斗状态：{}", e.getMessage());
+            return null;
+        }
+    }
+
+    public void combatState(CombatState state) {
+        if (state == null) mutableRaw().remove("combatState");
+        else mutableRaw().put("combatState", state.toMap());
+    }
+
+    /** 当前聊天会话状态；不存在或损坏时返回 null（读路径不阻断页面展示）。 */
+    public ChatState chatState() {
+        Object rawState = raw().get("chatState");
+        if (!(rawState instanceof Map<?, ?> map)) return null;
+        try {
+            return ChatState.fromMap(map);
+        } catch (Exception e) {
+            log.warn("忽略无效聊天状态：{}", e.getMessage());
+            return null;
+        }
+    }
+
+    public void chatState(ChatState state) {
+        if (state == null) mutableRaw().remove("chatState");
+        else mutableRaw().put("chatState", state.toMap());
     }
 
     private static GameMode parseGameMode(Object value) {
@@ -622,6 +661,7 @@ public final class SaveStateData {
         Map<String, Object> data = mutableRaw();
         for (String key : List.of(
                 "gameMode", "modeEpoch", "activeEncounterId", "activeChatId",
+                "combatState", "chatState",
                 "scheduledEvents", "scheduledNotices",
                 "ending", "lastScene", "lastNarration", "lastOptions", "recentTurns", "location",
                 "npcStatus", "anchorNotices", "facts", "threatProgress", "threatNotices", "summary",
