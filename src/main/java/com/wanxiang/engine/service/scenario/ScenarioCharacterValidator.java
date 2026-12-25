@@ -51,9 +51,10 @@ final class ScenarioCharacterValidator {
                 checkMaxLength(c, CharacterDef.PublicFile.class, "name", name, pubPath, "name",
                         "Character \"" + id + "\" name");
             }
-            checkAllowed(c, CharacterDef.PublicFile.class, "kind", pub.getKind(), "INDIVIDUAL",
-                    pubPath, "kind", "角色「" + id + "」kind");
-            String rawControl = pub.getControl();
+            String rawKind = pub.getKind() == null ? "INDIVIDUAL" : pub.getKind().name();
+            checkAllowedMessage(c, CharacterDef.PublicFile.class, "kind", rawKind, "INDIVIDUAL",
+                    pubPath, "kind", "角色「" + id + "」kind is invalid: " + rawKind);
+            String rawControl = pub.getControl() == null ? null : pub.getControl().name();
             String control = trim(rawControl);
             boolean hasControl = checkRequired(c, CharacterDef.PublicFile.class, "control", rawControl, pubPath, "control",
                     "Character \"" + id + "\" is missing control (PLAYER/AI)");
@@ -144,10 +145,10 @@ final class ScenarioCharacterValidator {
                     CharacterDef.BeliefDef b = sec.getBeliefs().get(i);
                     if (b == null) continue;
                     String bp = "beliefs[" + i + "]";
-                    String layer = trim(b.getLayer());
+                    String layer = b.getLayer() == null ? "" : b.getLayer().name();
                     checkAllowedMessage(c, CharacterDef.BeliefDef.class, "layer", layer, "",
                             secPath, bp + ".layer", "Character \"" + id + "\" has invalid beliefs.layer: " + layer);
-                    String tv = trim(b.getTruthValue());
+                    String tv = b.getTruthValue() == null ? "" : b.getTruthValue().name();
                     checkAllowedMessage(c, CharacterDef.BeliefDef.class, "truthValue", tv, "",
                             secPath, bp + ".truthValue", "Character \"" + id + "\" has invalid beliefs.truthValue: " + tv);
                     if (b.getCertainty() < 0 || b.getCertainty() > 1) {

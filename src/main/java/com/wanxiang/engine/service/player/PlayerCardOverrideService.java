@@ -91,11 +91,11 @@ public class PlayerCardOverrideService {
             boolean rebuiltOverrideActor = false;
             if (actor == null) {
                 // 新增自定义主角等运行时角色：静态剧本里没有，按 override 文件重建（仅限带 control 的完整卡）
-                if (pub.getControl() == null || pub.getControl().isBlank()) return;
+                if (pub.getControl() == null || pub.getControl() == CharacterDef.CharacterControl.INVALID) return;
                 rebuiltOverrideActor = true;
                 actor = Actor.builder().id(actorId).name(name)
-                        .kind(ActorKind.valueOf(pub.getKind() == null || pub.getKind().isBlank() ? "INDIVIDUAL" : pub.getKind()))
-                        .control(Control.valueOf(pub.getControl()))
+                        .kind(pub.getKind() == null || pub.getKind() == CharacterDef.CharacterKind.INVALID ? ActorKind.INDIVIDUAL : ActorKind.valueOf(pub.getKind().name()))
+                        .control(Control.valueOf(pub.getControl().name()))
                         .templates(pub.getTemplates() == null ? new ArrayList<>() : new ArrayList<>(pub.getTemplates()))
                         .data(new LinkedHashMap<>())
                         .build();
@@ -129,8 +129,8 @@ public class PlayerCardOverrideService {
             if (!(data.get("initialRelations") instanceof List<?>)) data.put("initialRelations", new ArrayList<>());
             if (!(data.get("impressions") instanceof Map<?, ?>)) data.put("impressions", new LinkedHashMap<>());
             actor.setName(name);
-            if (pub.getKind() != null && !pub.getKind().isBlank()) actor.setKind(ActorKind.valueOf(pub.getKind()));
-            if (pub.getControl() != null && !pub.getControl().isBlank()) actor.setControl(Control.valueOf(pub.getControl()));
+            if (pub.getKind() != null && pub.getKind() != CharacterDef.CharacterKind.INVALID) actor.setKind(ActorKind.valueOf(pub.getKind().name()));
+            if (pub.getControl() != null && pub.getControl() != CharacterDef.CharacterControl.INVALID) actor.setControl(Control.valueOf(pub.getControl().name()));
             actor.setTemplates(pub.getTemplates() == null ? new ArrayList<>() : new ArrayList<>(pub.getTemplates()));
             actor.setData(data);
             actorStore.save(actor);
@@ -144,9 +144,9 @@ public class PlayerCardOverrideService {
                     if (b == null || b.getText() == null || b.getText().isBlank()) continue;
                     beliefStore.save(Belief.builder().id(idGen.next("b")).holderId(actorId)
                             .text(b.getText())
-                            .layer(BeliefLayer.valueOf(b.getLayer() == null || b.getLayer().isBlank() ? "CURRENT" : b.getLayer()))
+                            .layer(b.getLayer() == null || b.getLayer() == CharacterDef.BeliefLayer.INVALID ? BeliefLayer.CURRENT : BeliefLayer.valueOf(b.getLayer().name()))
                             .certainty(b.getCertainty())
-                            .truthValue(TruthValue.valueOf(b.getTruthValue() == null || b.getTruthValue().isBlank() ? "UNKNOWN" : b.getTruthValue()))
+                            .truthValue(b.getTruthValue() == null || b.getTruthValue() == CharacterDef.TruthValue.INVALID ? TruthValue.UNKNOWN : TruthValue.valueOf(b.getTruthValue().name()))
                             .source(b.getSource())
                             .falsifiable(b.getFalsifiable() == null || b.getFalsifiable())
                             .build());

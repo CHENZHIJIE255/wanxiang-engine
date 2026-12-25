@@ -13,6 +13,7 @@ import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.lang.reflect.WildcardType;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
@@ -142,13 +143,12 @@ public final class EngineHandbook {
         for (LocalizedSection sec : sections) {
             String id = sec.name();
             String category = shared(sec, "category", file);
-            Map<String, String> title = localizedText(sec, "title", true, file);
-            Map<String, String> summary = localizedText(sec, "summary", true, file);
-            Map<String, String> body = localizedText(sec, "body", false, file);
+            LocalizedText title = localizedText(sec, "title", true, file);
+            LocalizedText summary = localizedText(sec, "summary", true, file);
+            LocalizedText body = localizedText(sec, "body", false, file);
             List<String> audience = audience(sec, file);
-            out.add(new HandbookEntry(
+            out.add(new HandbookEntry.ConceptEntry(
                     id, category, title, summary, body,
-                    null, null, null, null, null, Requirement.OPTIONAL, null,
                     localizedLists(sec, "limit", file),
                     localizedLists(sec, "consequence", file),
                     splitCsv(shared(sec, "related", file)),
@@ -191,19 +191,18 @@ public final class EngineHandbook {
                 String stage = shared(sec, "stage", relative);
                 String scope = shared(sec, "scope", relative);
                 String fieldId = "fields." + owner + "." + jsonName;
-                out.add(new HandbookEntry(
+                out.add(new HandbookEntry.FieldEntry(
                         fieldId,
-                        "field",
-                        Map.of("zh-CN", jsonName, "en", jsonName),
-                        localizedText(sec, "summary", true, relative),
-                        localizedText(sec, "body", false, relative),
                         owner,
                         jsonName,
                         scope,
                         stage,
                         describeType(field.getGenericType()),
                         requirement,
-                        null,
+                        rule == null || rule.allowedValues().length == 0
+                                ? List.of() : Arrays.asList(rule.allowedValues()),
+                        localizedText(sec, "summary", true, relative),
+                        localizedText(sec, "body", false, relative),
                         fieldLimits(localizedLists(sec, "limit", relative), rule),
                         localizedLists(sec, "consequence", relative),
                         splitCsv(shared(sec, "related", relative)),
@@ -234,17 +233,12 @@ public final class EngineHandbook {
                 throw new IllegalStateException("Missing prose section in " + ERRORS_FILE + " for ValidationCode "
                         + code.name() + " (" + code.code() + ")");
             }
-            out.add(new HandbookEntry(
-                    "errors." + code.code(),
-                    "error",
-                    Map.of("zh-CN", code.code(), "en", code.code()),
+            out.add(new HandbookEntry.ErrorEntry(
+                    code.code(),
+                    code.isWarning() ? "warning" : "error",
                     localizedText(sec, "summary", true, ERRORS_FILE),
                     localizedText(sec, "body", false, ERRORS_FILE),
-                    null, null, null, null, null, Requirement.OPTIONAL,
-                    code.isWarning() ? "warning" : "error",
-                    Map.of(), Map.of(),
                     code.relatedDocs(),
-                    List.of(),
                     splitCsv(shared(sec, "aliases", ERRORS_FILE)),
                     audience(sec, ERRORS_FILE)
             ));
@@ -276,32 +270,29 @@ public final class EngineHandbook {
         return audience;
     }
 
-    private static Map<String, String> localizedText(LocalizedSection sec, String key, boolean required, String file) {
+    private static LocalizedText localizedText(LocalizedSection sec, String key, boolean required, String file) {
         String zh = sec.zh().first(key).trim();
         String en = sec.en().first(key).trim();
         if (zh.isEmpty() && en.isEmpty()) {
             if (required) throw new IllegalStateException(file + "#" + sec.name() + " is missing " + key + " text");
-            return Map.of();
+            return LocalizedText.empty();
         }
         if (zh.isEmpty() || en.isEmpty()) {
             throw new IllegalStateException(file + "#" + sec.name() + " must provide " + key
                     + " in both zh-CN and en");
         }
-        return Map.of("zh-CN", zh, "en", en);
+        return new LocalizedText(zh, en);
     }
 
-    private static Map<String, List<String>> localizedLists(LocalizedSection sec, String key, String file) {
+    private static LocalizedLines localizedLists(LocalizedSection sec, String key, String file) {
         List<String> zh = sec.zh().all(key).stream().map(String::trim).filter(s -> !s.isEmpty()).toList();
         List<String> en = sec.en().all(key).stream().map(String::trim).filter(s -> !s.isEmpty()).toList();
-        if (zh.isEmpty() && en.isEmpty()) return Map.of();
+        if (zh.isEmpty() && en.isEmpty()) return LocalizedLines.empty();
         if (zh.isEmpty() || en.isEmpty()) {
             throw new IllegalStateException(file + "#" + sec.name() + " must provide " + key
                     + " in both zh-CN and en");
         }
-        Map<String, List<String>> out = new LinkedHashMap<>();
-        out.put("zh-CN", zh);
-        out.put("en", en);
-        return Collections.unmodifiableMap(out);
+        return new LocalizedLines(zh, en);
     }
 
     private static Map<String, List<String>> buildErrorCodesByDoc() {
@@ -344,9 +335,9 @@ public final class EngineHandbook {
         }
     }
 
-    private static Map<String, List<String>> fieldLimits(Map<String, List<String>> base, FieldRule rule) {
-        List<String> zh = new ArrayList<>(base.getOrDefault("zh-CN", List.of()));
-        List<String> en = new ArrayList<>(base.getOrDefault("en", List.of()));
+    private static LocalizedLines fieldLimits(LocalizedLines base, FieldRule rule) {
+        List<String> zh = new ArrayList<>(base.zhCn());
+        List<String> en = new ArrayList<>(base.en());
         if (rule != null) {
             if (rule.idFormat()) {
                 zh.add("ID：1–16 字符，仅字母/数字/下划线/连字符");
@@ -361,11 +352,8 @@ public final class EngineHandbook {
                 en.add("allowedValues: " + String.join(", ", rule.allowedValues()));
             }
         }
-        if (zh.isEmpty() && en.isEmpty()) return Map.of();
-        Map<String, List<String>> out = new LinkedHashMap<>();
-        out.put("zh-CN", List.copyOf(zh));
-        out.put("en", List.copyOf(en));
-        return Collections.unmodifiableMap(out);
+        if (zh.isEmpty() && en.isEmpty()) return LocalizedLines.empty();
+        return new LocalizedLines(zh, en);
     }
 
     private static String jsonName(Field field) {
@@ -534,7 +522,51 @@ public final class EngineHandbook {
             if (limits.contains(q)) score += 3;
             if (body.contains(q)) score += 3;
         }
+        // 中文自然语言兜底：整段查询找不到时，用 CJK bigram 命中数做弱匹配，至少命中 2 个 bigram 才计入
+        String haystack = String.join(" ", id, fieldPath, fieldName, title, summary, body, aliases,
+                errors, owner, scope, consequences, limits);
+        int tokenScore = 0;
+        int matchedTokens = 0;
+        for (String token : tokens) {
+            if (token.isBlank()) continue;
+            if (haystack.contains(token)) {
+                tokenScore += 6;
+                matchedTokens++;
+                continue;
+            }
+            List<String> grams = cjkBigrams(token);
+            if (!grams.isEmpty()) {
+                long hits = grams.stream().filter(haystack::contains).count();
+                if (hits >= Math.min(2, grams.size())) {
+                    tokenScore += (int) Math.min(18, hits * 3);
+                    matchedTokens++;
+                }
+            }
+        }
+        if (matchedTokens > 0) {
+            score += tokenScore;
+            if (tokens.size() > 1 && matchedTokens == tokens.size()) score += 8;
+        }
         return score;
+    }
+
+    private static List<String> cjkBigrams(String token) {
+        List<String> grams = new ArrayList<>();
+        int prev = -1;
+        for (int i = 0; i < token.length(); ) {
+            int cp = token.codePointAt(i);
+            i += Character.charCount(cp);
+            if (Character.UnicodeScript.of(cp) != Character.UnicodeScript.HAN) {
+                prev = -1;
+                continue;
+            }
+            if (prev >= 0) {
+                String gram = new String(Character.toChars(prev)) + new String(Character.toChars(cp));
+                if (!grams.contains(gram)) grams.add(gram);
+            }
+            prev = cp;
+        }
+        return grams;
     }
 
     private static boolean componentsMatch(List<String> tokens, String... fields) {
@@ -555,9 +587,10 @@ public final class EngineHandbook {
         return tokens;
     }
 
-    private static String joinLists(Map<String, List<String>> map) {
+    private static String joinLists(LocalizedLines lines) {
         StringBuilder sb = new StringBuilder();
-        map.values().forEach(list -> list.forEach(v -> sb.append(v).append(' ')));
+        lines.zhCn().forEach(v -> sb.append(v).append(' '));
+        lines.en().forEach(v -> sb.append(v).append(' '));
         return sb.toString();
     }
 

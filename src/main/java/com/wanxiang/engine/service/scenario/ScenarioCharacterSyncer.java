@@ -115,8 +115,8 @@ class ScenarioCharacterSyncer {
         data.put("impressions", CharacterDataSupport.buildImpressions(id, rels, 0));
 
         Actor actor = Actor.builder().id(id).name(name)
-                .kind(ActorKind.valueOf(defaultIfBlank(pub.getKind(), "INDIVIDUAL")))
-                .control(notBlank(pub.getControl()) ? Control.valueOf(pub.getControl()) : null)
+                .kind(pub.getKind() == null || pub.getKind() == CharacterDef.CharacterKind.INVALID ? ActorKind.INDIVIDUAL : ActorKind.valueOf(pub.getKind().name()))
+                .control(pub.getControl() == null || pub.getControl() == CharacterDef.CharacterControl.INVALID ? null : Control.valueOf(pub.getControl().name()))
                 .templates(templateList(pub.getTemplates()))
                 .data(data)
                 .build();
@@ -169,8 +169,8 @@ class ScenarioCharacterSyncer {
             data.put("impressions", imp);
         }
         actor.setName(name);
-        actor.setKind(ActorKind.valueOf(defaultIfBlank(pub.getKind(), actor.getKind() == null ? "INDIVIDUAL" : actor.getKind().name())));
-        if (notBlank(pub.getControl())) actor.setControl(Control.valueOf(pub.getControl()));
+        actor.setKind(pub.getKind() == null || pub.getKind() == CharacterDef.CharacterKind.INVALID ? ActorKind.INDIVIDUAL : ActorKind.valueOf(pub.getKind().name()));
+        if (pub.getControl() != null && pub.getControl() != CharacterDef.CharacterControl.INVALID) actor.setControl(Control.valueOf(pub.getControl().name()));
         actor.setTemplates(templateList(pub.getTemplates()));
         actor.setData(data);
         actorStore.save(actor);
@@ -186,9 +186,9 @@ class ScenarioCharacterSyncer {
         for (CharacterDef.BeliefDef b : beliefs) {
             beliefStore.save(Belief.builder().id(idGen.next("b")).holderId(holderId)
                     .text(nz(b.getText()))
-                    .layer(BeliefLayer.valueOf(defaultIfBlank(b.getLayer(), "CURRENT")))
+                    .layer(b.getLayer() == null || b.getLayer() == CharacterDef.BeliefLayer.INVALID ? BeliefLayer.CURRENT : BeliefLayer.valueOf(b.getLayer().name()))
                     .certainty(b.getCertainty())
-                    .truthValue(TruthValue.valueOf(defaultIfBlank(b.getTruthValue(), "UNKNOWN")))
+                    .truthValue(b.getTruthValue() == null || b.getTruthValue() == CharacterDef.TruthValue.INVALID ? TruthValue.UNKNOWN : TruthValue.valueOf(b.getTruthValue().name()))
                     .source(b.getSource())
                     .falsifiable(b.getFalsifiable() == null || b.getFalsifiable())
                     .build());

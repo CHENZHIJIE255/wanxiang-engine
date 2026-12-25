@@ -1,112 +1,205 @@
 package com.wanxiang.engine.handbook;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-
-import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
- * 引擎百科词条：解释字段用途、运行时后果、限制与相关校验错误。
- * 字段/错误码等结构化元数据与双语正文放在 handbook/*.json 资源中，稳定 ID 供 AI 按需查询。
+ * 引擎百科词条的密封类型：字段 / 概念与规则 / 校验错误三类各自只允许有效字段组合，
+ * 避免一个巨大 record 携带大量 null。所有文本通过 LocalizedText / LocalizedLines 表达。
  */
-@JsonIgnoreProperties(ignoreUnknown = false)
-public record HandbookEntry(
-        String id,
-        String category,
-        Map<String, String> title,
-        Map<String, String> summary,
-        Map<String, String> body,
-        String owner,
-        String field,
-        String scope,
-        String writeStage,
-        String type,
-        Requirement requirement,
-        String severity,
-        Map<String, List<String>> limits,
-        Map<String, List<String>> consequences,
-        List<String> related,
-        List<String> errorCodes,
-        List<String> aliases,
-        List<String> audience
-) {
+public sealed interface HandbookEntry permits HandbookEntry.FieldEntry, HandbookEntry.ConceptEntry, HandbookEntry.ErrorEntry {
 
-    public HandbookEntry {
-        title = copyMap(title);
-        summary = copyMap(summary);
-        body = copyMap(body);
-        limits = copyListMap(limits);
-        consequences = copyListMap(consequences);
-        related = related == null ? List.of() : List.copyOf(related);
-        errorCodes = errorCodes == null ? List.of() : List.copyOf(errorCodes);
-        aliases = aliases == null ? List.of() : List.copyOf(aliases);
-        audience = audience == null ? List.of() : List.copyOf(audience);
+    String id();
+
+    String category();
+
+    LocalizedText title();
+
+    LocalizedText summary();
+
+    LocalizedText body();
+
+    LocalizedLines limits();
+
+    LocalizedLines consequences();
+
+    List<String> related();
+
+    List<String> aliases();
+
+    List<String> audience();
+
+    default String title(String locale) {
+        return title().get(locale);
     }
 
-    public String title(String locale) {
-        return localized(title, locale);
+    default String summary(String locale) {
+        return summary().get(locale);
     }
 
-    public String summary(String locale) {
-        return localized(summary, locale);
+    default String body(String locale) {
+        return body().get(locale);
     }
 
-    public String body(String locale) {
-        return localized(body, locale);
+    default List<String> limits(String locale) {
+        return limits().get(locale);
     }
 
-    public List<String> limits(String locale) {
-        return localizedList(limits, locale);
+    default List<String> consequences(String locale) {
+        return consequences().get(locale);
     }
 
-    public List<String> consequences(String locale) {
-        return localizedList(consequences, locale);
+    default List<String> errorCodes() {
+        return List.of();
     }
 
-    /** 字段完整路径：owner.field（非字段类词条返回 null） */
-    public String fieldPath() {
-        if (owner == null || owner.isBlank() || field == null || field.isBlank()) return null;
-        return owner + "." + field;
+    default String owner() {
+        return null;
     }
 
-    public boolean isField() {
-        return "field".equals(category);
+    default String field() {
+        return null;
     }
 
-    public static String normalizeLocale(String locale) {
-        if (locale == null) return "zh-CN";
-        String l = locale.trim().toLowerCase();
-        return l.startsWith("en") ? "en" : "zh-CN";
+    default String fieldPath() {
+        if (owner() == null || owner().isBlank() || field() == null || field().isBlank()) return null;
+        return owner() + "." + field();
     }
 
-    private static String localized(Map<String, String> map, String locale) {
-        if (map == null || map.isEmpty()) return "";
-        String lang = normalizeLocale(locale);
-        String value = map.get(lang);
-        if (value == null) value = map.get("en");
-        if (value == null) value = map.get("zh-CN");
-        return value == null ? "" : value;
+    default String scope() {
+        return null;
     }
 
-    private static List<String> localizedList(Map<String, List<String>> map, String locale) {
-        if (map == null || map.isEmpty()) return List.of();
-        String lang = normalizeLocale(locale);
-        List<String> value = map.get(lang);
-        if (value == null) value = map.get("en");
-        if (value == null) value = map.get("zh-CN");
-        return value == null ? List.of() : value;
+    default String writeStage() {
+        return null;
     }
 
-    private static Map<String, String> copyMap(Map<String, String> source) {
-        return source == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(source));
+    default String type() {
+        return null;
     }
 
-    private static Map<String, List<String>> copyListMap(Map<String, List<String>> source) {
-        if (source == null) return Map.of();
-        Map<String, List<String>> copy = new LinkedHashMap<>();
-        source.forEach((key, value) -> copy.put(key, value == null ? List.of() : List.copyOf(value)));
-        return Collections.unmodifiableMap(copy);
+    default Requirement requirement() {
+        return Requirement.OPTIONAL;
+    }
+
+    default List<String> allowedValues() {
+        return List.of();
+    }
+
+    default String severity() {
+        return null;
+    }
+
+    default boolean isField() {
+        return this instanceof FieldEntry;
+    }
+
+    record FieldEntry(
+            String id,
+            String owner,
+            String field,
+            String scope,
+            String writeStage,
+            String type,
+            Requirement requirement,
+            List<String> allowedValues,
+            LocalizedText summary,
+            LocalizedText body,
+            LocalizedLines limits,
+            LocalizedLines consequences,
+            List<String> related,
+            List<String> errorCodes,
+            List<String> aliases,
+            List<String> audience
+    ) implements HandbookEntry {
+        public FieldEntry {
+            allowedValues = allowedValues == null ? List.of() : List.copyOf(allowedValues);
+            summary = summary == null ? LocalizedText.empty() : summary;
+            body = body == null ? LocalizedText.empty() : body;
+            limits = limits == null ? LocalizedLines.empty() : limits;
+            consequences = consequences == null ? LocalizedLines.empty() : consequences;
+            related = related == null ? List.of() : List.copyOf(related);
+            errorCodes = errorCodes == null ? List.of() : List.copyOf(errorCodes);
+            aliases = aliases == null ? List.of() : List.copyOf(aliases);
+            audience = audience == null ? List.of() : List.copyOf(audience);
+        }
+
+        @Override
+        public String category() {
+            return "field";
+        }
+
+        @Override
+        public LocalizedText title() {
+            return new LocalizedText(field, field);
+        }
+    }
+
+    record ConceptEntry(
+            String id,
+            String category,
+            LocalizedText title,
+            LocalizedText summary,
+            LocalizedText body,
+            LocalizedLines limits,
+            LocalizedLines consequences,
+            List<String> related,
+            List<String> errorCodes,
+            List<String> aliases,
+            List<String> audience
+    ) implements HandbookEntry {
+        public ConceptEntry {
+            title = title == null ? LocalizedText.empty() : title;
+            summary = summary == null ? LocalizedText.empty() : summary;
+            body = body == null ? LocalizedText.empty() : body;
+            limits = limits == null ? LocalizedLines.empty() : limits;
+            consequences = consequences == null ? LocalizedLines.empty() : consequences;
+            related = related == null ? List.of() : List.copyOf(related);
+            errorCodes = errorCodes == null ? List.of() : List.copyOf(errorCodes);
+            aliases = aliases == null ? List.of() : List.copyOf(aliases);
+            audience = audience == null ? List.of() : List.copyOf(audience);
+        }
+    }
+
+    record ErrorEntry(
+            String code,
+            String severity,
+            LocalizedText summary,
+            LocalizedText body,
+            List<String> related,
+            List<String> aliases,
+            List<String> audience
+    ) implements HandbookEntry {
+        public ErrorEntry {
+            summary = summary == null ? LocalizedText.empty() : summary;
+            body = body == null ? LocalizedText.empty() : body;
+            related = related == null ? List.of() : List.copyOf(related);
+            aliases = aliases == null ? List.of() : List.copyOf(aliases);
+            audience = audience == null ? List.of() : List.copyOf(audience);
+        }
+
+        @Override
+        public String id() {
+            return "errors." + code;
+        }
+
+        @Override
+        public String category() {
+            return "error";
+        }
+
+        @Override
+        public LocalizedText title() {
+            return new LocalizedText(code, code);
+        }
+
+        @Override
+        public LocalizedLines limits() {
+            return LocalizedLines.empty();
+        }
+
+        @Override
+        public LocalizedLines consequences() {
+            return LocalizedLines.empty();
+        }
     }
 }

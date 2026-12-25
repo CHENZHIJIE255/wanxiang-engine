@@ -83,6 +83,11 @@ class EngineHandbookTest {
                 .anyMatch(l -> l.contains("maxLength: 64")));
         assertTrue(handbook.byId("fields.character.public.control").orElseThrow().limits("en").stream()
                 .anyMatch(l -> l.contains("allowedValues:") && l.contains("PLAYER") && l.contains("AI")));
+        HandbookEntry controlEntry = handbook.byId("fields.character.public.control").orElseThrow();
+        assertEquals("enum", controlEntry.type());
+        assertEquals(List.of("PLAYER", "AI"), controlEntry.allowedValues());
+        assertEquals(List.of("CORE_WORLDVIEW", "CURRENT", "COMMON"),
+                handbook.byId("fields.character.belief.layer").orElseThrow().allowedValues());
 
         for (Class<?> cls : HandbookModels.CLASSES) {
             HandbookDoc doc = cls.getAnnotation(HandbookDoc.class);
@@ -116,6 +121,7 @@ class EngineHandbookTest {
                     assertTrue(entry.errorCodes().contains(rule.maxLengthCode().code()), entry.id());
                 }
                 if (rule.allowedValues().length > 0) {
+                    assertEquals(List.of(rule.allowedValues()), entry.allowedValues(), entry.id());
                     assertTrue(entry.limits("en").stream().anyMatch(l -> Arrays.stream(rule.allowedValues()).allMatch(l::contains)), entry.id());
                     assertTrue(entry.errorCodes().contains(rule.allowedValuesCode().code()), entry.id());
                 }
@@ -192,6 +198,15 @@ class EngineHandbookTest {
         assertTrue(handbook.search("nonexistent-term-xyz", null, null, 5).isEmpty());
         assertTrue(handbook.search("", null, null, 5).isEmpty());
         assertTrue(handbook.search("runtime", "pipeline", "runtime", 5).stream().allMatch(e -> e.audience().contains("runtime")));
+    }
+
+    @Test
+    void searchHandlesNaturalChineseQueriesWithCjkBigrams() {
+        List<HandbookEntry> hits = handbook.search("角色秘密怎么防止泄露", null, null, 10);
+        assertFalse(hits.isEmpty(), "natural Chinese query should match via CJK bigrams");
+        assertTrue(hits.stream().anyMatch(e -> e.id().startsWith("secrets.")
+                        || e.id().startsWith("fields.character.secret")),
+                "expected secret-related hits, got: " + hits.stream().map(HandbookEntry::id).toList());
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.wanxiang.engine.scenario;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Data;
@@ -26,9 +27,9 @@ public final class CharacterDef {
         private String name;
         private String publicName;
         @FieldRule(allowedValues = {"INDIVIDUAL", "FACTION", "REGION"}, allowedValuesCode = ValidationCode.INVALID_ENUM)
-        private String kind = "INDIVIDUAL";
+        private CharacterKind kind = CharacterKind.INDIVIDUAL;
         @FieldRule(required = ValidationCode.CHARACTER_MISSING_CONTROL, allowedValues = {"PLAYER", "AI"}, allowedValuesCode = ValidationCode.CHARACTER_INVALID_CONTROL)
-        private String control;
+        private CharacterControl control;
         private List<String> templates = new ArrayList<>();
         private PublicData data = new PublicData();
     }
@@ -166,10 +167,10 @@ public final class CharacterDef {
     public static class BeliefDef extends Extensible {
         private String text;
         @FieldRule(allowedValues = {"CORE_WORLDVIEW", "CURRENT", "COMMON"}, allowedValuesCode = ValidationCode.INVALID_BELIEF_LAYER)
-        private String layer = "CURRENT";
+        private BeliefLayer layer = BeliefLayer.CURRENT;
         private double certainty = 0.7;
         @FieldRule(allowedValues = {"TRUE", "FALSE", "UNKNOWN"}, allowedValuesCode = ValidationCode.INVALID_BELIEF_TRUTH)
-        private String truthValue = "UNKNOWN";
+        private TruthValue truthValue = TruthValue.UNKNOWN;
         private String source;
         private Boolean falsifiable;
     }
@@ -192,4 +193,61 @@ public final class CharacterDef {
         private String how;
     }
 
+    /** 角色 JSON kind 枚举；未知字符串保留为 INVALID，由校验器报告 invalid_enum 而不是直接解析失败。 */
+    public enum CharacterKind {
+        INDIVIDUAL, FACTION, REGION, INVALID;
+
+        @JsonCreator
+        public static CharacterKind from(String value) {
+            if (value == null) return null;
+            String v = value.trim();
+            for (CharacterKind kind : values()) {
+                if (kind != INVALID && kind.name().equals(v)) return kind;
+            }
+            return INVALID;
+        }
+    }
+
+    /** 角色控制类型；未知字符串保留为 INVALID，由校验器报告 character_invalid_control。 */
+    public enum CharacterControl {
+        PLAYER, AI, INVALID;
+
+        @JsonCreator
+        public static CharacterControl from(String value) {
+            if (value == null) return null;
+            String v = value.trim();
+            for (CharacterControl control : values()) {
+                if (control != INVALID && control.name().equals(v)) return control;
+            }
+            return INVALID;
+        }
+    }
+
+    public enum BeliefLayer {
+        CORE_WORLDVIEW, CURRENT, COMMON, INVALID;
+
+        @JsonCreator
+        public static BeliefLayer from(String value) {
+            if (value == null) return null;
+            String v = value.trim();
+            for (BeliefLayer layer : values()) {
+                if (layer != INVALID && layer.name().equals(v)) return layer;
+            }
+            return INVALID;
+        }
+    }
+
+    public enum TruthValue {
+        TRUE, FALSE, UNKNOWN, INVALID;
+
+        @JsonCreator
+        public static TruthValue from(String value) {
+            if (value == null) return null;
+            String v = value.trim();
+            for (TruthValue truth : values()) {
+                if (truth != INVALID && truth.name().equals(v)) return truth;
+            }
+            return INVALID;
+        }
+    }
 }

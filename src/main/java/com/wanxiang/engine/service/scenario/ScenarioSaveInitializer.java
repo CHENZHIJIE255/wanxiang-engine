@@ -207,9 +207,9 @@ class ScenarioSaveInitializer {
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("holderId", holderId);
                 m.put("text", nz(b.getText()));
-                m.put("layer", defaultIfBlank(b.getLayer(), "CURRENT"));
+                m.put("layer", b.getLayer() == null || b.getLayer() == CharacterDef.BeliefLayer.INVALID ? "CURRENT" : b.getLayer().name());
                 m.put("certainty", b.getCertainty());
-                m.put("truthValue", defaultIfBlank(b.getTruthValue(), "UNKNOWN"));
+                m.put("truthValue", b.getTruthValue() == null || b.getTruthValue() == CharacterDef.TruthValue.INVALID ? "UNKNOWN" : b.getTruthValue().name());
                 if (notBlank(b.getSource())) m.put("source", b.getSource());
                 if (b.getFalsifiable() != null) m.put("falsifiable", b.getFalsifiable());
                 list.add(m);
