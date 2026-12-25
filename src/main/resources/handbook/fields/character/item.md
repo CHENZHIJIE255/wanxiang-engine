@@ -23,7 +23,6 @@ limit_en: Non-empty
 consequence_zh: 为空阻断校验；货币也用普通物品名（如固定一种现金名）
 consequence_en: Empty blocks validation; currency is also a normal item name (use one consistent name)
 related: rules.currency_items, fields.character.secretData.items
-error: character_item_missing_name
 
 ## worldItem
 stage: characters
@@ -36,7 +35,6 @@ limit_en: Must match an existing world.docs.items key
 consequence_zh: 未知 key 阻断校验；仅主角物品栏会显示图鉴文档
 consequence_en: Unknown key blocks validation; only protagonist inventory renders the item doc
 related: fields.world.docs.items, rules.items_inventory
-error: unknown_world_item
 
 ## count
 stage: characters

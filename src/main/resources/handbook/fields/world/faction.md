@@ -11,7 +11,6 @@ limit_en: 1-16 chars; letters/digits/underscore/hyphen
 consequence_zh: 作为 memberships.orgId、orgKnowledge.orgId、docs.factions 的引用目标；重复/非法阻断校验
 consequence_en: Referenced by memberships.orgId, orgKnowledge.orgId and docs.factions; duplicates/invalid ids block validation
 related: constraints.unique_ids, constraints.world_split_files
-error: faction_missing_id, duplicate_faction, id_too_long, invalid_id
 
 ## name
 stage: world_skeleton
@@ -23,7 +22,6 @@ limit_zh: 非空，≤64 字符
 limit_en: Non-empty, ≤64 chars
 consequence_zh: 空/超长阻断校验；重名会造成指代不清
 consequence_en: Empty/overlong blocks validation; duplicate names make references ambiguous
-error: faction_missing_name, faction_name_too_long
 
 ## commonKnowledge
 stage: world_skeleton
@@ -36,4 +34,3 @@ limit_en: Array of strings
 consequence_zh: 作为派系公开常识进入上下文与图鉴；为空给 faction_common_knowledge_missing 警告
 consequence_en: Enters context/codex as public faction knowledge; empty warns faction_common_knowledge_missing
 related: constraints.common_knowledge
-error: faction_common_knowledge_missing

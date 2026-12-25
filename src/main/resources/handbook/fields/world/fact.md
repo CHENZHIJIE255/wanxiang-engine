@@ -11,7 +11,6 @@ limit_en: 1-16 chars; letters/digits/underscore/hyphen
 consequence_zh: 作为 orgKnowledge.factId 引用目标；缺失/重复/非法阻断校验
 consequence_en: Referenced by orgKnowledge.factId; missing/duplicate/invalid ids block validation
 related: fields.world.fact.text, constraints.unique_ids
-error: world_fact_missing_id, duplicate_world_fact, id_too_long, invalid_id
 
 ## text
 stage: world_skeleton
@@ -24,7 +23,6 @@ limit_en: Non-empty, ≤1024 chars
 consequence_zh: 作为长期事实影响 GM 与知道它的角色；锁定事实若未写 keywords，其全文也会被关键词守卫匹配
 consequence_en: Informs the GM and characters who know it; if keywords are absent on a locked fact, the full text is used by the reveal guard
 related: fields.world.fact.keywords, rules.narrative_guard
-error: world_fact_missing_text, world_fact_text_too_long
 
 ## lockedUntil
 stage: world_skeleton
@@ -37,7 +35,6 @@ limit_en: Must be an existing node id in any arc
 consequence_zh: 当前 active arc 进度到达该节点后解锁；之前叙事/选项命中其 keywords 会被硬拦截并重写；写错 node id 阻断校验
 consequence_en: Unlocks once the active arc reaches that node; before then narration/options hitting its keywords are hard-rejected and rewritten; bad node id blocks validation
 related: fields.world.fact.keywords, pipeline.locked_facts, rules.narrative_guard
-error: unknown_locked_until, world_fact_locked_without_keywords
 
 ## keywords
 stage: world_skeleton
@@ -50,4 +47,3 @@ limit_en: Array of strings; 2-5 distinctive terms recommended
 consequence_zh: lockedUntil 事实没有 keywords 会触发 world_fact_locked_without_keywords 警告；匹配采用归一小写/去标点/全半角；泛词会误拦截
 consequence_en: Missing keywords on a locked fact warns world_fact_locked_without_keywords; matching normalizes case/punctuation/width; generic words cause false blocks
 related: fields.world.fact.lockedUntil, rules.narrative_guard, pipeline.locked_facts
-error: world_fact_locked_without_keywords

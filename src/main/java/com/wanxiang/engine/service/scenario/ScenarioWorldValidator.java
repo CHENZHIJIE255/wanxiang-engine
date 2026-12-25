@@ -1,6 +1,7 @@
 package com.wanxiang.engine.service.scenario;
 
 import com.wanxiang.engine.scenario.ArcDef;
+import com.wanxiang.engine.scenario.ValidationCode;
 import com.wanxiang.engine.scenario.CharacterDef;
 import com.wanxiang.engine.scenario.Extensible;
 import com.wanxiang.engine.scenario.ScenarioManifest;
@@ -27,7 +28,14 @@ final class ScenarioWorldValidator {
     static Set<String> validateWorldActors(List<?> actors, String label, Collector c) {
         Set<String> ids = new LinkedHashSet<>();
         if (actors == null) return ids;
-        String listKey = "region".equals(label) ? "regions" : "factions";
+        boolean region = "region".equals(label);
+        ValidationCode missingId = region ? ValidationCode.REGION_MISSING_ID : ValidationCode.FACTION_MISSING_ID;
+        ValidationCode duplicate = region ? ValidationCode.DUPLICATE_REGION : ValidationCode.DUPLICATE_FACTION;
+        ValidationCode missingName = region ? ValidationCode.REGION_MISSING_NAME : ValidationCode.FACTION_MISSING_NAME;
+        ValidationCode nameTooLong = region ? ValidationCode.REGION_NAME_TOO_LONG : ValidationCode.FACTION_NAME_TOO_LONG;
+        ValidationCode commonKnowledgeMissing = region
+                ? ValidationCode.REGION_COMMON_KNOWLEDGE_MISSING : ValidationCode.FACTION_COMMON_KNOWLEDGE_MISSING;
+        String listKey = region ? "regions" : "factions";
         for (int i = 0; i < actors.size(); i++) {
             Object o = actors.get(i);
             String id, name, currency = "";
@@ -40,28 +48,28 @@ final class ScenarioWorldValidator {
             } else continue;
             String fp = listKey + "[" + i + "]";
             if (id.isEmpty()) {
-                c.error(label + "_missing_id", "world/world.json", fp + ".id", label + " contains an entry without id");
+                c.issue(missingId, "world/world.json", fp + ".id", label + " contains an entry without id");
                 continue;
             }
             checkId(id, label, "world/world.json", fp + ".id", c);
-            if (!ids.add(id)) c.error("duplicate_" + label, "world/world.json", fp + ".id", label + " ID is duplicated: " + id);
+            if (!ids.add(id)) c.issue(duplicate, "world/world.json", fp + ".id", label + " ID is duplicated: " + id);
             if (name.isEmpty()) {
-                c.error(label + "_missing_name", "world/world.json", fp + ".name", label + " \"" + id + "\" is missing name");
+                c.issue(missingName, "world/world.json", fp + ".name", label + " \"" + id + "\" is missing name");
             } else if (name.length() > NAME_MAX) {
-                c.error(label + "_name_too_long", "world/world.json", fp + ".name",
+                c.issue(nameTooLong, "world/world.json", fp + ".name",
                         label + " \"" + id + "\" name exceeds " + NAME_MAX + " characters");
             }
-            if ("region".equals(label) && currency.length() > 30) {
-                c.error("region_currency_too_long", "world/world.json", fp + ".currency",
+            if (region && currency.length() > 30) {
+                c.issue(ValidationCode.REGION_CURRENCY_TOO_LONG, "world/world.json", fp + ".currency",
                         "region \"" + id + "\" currency exceeds 30 characters");
             }
             boolean hasCommon = commonKnowledge != null && commonKnowledge.stream().anyMatch(s -> s != null && !s.isBlank());
             if (!hasCommon) {
-                c.warn(label + "_common_knowledge_missing", "world/world.json", fp + ".commonKnowledge",
+                c.issue(commonKnowledgeMissing, "world/world.json", fp + ".commonKnowledge",
                         label + " \"" + id + "\" has no commonKnowledge (common sense/locally known facts)");
             }
         }
-        if ("region".equals(label)) {
+        if (region) {
             Map<String, String> parents = new LinkedHashMap<>();
             for (int i = 0; i < actors.size(); i++) {
                 if (!(actors.get(i) instanceof WorldDef.RegionDef r)) continue;
@@ -70,10 +78,10 @@ final class ScenarioWorldValidator {
                 if (id.isEmpty() || parent.isEmpty()) continue;
                 String fp = listKey + "[" + i + "].parentId";
                 if (parent.equals(id)) {
-                    c.error("region_parent_self", "world/world.json", fp,
+                    c.issue(ValidationCode.REGION_PARENT_SELF, "world/world.json", fp,
                             "region \"" + id + "\" cannot be its own parent");
                 } else if (!ids.contains(parent)) {
-                    c.error("region_unknown_parent", "world/world.json", fp,
+                    c.issue(ValidationCode.REGION_UNKNOWN_PARENT, "world/world.json", fp,
                             "region \"" + id + "\" parentId references unknown region: " + parent);
                 } else {
                     parents.put(id, parent);
@@ -86,7 +94,7 @@ final class ScenarioWorldValidator {
                 while (cur != null && parents.containsKey(cur)) {
                     if (!pathSeen.add(cur)) {
                         if (pathSeen.stream().noneMatch(reportedCycles::contains)) {
-                            c.error("region_parent_cycle", "world/world.json", "regions",
+                            c.issue(ValidationCode.REGION_PARENT_CYCLE, "world/world.json", "regions",
                                     "region parentId cycle detected: " + String.join(" -> ", pathSeen));
                             reportedCycles.addAll(pathSeen);
                         }
@@ -110,21 +118,21 @@ final class ScenarioWorldValidator {
         if (docs.getRegions() != null) {
             for (String rid : docs.getRegions().keySet()) {
                 if (!regionIds.contains(rid)) {
-                    c.error("unknown_doc_region", p, "docs.regions." + rid, "docs.regions references unknown region: " + rid);
+                    c.issue(ValidationCode.UNKNOWN_DOC_REGION, p, "docs.regions." + rid, "docs.regions references unknown region: " + rid);
                 }
             }
         }
         if (docs.getFactions() != null) {
             for (String fid : docs.getFactions().keySet()) {
                 if (!factionIds.contains(fid)) {
-                    c.error("unknown_doc_faction", p, "docs.factions." + fid, "docs.factions references unknown faction: " + fid);
+                    c.issue(ValidationCode.UNKNOWN_DOC_FACTION, p, "docs.factions." + fid, "docs.factions references unknown faction: " + fid);
                 }
             }
         }
         if (docs.getItems() != null) {
             for (String key : docs.getItems().keySet()) {
                 if (trim(key).isEmpty()) {
-                    c.error("empty_doc_item_key", p, "docs.items", "docs.items contains an empty key");
+                    c.issue(ValidationCode.EMPTY_DOC_ITEM_KEY, p, "docs.items", "docs.items contains an empty key");
                 }
             }
         }
@@ -137,15 +145,15 @@ final class ScenarioWorldValidator {
             String base = "templates/" + entry.getFile().getFileName();
             String id = trim(t.getId());
             if (id.isEmpty()) {
-                c.error("template_missing_id", base, "id", "Template is missing id: " + entry.getFile().getFileName());
+                c.issue(ValidationCode.TEMPLATE_MISSING_ID, base, "id", "Template is missing id: " + entry.getFile().getFileName());
                 continue;
             }
             checkId(id, "template", base, "id", c);
             ids.add(id);
             String name = trim(t.getName());
-            if (name.isEmpty()) c.error("template_missing_name", base, "name", "Template \"" + id + "\" is missing name");
+            if (name.isEmpty()) c.issue(ValidationCode.TEMPLATE_MISSING_NAME, base, "name", "Template \"" + id + "\" is missing name");
             else if (name.length() > NAME_MAX) {
-                c.error("template_name_too_long", base, "name",
+                c.issue(ValidationCode.TEMPLATE_NAME_TOO_LONG, base, "name",
                         "Template \"" + id + "\" name exceeds " + NAME_MAX + " characters");
             }
         }
@@ -160,11 +168,11 @@ final class ScenarioWorldValidator {
         ext(c, "world/world.json", w);
         ext(c, "scenario.json.promptExtras", m.getPromptExtras());
         if (w.hasInlineRegions()) {
-            c.error("inline_regions_unsupported", "world/world.json", "regions",
+            c.issue(ValidationCode.INLINE_REGIONS_UNSUPPORTED, "world/world.json", "regions",
                     "Inline world.regions is no longer supported; put each region in world/regions/<id>.json");
         }
         if (w.hasInlineFactions()) {
-            c.error("inline_factions_unsupported", "world/world.json", "factions",
+            c.issue(ValidationCode.INLINE_FACTIONS_UNSUPPORTED, "world/world.json", "factions",
                     "Inline world.factions is no longer supported; put each faction in world/factions/<id>.json");
         }
         if (w.getRegions() != null) {

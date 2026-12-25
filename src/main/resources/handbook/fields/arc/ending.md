@@ -11,7 +11,6 @@ limit_en: Non-empty, unique in the arc
 consequence_zh: 作为 runtime ending 值与 failOutcome 引用；缺失/重复阻断校验
 consequence_en: Used as runtime ending value and failOutcome reference; missing/duplicate blocks validation
 related: fields.arc.threat.failOutcome, pipeline.ending_resolution
-error: ending_missing_id, duplicate_ending
 
 ## cond
 stage: arcs
@@ -54,7 +53,6 @@ limit_en: Array, at least 1 item
 consequence_zh: 由 EndingResolver 在每回合状态落库后按顺序推导结局；规则为空/缺少原语会失效或报 ending_invalid_rule
 consequence_en: EndingResolver derives endings in order after state apply each turn; empty/invalid primitive rules fail or report ending_invalid_rule
 related: fields.arc.endingRule.flag, fields.arc.endingRule.npc, fields.arc.endingRule.threat, rules.ending_rules, pipeline.ending_resolution
-error: ending_invalid_rule
 
 ## text
 stage: arcs
@@ -66,4 +64,3 @@ limit_zh: 非空
 limit_en: Non-empty
 consequence_zh: 为空阻断校验；应与 result/cond 一致
 consequence_en: Empty blocks validation; keep consistent with result/cond
-error: ending_missing_text

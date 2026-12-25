@@ -11,7 +11,6 @@ limit_en: 1-16 chars; letters/digits/underscore/hyphen
 consequence_zh: 运行时写入 anchorsFired 防止重复触发；缺失/重复阻断校验
 consequence_en: Recorded in runtime anchorsFired to prevent re-firing; missing/duplicate blocks validation
 related: pipeline.anchors, constraints.anchors_structure
-error: anchor_missing_id, duplicate_anchor, id_too_long, invalid_id
 
 ## day
 stage: world_skeleton
@@ -23,7 +22,6 @@ limit_zh: ≥1
 limit_en: ≥1
 consequence_zh: 与 hour/minute 组成触发时间；运行时时钟到达或越过且未触发时触发一次
 consequence_en: Together with hour/minute sets due time; fires once when runtime clock reaches or passes it
-error: anchor_invalid_day
 
 ## hour
 stage: world_skeleton
@@ -35,7 +33,6 @@ limit_zh: 0–23
 limit_en: 0–23
 consequence_zh: 与 day/minute 共同决定到点时刻
 consequence_en: With day/minute defines the due time
-error: anchor_invalid_hour
 
 ## minute
 stage: world_skeleton
@@ -47,7 +44,6 @@ limit_zh: 0–59
 limit_en: 0–59
 consequence_zh: 精确对齐到点时刻
 consequence_en: Precisely aligns the due time
-error: anchor_invalid_minute
 
 ## event
 stage: world_skeleton
@@ -60,7 +56,6 @@ limit_en: Non-empty, ≤200 chars
 consequence_zh: 受 visible/witnessedBy 约束进入目击记录；缺失/超长阻断校验
 consequence_en: Visible per visible/witnessedBy; missing/overlong blocks validation
 related: fields.world.anchor.visible, fields.world.anchor.witnessedBy, pipeline.anchors
-error: anchor_missing_event, anchor_event_too_long
 
 ## missEffect
 stage: world_skeleton

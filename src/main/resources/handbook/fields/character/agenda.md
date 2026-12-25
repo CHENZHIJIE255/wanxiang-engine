@@ -20,7 +20,6 @@ limit_en: Must be >0 when present
 consequence_zh: 不在场角色按流逝时间自动推进步骤；<=0 阻断校验；步长过长则长期原地不动
 consequence_en: Off-screen characters advance by elapsed game time; <=0 blocks validation; too large keeps them static
 related: fields.character.agenda.steps, pipeline.agenda_offscreen
-error: invalid_agenda_hours
 
 ## steps
 stage: characters
@@ -33,4 +32,3 @@ limit_en: Array of strings or {summary, detail} objects; advanced in order at ru
 consequence_zh: 角色不在场时按 hoursPerStep 逐项推进并生成只属于该角色的幕后事件/记忆；在场互动时暂停按时间推进（可由角色 Agent 主动推进 1 步）；PLAYER 角色 agenda 休眠
 consequence_en: Advances off-screen by hoursPerStep creating character-only off-screen events/memories; pauses while engaged (an agent may advance one step); PLAYER agenda is dormant
 related: pipeline.agenda_offscreen, constraints.agenda_structure
-error: character_agenda_missing

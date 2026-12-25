@@ -9,7 +9,6 @@ summary_en: Faction id holding this knowledge; must exist.
 consequence_zh: 未知派系阻断校验；知识只发给该派系满足 clearance 的成员
 consequence_en: Unknown faction blocks validation; knowledge only reaches eligible members of this faction
 related: fields.world.orgKnowledge.minClearance
-error: unknown_org_reference
 
 ## factId
 stage: world_skeleton
@@ -20,7 +19,6 @@ summary_en: World fact id in world.facts whose text is shown as org knowledge.
 consequence_zh: 未知事实阻断校验；只有权限达标的成员会在角色视野看到该事实文本
 consequence_en: Unknown fact blocks validation; only eligible members see that fact text in their character view
 related: fields.world.fact.id, fields.world.fact.text, pipeline.membership_knowledge
-error: unknown_fact_reference
 
 ## minClearance
 stage: world_skeleton

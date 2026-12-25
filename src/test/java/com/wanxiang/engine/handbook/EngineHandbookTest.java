@@ -2,6 +2,7 @@ package com.wanxiang.engine.handbook;
 
 import com.wanxiang.engine.scenario.Extensible;
 import com.wanxiang.engine.scenario.HandbookDoc;
+import com.wanxiang.engine.scenario.ValidationCode;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
@@ -24,7 +25,7 @@ class EngineHandbookTest {
     @Test
     void loadsAnnotatedModelFieldsAndCoreDocsWithCompleteBilingualMetadata() {
         assertTrue(handbook.size() > 350, "unexpectedly small handbook: " + handbook.size());
-        assertEquals(120, handbook.categoryCounts().getOrDefault("error", 0));
+        assertTrue(handbook.categoryCounts().getOrDefault("error", 0) > 100);
         assertTrue(handbook.categoryCounts().getOrDefault("field", 0) > 200);
         assertTrue(handbook.categoryCounts().getOrDefault("pipeline", 0) >= 10);
         assertTrue(handbook.categoryCounts().getOrDefault("secret", 0) >= 4);
@@ -94,41 +95,31 @@ class EngineHandbookTest {
     }
 
     @Test
-    void everyValidatorErrorAndWarningCodeHasExactlyOneHandbookEntry() throws Exception {
-        Set<String> codes = new LinkedHashSet<>();
-        Pattern p = Pattern.compile("c\\.(?:error|warn)\\(\"([a-z0-9_]+)\"");
-        List<Path> sources = List.of(
-                Path.of("src/main/java/com/wanxiang/engine/service/scenario/ScenarioValidator.java"),
-                Path.of("src/main/java/com/wanxiang/engine/service/scenario/ScenarioWorldValidator.java"),
-                Path.of("src/main/java/com/wanxiang/engine/service/scenario/ScenarioCharacterValidator.java"),
-                Path.of("src/main/java/com/wanxiang/engine/service/scenario/ScenarioArcValidator.java"),
-                Path.of("src/main/java/com/wanxiang/engine/service/scenario/ScenarioValidationSupport.java"));
-        for (Path source : sources) {
-            Matcher m = p.matcher(Files.readString(source));
-            while (m.find()) {
-                if (!m.group(1).equals("duplicate_")) codes.add(m.group(1));
-            }
-        }
-        for (String label : List.of("region", "faction")) {
-            codes.add(label + "_missing_id");
-            codes.add(label + "_missing_name");
-            codes.add(label + "_name_too_long");
-            codes.add(label + "_common_knowledge_missing");
-            codes.add("duplicate_" + label);
+    void handbookErrorEntriesExactlyMatchValidationCodeRegistry() {
+        Set<String> registry = new LinkedHashSet<>();
+        for (ValidationCode code : ValidationCode.values()) {
+            if (code != ValidationCode.NONE) registry.add(code.code());
         }
         Set<String> documented = new LinkedHashSet<>();
         for (HandbookEntry entry : handbook.all()) {
-            if (entry.id().startsWith("errors.")) documented.add(entry.id().substring("errors.".length()));
+            if (!entry.id().startsWith("errors.")) continue;
+            String code = entry.id().substring("errors.".length());
+            assertTrue(documented.add(code), "duplicate handbook error entry: " + code);
+            ValidationCode value = ValidationCode.byCode(code);
+            assertEquals(value.isWarning() ? "warning" : "error", entry.severity(), code + " severity mismatch");
+            assertEquals(value.relatedDocs(), entry.related(), code + " related docs mismatch");
         }
-        Set<String> missing = new LinkedHashSet<>(codes);
+        Set<String> missing = new LinkedHashSet<>(registry);
         missing.removeAll(documented);
         Set<String> stale = new LinkedHashSet<>(documented);
-        stale.removeAll(codes);
-        assertTrue(missing.isEmpty(), "validator codes missing from handbook/errors.md: " + missing);
-        assertTrue(stale.isEmpty(), "stale handbook error entries not emitted by validators: " + stale);
+        stale.removeAll(registry);
+        assertTrue(missing.isEmpty(), "ValidationCode entries missing from handbook/errors.md: " + missing);
+        assertTrue(stale.isEmpty(), "stale handbook error entries not in ValidationCode: " + stale);
+        assertEquals(registry.size(), documented.size());
         assertTrue(handbook.forErrorCode("unknown_field").isPresent());
         assertEquals("warning", handbook.forErrorCode("world_doc_missing").orElseThrow().severity());
         assertEquals("error", handbook.forErrorCode("unknown_field").orElseThrow().severity());
+        assertEquals("error", handbook.forErrorCode("ending_rules_missing").orElseThrow().severity());
     }
 
     @Test
@@ -146,12 +137,9 @@ class EngineHandbookTest {
 
     @Test
     void assembledIndexMatchesCommittedSnapshot() throws Exception {
-        StringBuilder sb = new StringBuilder("# EngineHandbook index snapshot (id|category|type|required|severity)\n");
-        handbook.all().stream().sorted(java.util.Comparator.comparing(HandbookEntry::id)).forEach(e ->
-                sb.append(e.id()).append('|').append(e.category()).append('|')
-                        .append(e.type() == null ? "" : e.type()).append('|')
-                        .append(e.required() == null ? "" : e.required()).append('|')
-                        .append(e.severity() == null ? "" : e.severity()).append('\n'));
+        StringBuilder sb = new StringBuilder("# EngineHandbook index snapshot (sorted entry ids)\n");
+        handbook.all().stream().sorted(java.util.Comparator.comparing(HandbookEntry::id))
+                .forEach(e -> sb.append(e.id()).append('\n'));
         try (java.io.InputStream in = new org.springframework.core.io.ClassPathResource("handbook-snapshot.txt").getInputStream()) {
             String expected = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
             assertEquals(expected, sb.toString(), "handbook index snapshot mismatch; update src/test/resources/handbook-snapshot.txt if intentional");

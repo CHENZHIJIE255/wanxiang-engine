@@ -11,7 +11,6 @@ limit_en: 1-16 chars; letters/digits/underscore/hyphen
 consequence_zh: 被角色 templates 引用或供 new_actors 选择；缺失/重复/非法阻断校验
 consequence_en: Referenced by character templates or selected for new_actors; missing/duplicate/invalid blocks validation
 related: constraints.template_usage
-error: template_missing_id, id_too_long, invalid_id
 
 ## name
 stage: world_skeleton
@@ -23,7 +22,6 @@ limit_zh: 非空，≤64 字符
 limit_en: Non-empty, ≤64 chars
 consequence_zh: 空/超长阻断校验；用于模板目录与角色视图
 consequence_en: Empty/overlong blocks validation; used in template catalog/character views
-error: template_missing_name, template_name_too_long
 
 ## data
 stage: world_skeleton

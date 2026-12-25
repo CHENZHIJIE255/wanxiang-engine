@@ -11,7 +11,6 @@ limit_en: 1-16 chars; letters/digits/underscore/hyphen
 consequence_zh: 作为 clue.nodeId 与事实 lockedUntil 的引用目标；重复/非法阻断校验
 consequence_en: Referenced by clue.nodeId and fact.lockedUntil; duplicates/invalid ids block validation
 related: constraints.unique_ids, fields.arc.clue.nodeId, fields.world.fact.lockedUntil
-error: node_missing_id, duplicate_node, id_too_long, invalid_id
 
 ## ord
 stage: arcs
@@ -24,7 +23,6 @@ limit_en: Positive integer, unique in the arc
 consequence_zh: 节点推进与 lockedUntil/线索解锁按 ord 位置判定；重复/非正阻断校验
 consequence_en: Node progression, lockedUntil and clue unlock use ord position; duplicates/non-positive block validation
 related: pipeline.node_advance
-error: node_invalid_ord, node_duplicate_ord
 
 ## scene
 stage: arcs
@@ -36,7 +34,6 @@ limit_zh: 非空
 limit_en: Non-empty
 consequence_zh: 为空阻断校验；场景文本影响模型对当前局面的理解
 consequence_en: Empty blocks validation; shapes model understanding of the current scene
-error: node_missing_scene
 
 ## options
 stage: arcs
@@ -49,7 +46,6 @@ limit_en: Array, at least 1 item
 consequence_zh: 选项文本展示给玩家；kind 只能 talk/investigate/push/risk；开放选项由模型根据行动生成
 consequence_en: Option text is presented to the player; kind must be talk/investigate/push/risk; open actions can still be attempted
 related: fields.arc.option.kind, fields.arc.option.text
-error: node_no_options, option_missing_text, option_invalid_kind
 
 ## goal
 stage: arcs
@@ -95,4 +91,3 @@ limit_en: Array of keywords
 consequence_zh: 匹配会排除同一分句里的否定用法（如“没有/别/未”等）；关键词过宽容易提前推进；没有任一推进条件的节点给 node_advance_missing 警告
 consequence_en: Matching skips negated occurrences in the same clause; overly broad keywords advance too early; a node without any advance condition warns node_advance_missing
 related: pipeline.node_advance, rules.evidence_rules
-error: node_advance_missing

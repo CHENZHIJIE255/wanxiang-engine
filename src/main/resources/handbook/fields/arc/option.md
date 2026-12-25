@@ -10,7 +10,6 @@ limit_zh: talk、investigate、push、risk 之一
 limit_en: One of talk, investigate, push, risk
 consequence_zh: 用于分类玩家意图/展示；其他值阻断校验；不作为硬性行动限制
 consequence_en: Classifies player intent/display; other values block validation; not a hard action restriction
-error: option_invalid_kind
 
 ## text
 stage: arcs
@@ -22,4 +21,3 @@ limit_zh: 非空
 limit_en: Non-empty
 consequence_zh: 为空阻断校验；应具体可执行而非泛泛“继续”
 consequence_en: Empty blocks validation; make it concrete rather than generic continue
-error: option_missing_text

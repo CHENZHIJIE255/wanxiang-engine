@@ -11,7 +11,6 @@ limit_en: Must exist in world/regions/*.json
 consequence_zh: 优先/覆盖公开 regionId 作为角色真实所在地区；未知地区阻断校验
 consequence_en: Represents the character's true region overriding public regionId; unknown id blocks validation
 related: fields.character.publicData.regionId
-error: unknown_character_region
 
 ## persona
 stage: characters
@@ -24,7 +23,6 @@ limit_en: Keep concise; prompt views truncate long text around 700 chars
 consequence_zh: 注入该角色自己的角色扮演提示词与 GM 视角；不得包含该角色不知道的其他秘密；空给 character_persona_missing 警告
 consequence_en: Injected into the character's own roleplay prompt and GM view; never include secrets the character doesn't know; empty warns character_persona_missing
 related: fields.character.secretData.examples, constraints.character_readiness
-error: character_persona_missing
 
 ## examples
 stage: characters
@@ -37,7 +35,6 @@ limit_en: Keep ≤450 chars focused on voice/attitude/knowledge limits
 consequence_zh: 注入角色扮演提示词以稳定口吻；不要放未知秘密；空给 character_examples_missing 警告
 consequence_en: Injected into roleplay prompts to stabilize voice; never include unknown secrets; empty warns character_examples_missing
 related: fields.character.secretData.persona, constraints.character_readiness
-error: character_examples_missing
 
 ## secrets
 stage: characters
@@ -48,7 +45,6 @@ summary_en: Character secret list (even the protagonist should have some; empty 
 consequence_zh: 仅本人/knownBy/运行时获知者可见；关键词驱动暴露检测与硬校验；空给 character_secrets_missing 警告
 consequence_en: Visible to owner, knownBy and runtime-authorized characters; keywords drive exposure detection and hard gates; empty warns character_secrets_missing
 related: fields.character.secretEntry.id, fields.character.secretEntry.keywords, secrets.authorization, constraints.character_readiness
-error: character_secrets_missing, duplicate_secret, secret_missing_id, secret_missing_text
 
 ## stats
 stage: characters
@@ -114,4 +110,3 @@ summary_en: Character long-term off-screen agenda and steps; empty triggers a va
 consequence_zh: AI 角色不在场且未与主角互动时，按 hoursPerStep 随时间推进步骤并生成幕后事件；PLAYER 主角的 agenda 休眠，转为 AI 后生效
 consequence_en: For AI characters off-screen/not engaged, steps advance over time by hoursPerStep and create off-screen events; the PLAYER protagonist's agenda is dormant until replaced by AI
 related: fields.character.agenda.hoursPerStep, fields.character.agenda.steps, pipeline.agenda_offscreen
-error: character_agenda_missing, invalid_agenda_hours

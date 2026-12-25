@@ -11,7 +11,6 @@ limit_en: Relative path that must exist inside the draft root
 consequence_zh: 作为全局世界背景注入上下文；未配置给 world_doc_missing 警告；缺失/越界阻断校验
 consequence_en: Injected as global world background; missing config warns world_doc_missing; missing/escaping file blocks validation
 related: constraints.world_docs
-error: world_doc_missing, missing_file, path_escape
 
 ## regions
 stage: world_docs
@@ -22,7 +21,6 @@ summary_en: Map of region id → relative region document path.
 consequence_zh: key 必须是已有地区 id；目标文档在进入该地区时注入上下文并进入图鉴
 consequence_en: Keys must be existing region ids; docs enter context/codex when in that region
 related: fields.world.region.id, constraints.world_docs
-error: unknown_doc_region, missing_file, path_escape
 
 ## factions
 stage: world_docs
@@ -33,7 +31,6 @@ summary_en: Map of faction id → relative faction document path.
 consequence_zh: key 必须是已有派系 id；文档进入对应派系上下文/图鉴
 consequence_en: Keys must be existing faction ids; docs inform faction context/codex
 related: fields.world.faction.id, constraints.world_docs
-error: unknown_doc_faction, missing_file, path_escape
 
 ## items
 stage: world_docs
@@ -44,4 +41,3 @@ summary_en: Map of item key → relative item document path; character items ref
 consequence_zh: 主角物品栏中带 worldItem 的物品会显示对应文档；key 不能为空；未知 worldItem 阻断校验
 consequence_en: Protagonist inventory items with matching worldItem render this doc; keys must be non-empty; unknown worldItem references block validation
 related: fields.character.item.worldItem, rules.items_inventory, constraints.world_docs
-error: empty_doc_item_key, missing_file, path_escape

@@ -30,7 +30,6 @@ summary_en: Subject character id; must reference an existing character.
 consequence_zh: 未知角色阻断校验；用于生成印象条目与角色上下文
 consequence_en: Unknown ids block validation; used to build impression entries and character context
 related: constraints.relation_seeds
-error: unknown_relation_target
 
 ## topic
 stage: characters

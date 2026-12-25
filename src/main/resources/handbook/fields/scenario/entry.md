@@ -44,4 +44,3 @@ limit_en: Must be an existing region id
 consequence_zh: 运行时按地区名称/层级匹配当前位置并记录已探索地区；不存在阻断校验
 consequence_en: Runtime resolves current place by region hierarchy and records visited regions; unknown id blocks validation
 related: fields.world.region.id, constraints.region_hierarchy, concepts.world_model
-error: missing_entry_location, unknown_entry_location

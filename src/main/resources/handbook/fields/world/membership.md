@@ -9,7 +9,6 @@ summary_en: Member character id; must reference an existing character.
 consequence_zh: 决定谁获得该派系组织知识；未知角色报 unknown_member
 consequence_en: Determines who receives faction org knowledge; unknown id reports unknown_member
 related: fields.world.membership.orgId, constraints.membership_knowledge
-error: unknown_member
 
 ## orgId
 stage: world_skeleton
@@ -20,7 +19,6 @@ summary_en: Faction id; must reference an existing faction.
 consequence_zh: 与 clearance 联合决定可见 orgKnowledge；未知派系报 unknown_membership_faction
 consequence_en: With clearance determines visible orgKnowledge; unknown faction reports unknown_membership_faction
 related: fields.world.membership.clearance, fields.world.orgKnowledge.minClearance
-error: unknown_membership_faction
 
 ## role
 stage: world_skeleton

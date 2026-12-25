@@ -11,7 +11,6 @@ limit_en: Relative path must exist inside the draft root; text file ≤1MB
 consequence_zh: 运行时追加到事实层提示词末尾的 <scenario_extras priority="lower"> 区，不能覆盖引擎硬规则；路径缺失/越界/超长阻断校验
 consequence_en: Appended at runtime inside <scenario_extras priority="lower"> after the facts layer prompt; cannot override hard rules; missing/escaping/oversized files block validation
 related: rules.prompt_extras, constraints.prompt_extras_structure, concepts.static_runtime
-error: missing_file, path_escape, file_too_large
 
 ## character_agent
 stage: world_docs
@@ -24,7 +23,6 @@ limit_en: Relative path must exist inside the draft root; text file ≤1MB
 consequence_zh: 运行时追加到角色 Agent 阶段提示词末尾的 <scenario_extras priority="lower"> 区，不能覆盖引擎硬规则；路径缺失/越界/超长阻断校验
 consequence_en: Appended at runtime inside <scenario_extras priority="lower"> after the character agent stage prompt; cannot override hard rules; missing/escaping/oversized files block validation
 related: rules.prompt_extras, constraints.prompt_extras_structure, concepts.static_runtime
-error: missing_file, path_escape, file_too_large
 
 ## narrative
 stage: world_docs
@@ -37,7 +35,6 @@ limit_en: Relative path must exist inside the draft root; text file ≤1MB
 consequence_zh: 运行时追加到叙事层提示词末尾的 <scenario_extras priority="lower"> 区，不能覆盖引擎硬规则；路径缺失/越界/超长阻断校验
 consequence_en: Appended at runtime inside <scenario_extras priority="lower"> after the narrative stage prompt; cannot override hard rules; missing/escaping/oversized files block validation
 related: rules.prompt_extras, constraints.prompt_extras_structure, concepts.static_runtime
-error: missing_file, path_escape, file_too_large
 
 ## state
 stage: world_docs
@@ -50,7 +47,6 @@ limit_en: Relative path must exist inside the draft root; text file ≤1MB
 consequence_zh: 运行时追加到状态记录/记录员阶段提示词末尾的 <scenario_extras priority="lower"> 区，不能覆盖引擎硬规则；路径缺失/越界/超长阻断校验
 consequence_en: Appended at runtime inside <scenario_extras priority="lower"> after the state record stage prompt; cannot override hard rules; missing/escaping/oversized files block validation
 related: rules.prompt_extras, constraints.prompt_extras_structure, concepts.static_runtime
-error: missing_file, path_escape, file_too_large
 
 ## review
 stage: world_docs
@@ -63,7 +59,6 @@ limit_en: Relative path must exist inside the draft root; text file ≤1MB
 consequence_zh: 运行时追加到审校阶段提示词末尾的 <scenario_extras priority="lower"> 区，不能覆盖引擎硬规则；路径缺失/越界/超长阻断校验
 consequence_en: Appended at runtime inside <scenario_extras priority="lower"> after the review stage prompt; cannot override hard rules; missing/escaping/oversized files block validation
 related: rules.prompt_extras, constraints.prompt_extras_structure, concepts.static_runtime
-error: missing_file, path_escape, file_too_large
 
 ## summarize
 stage: world_docs
@@ -76,4 +71,3 @@ limit_en: Relative path must exist inside the draft root; text file ≤1MB
 consequence_zh: 运行时追加到前情提要提示词末尾的 <scenario_extras priority="lower"> 区，不能覆盖引擎硬规则；路径缺失/越界/超长阻断校验
 consequence_en: Appended at runtime inside <scenario_extras priority="lower"> after the summary stage prompt; cannot override hard rules; missing/escaping/oversized files block validation
 related: rules.prompt_extras, constraints.prompt_extras_structure, concepts.static_runtime
-error: missing_file, path_escape, file_too_large

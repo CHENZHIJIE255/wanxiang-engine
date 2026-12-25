@@ -11,7 +11,6 @@ limit_en: Non-empty flag name; each rule should use only one primitive among fla
 consequence_zh: 当前 flag 为真（或等于 equals）时规则满足；flag 规则还可带 evidence 关键词做证据约束
 consequence_en: Rule passes when the flag is truthy (or equals equals); flag rules may add evidence keywords for support
 related: fields.arc.endingRule.equals, fields.arc.endingRule.evidenceAll, rules.evidence_rules, pipeline.ending_resolution
-error: ending_invalid_rule
 
 ## equals
 stage: arcs
@@ -58,7 +57,6 @@ limit_en: Character name (must match npc_status key)
 consequence_zh: 配合 in 判断 captured/dead/left/free；缺省状态为 free
 consequence_en: Use with in to test captured/dead/left/free; missing status is free
 related: fields.arc.endingRule.in
-error: ending_invalid_rule
 
 ## in
 stage: arcs
@@ -83,7 +81,6 @@ limit_en: Threat name matching this arc's threats[].name
 consequence_zh: 配合 completed 判断；也用于 failOutcome 之外的主动结局
 consequence_en: Use with completed; also useful for proactive endings beyond failOutcome
 related: fields.arc.endingRule.completed, fields.arc.threat.name
-error: ending_invalid_rule
 
 ## completed
 stage: arcs

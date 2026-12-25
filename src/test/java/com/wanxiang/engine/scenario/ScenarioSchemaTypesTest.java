@@ -221,4 +221,30 @@ class ScenarioSchemaTypesTest {
                     .writeValueAsString(new ObjectMapper().readTree(json)) + "\n");
         }
     }
+
+    @Test
+    void newValidationCodesAreEmittedForEmptyRulesAndMembershipRefs(@TempDir Path dir) throws Exception {
+        Path root = dir.resolve("scenario");
+        writeMinimalScenario(root);
+        ObjectNodeUtils.putJson(root.resolve("world/world.json"), """
+                {"facts":[],"docs":{"world":"world/overview.md"},
+                 "memberships":[{"actorId":"","orgId":""}],
+                 "orgKnowledge":[{"orgId":"","factId":""}]}
+                """);
+        ObjectNodeUtils.putJson(root.resolve("arcs/a_main/arc.json"), """
+                {"id":"a_main","kind":"MAIN","title":"Main","status":"ACTIVE",
+                 "nodes":[{"id":"n1","ord":1,"scene":"Start","goal":"g","options":[
+                   {"kind":"talk","text":"Talk"},{"kind":"investigate","text":"Look"},
+                   {"kind":"push","text":"Push"},{"kind":"risk","text":"Risk"}],
+                   "advanceAnyFlags":["main_progress"],"advanceOnLocation":[],"advanceAnyKeywords":[]}],
+                 "endings":[{"id":"e1","text":"End"}],"clues":[],"threats":[]}
+                """);
+        ValidationResult result = ScenarioValidator.validateDetailed(fs, root, om);
+        assertTrue(result.getErrors().stream().anyMatch(i -> "unknown_member".equals(i.code())), result.getErrors().toString());
+        assertTrue(result.getErrors().stream().anyMatch(i -> "unknown_membership_faction".equals(i.code())), result.getErrors().toString());
+        assertTrue(result.getErrors().stream().anyMatch(i -> "unknown_org_reference".equals(i.code())), result.getErrors().toString());
+        assertTrue(result.getErrors().stream().anyMatch(i -> "unknown_fact_reference".equals(i.code())), result.getErrors().toString());
+        assertTrue(result.getErrors().stream().anyMatch(i -> "ending_rules_missing".equals(i.code())
+                && "arcs/a_main/arc.json".equals(i.path()) && "endings[0].rules".equals(i.field())), result.getErrors().toString());
+    }
 }

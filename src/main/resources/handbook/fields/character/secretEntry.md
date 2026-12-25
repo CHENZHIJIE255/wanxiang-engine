@@ -11,7 +11,6 @@ limit_en: 1-16 chars; letters/digits/underscore/hyphen
 consequence_zh: 作为 knownSecretIds 与运行时授权/暴露记录引用；缺失/重复阻断校验
 consequence_en: Referenced by knownSecretIds and runtime authorization/exposure logs; missing/duplicate blocks validation
 related: constraints.secret_definition, secrets.authorization
-error: secret_missing_id, duplicate_secret, id_too_long, invalid_id
 
 ## text
 stage: characters
@@ -24,7 +23,6 @@ limit_en: Non-empty; concrete and verifiable
 consequence_zh: 只对有授权的角色/GM 可见；运行时 learn/hard gate 会检查正文与关键词
 consequence_en: Visible only to authorized characters/GM; runtime learning/hard gates inspect text and keywords
 related: secrets.authorization, secrets.isolation
-error: secret_missing_text
 
 ## keywords
 stage: characters
@@ -49,4 +47,3 @@ limit_en: Entries must be existing character ids; unknown ids block validation
 consequence_zh: 静态授权来源之一；运行时其他角色还可通过 exposure/learned_secret 获得授权；未列出的角色看不到该秘密
 consequence_en: One static authorization source; others may gain access via exposure/learned_secret; unlisted characters cannot see it
 related: secrets.authorization, fields.character.secretEntry.id
-error: unknown_secret_known_by

@@ -9,7 +9,6 @@ summary_en: Engine model fields are fixed and typed; an undefined key anywhere r
 consequence_zh: 作者自定义资料统一放固定 extra 对象；位置外拼错字段不会被静默吞掉
 consequence_en: Put author metadata in the fixed extra object; typos outside it are never silently swallowed
 related: fields.extensible.extra, constraints.extra_extension
-error: unknown_field
 audience: editor, author
 
 ## rules.dynamic_maps
@@ -30,7 +29,6 @@ title_en: File limits
 summary_zh: 只允许 .json/.jsonl/.md/.txt；JSON 必须合法 UTF-8，无注释/markdown 围栏/尾随逗号；单 JSON ≤2MB，文本 ≤1MB；路径不得逃出草稿根目录。
 summary_en: Only .json/.jsonl/.md/.txt files; JSON must be valid UTF-8 with no comments/markdown fences/trailing commas; JSON ≤2MB, text ≤1MB; paths must not escape draft root.
 related: concepts.package
-error: file_too_large, path_escape, parse_error, missing_file, missing_manifest, missing_root
 audience: editor, author
 
 ## rules.id_format
@@ -40,7 +38,6 @@ title_en: ID format
 summary_zh: 世界事实/模板/角色/支线/节点/线索/锚点等 ID 需 1–16 字符，只能字母、数字、下划线、连字符；name/title ≤64，事实正文 ≤1024，线索正文 ≤512。
 summary_en: Ids for world facts/templates/characters/arcs/nodes/clues/anchors are 1-16 chars of letters, digits, underscore or hyphen; name/title ≤64, fact text ≤1024, clue content ≤512.
 related: constraints.unique_ids, constraints.world_split_files
-error: id_too_long, invalid_id
 audience: editor, author
 
 ## rules.runtime_fields_forbidden
@@ -52,7 +49,6 @@ summary_en: scheduled_events, anchorsFired, actorGoals, pendingProposals, privat
 consequence_zh: 静态剧本只写种子和规则；运行时 AI 通过 deltas 提交提案，由引擎校验后写入
 consequence_en: Static files hold seeds/rules only; runtime AI submits proposals via deltas which the engine validates and applies
 related: fields.extensible.extra, concepts.static_runtime
-error: unknown_field
 audience: editor, author
 
 ## rules.currency_items
@@ -75,7 +71,6 @@ summary_en: Protagonist initial inventory comes from protagonist secret.items wi
 consequence_zh: 物品扣到 0 或以下会被移除；NPC 不能有隐藏物品栏谜题；worldItem 必须存在（否则校验报 unknown_world_item）
 consequence_en: Stacks are removed at count≤0; avoid hidden NPC inventory puzzles; worldItem must exist (else unknown_world_item)
 related: fields.character.secretData.items, fields.world.docs.items, fields.world.itemEffect.worldItem
-error: unknown_world_item, character_item_missing_name, empty_doc_item_key
 audience: editor, author
 
 ## rules.ending_rules
@@ -87,7 +82,6 @@ summary_en: Ending rules use flag/npc/threat primitives; each rule needs at leas
 consequence_zh: flag 可带 equals 和 evidenceAll/evidenceAny；npc 用 in 列表；threat 用 completed；规则对象是强类型 EndingRuleDef，未知字段被拒
 consequence_en: flag may add equals and evidenceAll/evidenceAny; npc uses in list; threat uses completed; rule objects are typed EndingRuleDef and reject unknown fields
 related: fields.arc.ending.rules, pipeline.ending_resolution, rules.evidence_rules
-error: ending_invalid_rule
 audience: editor, author
 
 ## rules.evidence_rules
@@ -121,7 +115,6 @@ summary_en: scenario.promptExtras allows only facts/character_agent/narrative/st
 consequence_zh: 运行时追加在对应阶段提示词末尾的 <scenario_extras priority="lower"> 中，不能覆盖核心规则；未知阶段键会报 unknown_field
 consequence_en: Appended at runtime inside <scenario_extras priority="lower"> after the stage prompt; cannot override core rules; unknown stage keys report unknown_field
 related: fields.scenario.promptExtras, constraints.prompt_extras_structure
-error: unknown_field, missing_file, path_escape, file_too_large
 audience: editor, author
 
 ## rules.language
@@ -131,5 +124,4 @@ title_en: Language rule
 summary_zh: scenario.language 只能是 zh-CN 或 en，决定运行时提示词与部分引擎文案语言；创作目标语言由编辑器草稿语言决定。
 summary_en: scenario.language must be zh-CN or en and selects runtime prompt language; authoring target language is decided by editor draft language.
 related: fields.scenario.language
-error: invalid_language
 audience: editor, author

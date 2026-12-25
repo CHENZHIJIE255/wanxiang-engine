@@ -11,7 +11,6 @@ limit_en: 1-16 chars; letters/digits/underscore/hyphen
 consequence_zh: 不一致阻断校验；与 public id 一起定位角色卡
 consequence_en: Mismatch blocks validation; identifies the character alongside public id
 related: fields.character.public.id, constraints.character_ids
-error: character_id_mismatch
 
 ## trueName
 stage: characters
@@ -52,4 +51,3 @@ summary_en: Character beliefs (2+ recommended; empty triggers a validation warni
 consequence_zh: 进入角色视角作为认知边界与偏见；运行时可由 belief_updates 更新；空给 character_beliefs_missing 警告
 consequence_en: Included in character views as knowledge boundaries/biases; runtime can update via belief_updates; empty warns character_beliefs_missing
 related: fields.character.belief.text, constraints.character_readiness
-error: character_beliefs_missing

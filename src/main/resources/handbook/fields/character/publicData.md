@@ -21,7 +21,6 @@ limit_en: Must be an existing region id or empty
 consequence_zh: 角色公开已知所在地区；隐藏真实位置使用 secret.data.regionId；未知地区阻断校验
 consequence_en: Publicly known region; use secret.data.regionId for hidden true location; unknown id blocks validation
 related: fields.character.secretData.regionId, fields.world.region.id
-error: unknown_character_region
 
 ## aliases
 stage: characters

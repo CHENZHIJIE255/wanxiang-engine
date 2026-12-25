@@ -11,7 +11,6 @@ limit_en: Inline array forbidden in world/world.json
 consequence_zh: 出现该键即报 inline_regions_unsupported（空数组也会被拒绝）
 consequence_en: Presence triggers inline_regions_unsupported; even an empty array is rejected
 related: constraints.world_split_files, fields.world.region.id
-error: inline_regions_unsupported
 
 ## factions
 stage: world_skeleton
@@ -24,7 +23,6 @@ limit_en: Inline array forbidden in world/world.json
 consequence_zh: 出现该键即报 inline_factions_unsupported（空数组也会被拒绝）
 consequence_en: Presence triggers inline_factions_unsupported; even an empty array is rejected
 related: constraints.world_split_files, fields.world.faction.id
-error: inline_factions_unsupported
 
 ## memberships
 stage: world_skeleton
@@ -35,7 +33,6 @@ summary_en: Character-to-faction memberships (actorId/orgId/role/clearance/since
 consequence_zh: 运行时按成员 clearance 开放该派系 orgKnowledge；也用于派系/图鉴归属
 consequence_en: At runtime unlocks faction orgKnowledge by member clearance; also drives faction/codex membership
 related: fields.world.membership.actorId, constraints.membership_knowledge, pipeline.membership_knowledge
-error: unknown_member, unknown_membership_faction
 
 ## orgKnowledge
 stage: world_skeleton
@@ -46,7 +43,6 @@ summary_en: Facts known by organizations and the minimum clearance needed to vie
 consequence_zh: 成员 clearance ≥ minClearance 时对应事实进入该角色组织知识视图；不是公开常识
 consequence_en: A member with clearance ≥ minClearance sees the referenced fact in their org-knowledge view; not public knowledge
 related: fields.world.orgKnowledge.minClearance, constraints.membership_knowledge
-error: unknown_org_reference, unknown_fact_reference
 
 ## facts
 stage: world_skeleton
@@ -57,7 +53,6 @@ summary_en: Durable world truths/rules/places; can be gated by lockedUntil + key
 consequence_zh: 运行时作为世界事实影响 GM 与角色知识；空数组给 world_facts_empty 警告；锁定事实在解锁前受关键词硬拦截
 consequence_en: Informs GM and character knowledge; empty list warns world_facts_empty; locked facts are guarded by keywords before unlock
 related: fields.world.fact.lockedUntil, pipeline.locked_facts, rules.narrative_guard
-error: world_facts_empty, world_fact_missing_id, duplicate_world_fact
 
 ## anchors
 stage: world_skeleton
@@ -68,7 +63,6 @@ summary_en: Timed world events fired at day/hour/minute with event text and opti
 consequence_zh: 运行时钟到点时只触发一次：写入事件、应用 effects 并注入后续事实上下文；不要写运行时字段
 consequence_en: Fires once when the runtime clock reaches the time: records an event, applies effects and injects a fact-context notice; never add runtime fields here
 related: fields.world.anchor.event, fields.world.anchor.effects, pipeline.anchors, constraints.anchors_structure
-error: anchor_missing_id, duplicate_anchor, anchor_invalid_day, anchor_invalid_hour, anchor_invalid_minute, anchor_missing_event, anchor_event_too_long
 
 ## reactions
 stage: world_skeleton
@@ -89,4 +83,3 @@ summary_en: World document index: overview and region/faction/item document path
 consequence_zh: 运行时按地区/派系注入对应文档，物品文档供主角物品栏图鉴显示；路径必须存在且不越界
 consequence_en: Docs are injected by region/faction at runtime and item docs render in the protagonist codex; paths must exist inside draft root
 related: fields.world.docs.world, constraints.world_docs
-error: world_doc_missing, missing_file, path_escape, unknown_doc_region, unknown_doc_faction, empty_doc_item_key

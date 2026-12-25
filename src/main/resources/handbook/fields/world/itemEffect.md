@@ -34,4 +34,3 @@ limit_en: Must match a docs.items key; omit for no codex entry
 consequence_zh: 写入物品栏条目的 worldItem 字段；运行时可辅助按 key 匹配堆叠
 consequence_en: Stored on the inventory row; runtime can also match stacks by this key
 related: fields.world.docs.items, rules.items_inventory
-error: unknown_world_item

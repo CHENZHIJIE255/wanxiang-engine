@@ -1,6 +1,7 @@
 package com.wanxiang.engine.service.scenario;
 
 import com.wanxiang.engine.scenario.Extensible;
+import com.wanxiang.engine.scenario.ValidationCode;
 import com.wanxiang.engine.scenario.ScenarioFileLimits;
 import com.wanxiang.engine.scenario.ValidationIssue;
 import com.wanxiang.engine.scenario.ValidationResult;
@@ -32,7 +33,7 @@ final class ScenarioValidationSupport {
     static void ext(Collector c, String path, Extensible bean) {
         if (bean == null) return;
         for (String key : bean.getUnknownFields().keySet()) {
-            c.error("unknown_field", path, key, path + " has unknown field: " + key);
+            c.issue(ValidationCode.UNKNOWN_FIELD, path, key, path + " has unknown field: " + key);
         }
     }
 
@@ -41,17 +42,17 @@ final class ScenarioValidationSupport {
         Path base = root.toAbsolutePath().normalize();
         Path p = base.resolve(rel).normalize();
         if (!p.startsWith(base)) {
-            c.error("path_escape", path, field, label + " path escapes the scenario root: " + rel);
+            c.issue(ValidationCode.PATH_ESCAPE, path, field, label + " path escapes the scenario root: " + rel);
             return;
         }
         if (!fileStore.isRegularFile(p)) {
-            c.error("missing_file", path, field, label + " points to a missing file: " + rel);
+            c.issue(ValidationCode.MISSING_FILE, path, field, label + " points to a missing file: " + rel);
             return;
         }
         try {
             long size = fileStore.size(p);
             if (size > ScenarioFileLimits.MAX_TEXT_BYTES) {
-                c.error("file_too_large", path, field,
+                c.issue(ValidationCode.FILE_TOO_LARGE, path, field,
                         label + " exceeds " + ScenarioFileLimits.MAX_TEXT_BYTES + " bytes limit (" + size + " bytes): " + rel);
             }
         } catch (Exception ignored) {
@@ -67,16 +68,16 @@ final class ScenarioValidationSupport {
     static void checkId(String id, String label, String path, String field, Collector c) {
         if (id == null) return;
         if (id.length() > ID_MAX) {
-            c.error("id_too_long", path, field, label + " ID exceeds " + ID_MAX + " characters: " + id);
+            c.issue(ValidationCode.ID_TOO_LONG, path, field, label + " ID exceeds " + ID_MAX + " characters: " + id);
         } else if (!ID_PATTERN.matcher(id).matches()) {
-            c.error("invalid_id", path, field,
+            c.issue(ValidationCode.INVALID_ID, path, field,
                     label + " ID must contain only letters, digits, '_' or '-' (max " + ID_MAX + " chars): " + id);
         }
     }
 
     static void checkEnum(String value, List<String> allowed, String label, String path, String field, Collector c) {
         String v = value == null || value.isBlank() ? allowed.get(0) : value;
-        if (!allowed.contains(v)) c.error("invalid_enum", path, field, label + " is invalid: " + value);
+        if (!allowed.contains(v)) c.issue(ValidationCode.INVALID_ENUM, path, field, label + " is invalid: " + value);
     }
 
     static String trim(String s) { return s == null ? "" : s.trim(); }
@@ -94,12 +95,15 @@ final class ScenarioValidationSupport {
         private final List<ValidationIssue> errors = new ArrayList<>();
         private final List<ValidationIssue> warnings = new ArrayList<>();
 
-        void error(String code, String path, String field, String message) {
-            errors.add(ValidationIssue.error(code, path, field, message));
-        }
-
-        void warn(String code, String path, String field, String message) {
-            warnings.add(ValidationIssue.warning(code, path, field, message));
+        void issue(ValidationCode code, String path, String field, String message) {
+            if (code == null || code == ValidationCode.NONE) {
+                throw new IllegalArgumentException("Validation code is required");
+            }
+            if (code.isWarning()) {
+                warnings.add(ValidationIssue.warning(code.code(), path, field, message));
+            } else {
+                errors.add(ValidationIssue.error(code.code(), path, field, message));
+            }
         }
 
         ValidationResult result() {

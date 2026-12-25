@@ -22,7 +22,6 @@ limit_zh: 只能是 CORE_WORLDVIEW、CURRENT、COMMON
 limit_en: Only CORE_WORLDVIEW, CURRENT, COMMON
 consequence_zh: 影响角色对事件的解释框架；非法值阻断校验
 consequence_en: Frames how the character interprets events; invalid values block validation
-error: invalid_belief_layer
 
 ## certainty
 stage: characters
@@ -34,7 +33,6 @@ limit_zh: 0–1
 limit_en: 0-1
 consequence_zh: 超出范围阻断校验；影响角色扮演中坚持/动摇程度
 consequence_en: Out-of-range blocks validation; informs how strongly roleplay holds or questions it
-error: invalid_belief_certainty
 
 ## truthValue
 stage: characters
@@ -46,7 +44,6 @@ limit_zh: 只能是 TRUE、FALSE、UNKNOWN
 limit_en: Only TRUE, FALSE, UNKNOWN
 consequence_zh: 区分角色误信与事实；非法值阻断校验
 consequence_en: Separates mistaken beliefs from facts; invalid values block validation
-error: invalid_belief_truth
 
 ## source
 stage: characters

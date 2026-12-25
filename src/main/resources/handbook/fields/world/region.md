@@ -11,7 +11,6 @@ limit_en: 1-16 chars; letters/digits/underscore/hyphen
 consequence_zh: 作为 entry.location、docs.regions、character.data.regionId 与 parentId 引用目标；重复/非法阻断校验
 consequence_en: Referenced by entry.location, docs.regions, character regionId and parentId; duplicates/invalid ids block validation
 related: fields.world.region.parentId, constraints.unique_ids, constraints.world_split_files
-error: region_missing_id, duplicate_region, id_too_long, invalid_id
 
 ## name
 stage: world_skeleton
@@ -24,7 +23,6 @@ limit_en: Non-empty, ≤64 chars
 consequence_zh: 运行时按名称最长/最深匹配当前位置；空/超长阻断校验；避免与其它地区名称重叠
 consequence_en: Runtime matches location text by deepest/longest name; empty/overlong blocks validation; avoid overlapping names
 related: constraints.region_hierarchy
-error: region_missing_name, region_name_too_long
 
 ## parentId
 stage: world_skeleton
@@ -37,7 +35,6 @@ limit_en: Must reference another existing region; no self-reference or cycles
 consequence_zh: 命中子地区时同时把上级地区 lore 加入上下文并在图鉴记录祖先地区；非法父级/环阻断校验
 consequence_en: Matching a child also includes ancestor lore in context and codex; bad parent/cycle blocks validation
 related: fields.scenario.entry.location, constraints.region_hierarchy
-error: region_unknown_parent, region_parent_self, region_parent_cycle
 
 ## currency
 stage: world_skeleton
@@ -50,7 +47,6 @@ limit_en: ≤30 chars
 consequence_zh: 只提供背景提示；实际货币仍是普通可堆叠物品，名称需与物品一致
 consequence_en: Background hint only; actual money is a normal stackable item whose name should match
 related: rules.currency_items
-error: region_currency_too_long
 
 ## commonKnowledge
 stage: world_skeleton
@@ -63,4 +59,3 @@ limit_en: Array of strings
 consequence_zh: 运行时注入当地上下文和地区图鉴，公开给玩家与角色；为空给 region_common_knowledge_missing 警告
 consequence_en: Injected into local context and region codex for players/characters; empty warns region_common_knowledge_missing
 related: constraints.common_knowledge
-error: region_common_knowledge_missing

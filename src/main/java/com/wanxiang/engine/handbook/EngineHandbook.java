@@ -2,6 +2,7 @@ package com.wanxiang.engine.handbook;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.wanxiang.engine.scenario.HandbookDoc;
+import com.wanxiang.engine.scenario.ValidationCode;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.lang.reflect.Field;
@@ -34,14 +35,13 @@ public final class EngineHandbook {
     private static final List<String> CORE_KEYS = List.of(
             "category", "title_zh", "title_en", "summary_zh", "summary_en", "body_zh", "body_en",
             "limit_zh", "limit_en", "consequence_zh", "consequence_en",
-            "related", "error", "aliases", "audience");
+            "related", "aliases", "audience");
     private static final List<String> FIELD_KEYS = List.of(
             "stage", "required", "scope", "summary_zh", "summary_en", "body_zh", "body_en",
             "limit_zh", "limit_en", "consequence_zh", "consequence_en",
-            "related", "error", "aliases", "audience");
-    private static final List<String> ERROR_KEYS = List.of(
-            "severity", "summary_zh", "summary_en", "body_zh", "body_en",
             "related", "aliases", "audience");
+    private static final List<String> ERROR_KEYS = List.of(
+            "summary_zh", "summary_en", "body_zh", "body_en", "aliases", "audience");
 
     private static volatile EngineHandbook defaultInstance;
 
@@ -50,6 +50,7 @@ public final class EngineHandbook {
     private final Map<String, List<HandbookEntry>> fieldByKey = new LinkedHashMap<>();
     private final Map<String, List<HandbookEntry>> errorIndex = new LinkedHashMap<>();
     private final Map<String, Integer> categoryCounts = new LinkedHashMap<>();
+    private static final Map<String, List<String>> ERROR_CODES_BY_DOC = buildErrorCodesByDoc();
 
     private EngineHandbook(List<HandbookEntry> entries) {
         this.entries = List.copyOf(entries);
@@ -102,6 +103,23 @@ public final class EngineHandbook {
         }
     }
 
+    private static Map<String, List<String>> buildErrorCodesByDoc() {
+        Map<String, List<String>> out = new LinkedHashMap<>();
+        for (ValidationCode code : ValidationCode.values()) {
+            if (code == ValidationCode.NONE) continue;
+            for (String doc : code.relatedDocs()) {
+                out.computeIfAbsent(doc, k -> new java.util.ArrayList<>()).add(code.code());
+            }
+        }
+        Map<String, List<String>> copy = new LinkedHashMap<>();
+        out.forEach((k, v) -> copy.put(k, List.copyOf(new java.util.LinkedHashSet<>(v))));
+        return Collections.unmodifiableMap(copy);
+    }
+
+    private static List<String> errorCodesFor(String docId) {
+        return ERROR_CODES_BY_DOC.getOrDefault(docId, List.of());
+    }
+
     private static List<HandbookEntry> loadCoreFile(String file) {
         List<HandbookTextParser.Section> sections = HandbookTextParser.read("handbook/" + file, CORE_KEYS);
         List<HandbookEntry> out = new ArrayList<>();
@@ -121,7 +139,7 @@ public final class EngineHandbook {
                     localizedLists(sec, "limit", file, id),
                     localizedLists(sec, "consequence", file, id),
                     splitCsv(sec.first("related")),
-                    splitCsv(sec.first("error")),
+                    errorCodesFor(id),
                     splitCsv(sec.first("aliases")),
                     audience
             ));
@@ -163,8 +181,9 @@ public final class EngineHandbook {
                 String audienceRaw = sec.first("audience");
                 List<String> audience = audienceRaw.isBlank() ? List.of("editor", "author") : splitCsv(audienceRaw);
                 if (audience.isEmpty()) throw new IllegalStateException(loc + " has empty audience");
+                String fieldId = "fields." + owner + "." + jsonName;
                 out.add(new HandbookEntry(
-                        "fields." + owner + "." + jsonName,
+                        fieldId,
                         "field",
                         Map.of("zh-CN", jsonName, "en", jsonName),
                         localizedText(sec, "summary", true, path, jsonName),
@@ -179,7 +198,7 @@ public final class EngineHandbook {
                         localizedLists(sec, "limit", path, jsonName),
                         localizedLists(sec, "consequence", path, jsonName),
                         splitCsv(sec.first("related")),
-                        splitCsv(sec.first("error")),
+                        errorCodesFor(fieldId),
                         splitCsv(sec.first("aliases")),
                         audience
                 ));
@@ -194,29 +213,42 @@ public final class EngineHandbook {
 
     private static List<HandbookEntry> loadErrorEntries() {
         List<HandbookTextParser.Section> sections = HandbookTextParser.read("handbook/" + ERRORS_FILE, ERROR_KEYS);
+        Map<String, HandbookTextParser.Section> byCode = new LinkedHashMap<>();
+        for (HandbookTextParser.Section sec : sections) byCode.put(sec.name(), sec);
         List<HandbookEntry> out = new ArrayList<>();
-        for (HandbookTextParser.Section sec : sections) {
-            String code = sec.name();
-            String severity = requireText(sec, "severity", ERRORS_FILE, code).toLowerCase(Locale.ROOT);
-            if (!severity.equals("error") && !severity.equals("warning")) {
-                throw new IllegalStateException(ERRORS_FILE + "#" + code + " severity must be error or warning");
+        Set<String> seen = new LinkedHashSet<>();
+        for (ValidationCode code : ValidationCode.values()) {
+            if (code == ValidationCode.NONE) continue;
+            seen.add(code.code());
+            HandbookTextParser.Section sec = byCode.get(code.code());
+            if (sec == null) {
+                throw new IllegalStateException("Missing prose section in " + ERRORS_FILE + " for ValidationCode "
+                        + code.name() + " (" + code.code() + ")");
             }
             String audienceRaw = sec.first("audience");
             List<String> audience = audienceRaw.isBlank() ? List.of("editor", "author") : splitCsv(audienceRaw);
-            if (audience.isEmpty()) throw new IllegalStateException(ERRORS_FILE + "#" + code + " has empty audience");
+            if (audience.isEmpty()) throw new IllegalStateException(ERRORS_FILE + "#" + code.code() + " has empty audience");
             out.add(new HandbookEntry(
-                    "errors." + code,
+                    "errors." + code.code(),
                     "error",
-                    Map.of("zh-CN", code, "en", code),
-                    localizedText(sec, "summary", true, ERRORS_FILE, code),
-                    localizedText(sec, "body", false, ERRORS_FILE, code),
-                    null, null, null, null, null, null, severity,
+                    Map.of("zh-CN", code.code(), "en", code.code()),
+                    localizedText(sec, "summary", true, ERRORS_FILE, code.code()),
+                    localizedText(sec, "body", false, ERRORS_FILE, code.code()),
+                    null, null, null, null, null, null,
+                    code.isWarning() ? "warning" : "error",
                     Map.of(), Map.of(),
-                    splitCsv(sec.first("related")),
+                    code.relatedDocs(),
                     List.of(),
                     splitCsv(sec.first("aliases")),
                     audience
             ));
+        }
+        List<String> stale = new ArrayList<>();
+        for (String code : byCode.keySet()) {
+            if (!seen.contains(code)) stale.add(code);
+        }
+        if (!stale.isEmpty()) {
+            throw new IllegalStateException("Stale/unknown sections in " + ERRORS_FILE + " not in ValidationCode: " + stale);
         }
         return out;
     }
