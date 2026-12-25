@@ -60,11 +60,11 @@ class EngineHandbookTest {
         assertEquals("arc.endingRule", handbook.byId("fields.arc.endingRule.in").orElseThrow().owner());
         assertTrue(handbook.byId("fields.scenario.promptExtras.character_agent").isPresent());
         assertTrue(handbook.byId("fields.template.data.default").isPresent());
-        assertEquals("map<string,boolean>", handbook.byId("fields.world.anchorEffects.flags").orElseThrow().type());
-        assertEquals("map<string,number>", handbook.byId("fields.world.anchorEffects.affinity").orElseThrow().type());
-        assertEquals("array<array<string>>", handbook.byId("fields.arc.endingRule.evidenceAll").orElseThrow().type());
-        assertEquals("array<string>", handbook.byId("fields.arc.endingRule.evidenceAny").orElseThrow().type());
-        assertEquals("map<string,any>", handbook.byId("fields.extensible.extra").orElseThrow().type());
+        assertEquals("map(string, boolean)", handbook.byId("fields.world.anchorEffects.flags").orElseThrow().type());
+        assertEquals("map(string, number)", handbook.byId("fields.world.anchorEffects.affinity").orElseThrow().type());
+        assertEquals("array(array(string))", handbook.byId("fields.arc.endingRule.evidenceAll").orElseThrow().type());
+        assertEquals("array(string)", handbook.byId("fields.arc.endingRule.evidenceAny").orElseThrow().type());
+        assertEquals("map(string, any)", handbook.byId("fields.extensible.extra").orElseThrow().type());
         assertTrue(handbook.byId("fields.extensible.unknownFields").isEmpty(), "JsonIgnore unknownFields must not become a field entry");
         assertTrue(handbook.findFields("lockedUntil").stream().anyMatch(e -> e.id().equals("fields.world.fact.lockedUntil")));
         assertTrue(handbook.findFields("world.fact.lockedUntil").stream().anyMatch(e -> e.id().equals("fields.world.fact.lockedUntil")));
@@ -203,5 +203,59 @@ class EngineHandbookTest {
             String expected = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
             assertEquals(expected, sb.toString(), "handbook index snapshot mismatch; update src/test/resources/handbook-snapshot.txt if intentional");
         }
+    }
+
+    @Test
+    void localeFilesAreSeparatedAndContainNoRawAnglePlaceholders() throws Exception {
+        Path root = Path.of("src/main/resources/handbook");
+        Pattern rawTag = Pattern.compile("<[^>\\n]+>");
+        List<Path> files;
+        try (Stream<Path> walk = Files.walk(root)) {
+            files = walk.filter(Files::isRegularFile).filter(p -> p.toString().endsWith(".md")).toList();
+        }
+        assertFalse(files.isEmpty());
+        for (Path file : files) {
+            String rel = root.relativize(file).toString().replace('\\', '/');
+            assertTrue(rel.startsWith("zh-CN/") || rel.startsWith("en/"), "handbook file must be in a locale folder: " + rel);
+            String text = Files.readString(file);
+            assertFalse(Pattern.compile("(?m)^[a-z_]+_(zh|en):").matcher(text).find(),
+                    "localized key suffix must not remain in locale file: " + rel);
+            assertFalse(rawTag.matcher(text).find(),
+                    "raw angle-bracket placeholder/tag can be swallowed by Markdown rendering in " + rel);
+        }
+        for (HandbookEntry entry : handbook.all()) {
+            List<String> texts = new ArrayList<>();
+            texts.add(entry.title("zh-CN"));
+            texts.add(entry.title("en"));
+            texts.add(entry.summary("zh-CN"));
+            texts.add(entry.summary("en"));
+            texts.add(entry.body("zh-CN"));
+            texts.add(entry.body("en"));
+            texts.addAll(entry.limits("zh-CN"));
+            texts.addAll(entry.limits("en"));
+            texts.addAll(entry.consequences("zh-CN"));
+            texts.addAll(entry.consequences("en"));
+            for (String text : texts) {
+                assertFalse(rawTag.matcher(text == null ? "" : text).find(),
+                        "rendered handbook text has raw angle token: " + entry.id() + " -> " + text);
+            }
+        }
+    }
+
+    @Test
+    void constraintDocsProvideBilingualConsequencesAndCorrectSeverityWording() {
+        for (HandbookEntry entry : handbook.all()) {
+            if (!"constraint".equals(entry.category())) continue;
+            assertFalse(entry.consequences("zh-CN").isEmpty(), entry.id() + " missing zh-CN consequence");
+            assertFalse(entry.consequences("en").isEmpty(), entry.id() + " missing en consequence");
+        }
+        HandbookEntry common = handbook.byId("constraints.common_knowledge").orElseThrow();
+        assertTrue(common.summary("en").contains("not a blocking error"), common.summary("en"));
+        assertTrue(common.consequences("en").stream().anyMatch(c -> c.contains("warning")), common.consequences("en").toString());
+        HandbookEntry docs = handbook.byId("constraints.world_docs").orElseThrow();
+        assertTrue(docs.summary("en").contains("docs.items defines item keys"), docs.summary("en"));
+        assertTrue(docs.consequences("en").stream().anyMatch(c -> c.contains("world_doc_missing")), docs.consequences("en").toString());
+        HandbookEntry ids = handbook.byId("constraints.unique_ids").orElseThrow();
+        assertTrue(ids.related().stream().anyMatch(r -> r.startsWith("fields.")), ids.related().toString());
     }
 }

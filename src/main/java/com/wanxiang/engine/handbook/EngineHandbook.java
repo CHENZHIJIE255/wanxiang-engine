@@ -5,10 +5,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.wanxiang.engine.scenario.FieldRule;
 import com.wanxiang.engine.scenario.HandbookDoc;
 import com.wanxiang.engine.scenario.ValidationCode;
-import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.lang.reflect.Field;
-import java.util.Arrays;
 import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
@@ -27,24 +25,24 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * 只读引擎百科：由注解 {@link HandbookDoc} + 模型反射生成字段结构，并合并 handbook/ 文件夹里的双语文本，
- * 描述字段契约、跨字段约束、运行时后果、校验错误含义与修复方式。加载后不可变，可安全跨线程共享。
+ * 只读引擎百科：由注解 {@link HandbookDoc} + {@link FieldRule} + 模型反射生成字段结构与机器约束，
+ * 并合并 handbook/zh-CN 与 handbook/en 两个语言目录里的纯语言文本（每个文件只包含一种语言）。
+ * 加载后不可变，可安全跨线程共享。
  */
 public final class EngineHandbook {
 
     private static final List<String> CORE_FILES = List.of(
             "concepts.md", "pipeline.md", "secrets.md", "rules.md", "constraints.md");
     private static final String ERRORS_FILE = "errors.md";
+    private static final List<String> LOCALES = List.of("zh-CN", "en");
     private static final List<String> CORE_KEYS = List.of(
-            "category", "title_zh", "title_en", "summary_zh", "summary_en", "body_zh", "body_en",
-            "limit_zh", "limit_en", "consequence_zh", "consequence_en",
+            "category", "title", "summary", "body", "limit", "consequence",
             "related", "aliases", "audience");
     private static final List<String> FIELD_KEYS = List.of(
-            "stage", "scope", "summary_zh", "summary_en", "body_zh", "body_en",
-            "limit_zh", "limit_en", "consequence_zh", "consequence_en",
+            "stage", "scope", "summary", "body", "limit", "consequence",
             "related", "aliases", "audience");
     private static final List<String> ERROR_KEYS = List.of(
-            "summary_zh", "summary_en", "body_zh", "body_en", "aliases", "audience");
+            "summary", "body", "aliases", "audience");
 
     private static volatile EngineHandbook defaultInstance;
 
@@ -89,7 +87,7 @@ public final class EngineHandbook {
         return local;
     }
 
-    /** 从 classpath:handbook/ 文本文件夹 + 模型反射加载百科。 */
+    /** 从 classpath:handbook/zh-CN 与 handbook/en + 模型反射加载百科。 */
     public static EngineHandbook load() {
         try {
             List<HandbookEntry> all = new ArrayList<>();
@@ -106,44 +104,56 @@ public final class EngineHandbook {
         }
     }
 
-    private static Map<String, List<String>> buildErrorCodesByDoc() {
-        Map<String, List<String>> out = new LinkedHashMap<>();
-        for (ValidationCode code : ValidationCode.values()) {
-            if (code == ValidationCode.NONE) continue;
-            for (String doc : code.relatedDocs()) {
-                out.computeIfAbsent(doc, k -> new java.util.ArrayList<>()).add(code.code());
+    private record LocalizedSection(String name, HandbookTextParser.Section zh, HandbookTextParser.Section en) {}
+
+    private static List<LocalizedSection> readLocalizedSections(String relativePath, List<String> allowedKeys) {
+        Map<String, HandbookTextParser.Section> zh = indexSections(
+                HandbookTextParser.read("handbook/zh-CN/" + relativePath, allowedKeys), relativePath, "zh-CN");
+        Map<String, HandbookTextParser.Section> en = indexSections(
+                HandbookTextParser.read("handbook/en/" + relativePath, allowedKeys), relativePath, "en");
+        List<LocalizedSection> out = new ArrayList<>();
+        for (Map.Entry<String, HandbookTextParser.Section> entry : zh.entrySet()) {
+            HandbookTextParser.Section enSec = en.remove(entry.getKey());
+            if (enSec == null) {
+                throw new IllegalStateException(relativePath + "#" + entry.getKey() + " exists in zh-CN but not en");
             }
+            out.add(new LocalizedSection(entry.getKey(), entry.getValue(), enSec));
         }
-        Map<String, List<String>> copy = new LinkedHashMap<>();
-        out.forEach((k, v) -> copy.put(k, List.copyOf(new java.util.LinkedHashSet<>(v))));
-        return Collections.unmodifiableMap(copy);
+        if (!en.isEmpty()) {
+            throw new IllegalStateException(relativePath + " has en-only section(s): " + en.keySet());
+        }
+        return out;
     }
 
-    private static List<String> errorCodesFor(String docId) {
-        return ERROR_CODES_BY_DOC.getOrDefault(docId, List.of());
+    private static Map<String, HandbookTextParser.Section> indexSections(List<HandbookTextParser.Section> sections,
+                                                                        String file, String locale) {
+        Map<String, HandbookTextParser.Section> map = new LinkedHashMap<>();
+        for (HandbookTextParser.Section sec : sections) {
+            if (map.put(sec.name(), sec) != null) {
+                throw new IllegalStateException(file + " (" + locale + ") duplicate section: " + sec.name());
+            }
+        }
+        return map;
     }
 
     private static List<HandbookEntry> loadCoreFile(String file) {
-        List<HandbookTextParser.Section> sections = HandbookTextParser.read("handbook/" + file, CORE_KEYS);
+        List<LocalizedSection> sections = readLocalizedSections(file, CORE_KEYS);
         List<HandbookEntry> out = new ArrayList<>();
-        for (HandbookTextParser.Section sec : sections) {
+        for (LocalizedSection sec : sections) {
             String id = sec.name();
-            String location = file + "#" + id;
-            String category = requireText(sec, "category", file, id);
-            Map<String, String> title = localizedText(sec, "title", true, file, id);
-            Map<String, String> summary = localizedText(sec, "summary", true, file, id);
-            Map<String, String> body = localizedText(sec, "body", false, file, id);
-            String audienceRaw = sec.first("audience");
-            List<String> audience = audienceRaw.isBlank() ? List.of("editor", "author") : splitCsv(audienceRaw);
-            if (audience.isEmpty()) throw new IllegalStateException(location + " has empty audience");
+            String category = shared(sec, "category", file);
+            Map<String, String> title = localizedText(sec, "title", true, file);
+            Map<String, String> summary = localizedText(sec, "summary", true, file);
+            Map<String, String> body = localizedText(sec, "body", false, file);
+            List<String> audience = audience(sec, file);
             out.add(new HandbookEntry(
                     id, category, title, summary, body,
                     null, null, null, null, null, Requirement.OPTIONAL, null,
-                    localizedLists(sec, "limit", file, id),
-                    localizedLists(sec, "consequence", file, id),
-                    splitCsv(sec.first("related")),
+                    localizedLists(sec, "limit", file),
+                    localizedLists(sec, "consequence", file),
+                    splitCsv(shared(sec, "related", file)),
                     errorCodesFor(id),
-                    splitCsv(sec.first("aliases")),
+                    splitCsv(shared(sec, "aliases", file)),
                     audience
             ));
         }
@@ -162,37 +172,31 @@ public final class EngineHandbook {
                 throw new IllegalStateException("Invalid @HandbookDoc path on " + cls.getSimpleName() + ": " + path);
             }
             String owner = path.substring("fields/".length()).replace('/', '.');
-            String resource = "handbook/" + path + ".md";
-            List<HandbookTextParser.Section> sections = HandbookTextParser.read(resource, FIELD_KEYS);
-            Map<String, HandbookTextParser.Section> byName = new LinkedHashMap<>();
-            for (HandbookTextParser.Section sec : sections) {
-                byName.put(sec.name(), sec);
-            }
+            String relative = path + ".md";
+            List<LocalizedSection> sections = readLocalizedSections(relative, FIELD_KEYS);
+            Map<String, LocalizedSection> byName = new LinkedHashMap<>();
+            for (LocalizedSection sec : sections) byName.put(sec.name(), sec);
             for (Field field : cls.getDeclaredFields()) {
                 if (Modifier.isStatic(field.getModifiers()) || field.isSynthetic()) continue;
                 if (field.isAnnotationPresent(JsonIgnore.class)) continue;
                 String jsonName = jsonName(field);
-                HandbookTextParser.Section sec = byName.remove(jsonName);
-                String loc = path + "#" + jsonName;
+                LocalizedSection sec = byName.remove(jsonName);
                 if (sec == null) {
                     throw new IllegalStateException("Missing handbook section for field " + owner + "." + jsonName
-                            + " (" + cls.getSimpleName() + ") in " + resource);
+                            + " (" + cls.getSimpleName() + ") in " + relative);
                 }
                 FieldRule rule = field.getAnnotation(FieldRule.class);
                 validateFieldRule(rule, owner, jsonName);
                 Requirement requirement = requirementOf(rule);
-                String stage = requireText(sec, "stage", path, jsonName);
-                String scope = requireText(sec, "scope", path, jsonName);
-                String audienceRaw = sec.first("audience");
-                List<String> audience = audienceRaw.isBlank() ? List.of("editor", "author") : splitCsv(audienceRaw);
-                if (audience.isEmpty()) throw new IllegalStateException(loc + " has empty audience");
+                String stage = shared(sec, "stage", relative);
+                String scope = shared(sec, "scope", relative);
                 String fieldId = "fields." + owner + "." + jsonName;
                 out.add(new HandbookEntry(
                         fieldId,
                         "field",
                         Map.of("zh-CN", jsonName, "en", jsonName),
-                        localizedText(sec, "summary", true, path, jsonName),
-                        localizedText(sec, "body", false, path, jsonName),
+                        localizedText(sec, "summary", true, relative),
+                        localizedText(sec, "body", false, relative),
                         owner,
                         jsonName,
                         scope,
@@ -200,16 +204,16 @@ public final class EngineHandbook {
                         describeType(field.getGenericType()),
                         requirement,
                         null,
-                        fieldLimits(sec, path, jsonName, rule),
-                        localizedLists(sec, "consequence", path, jsonName),
-                        splitCsv(sec.first("related")),
+                        fieldLimits(localizedLists(sec, "limit", relative), rule),
+                        localizedLists(sec, "consequence", relative),
+                        splitCsv(shared(sec, "related", relative)),
                         errorCodesFor(fieldId),
-                        splitCsv(sec.first("aliases")),
-                        audience
+                        splitCsv(shared(sec, "aliases", relative)),
+                        audience(sec, relative)
                 ));
             }
             if (!byName.isEmpty()) {
-                throw new IllegalStateException("Stale/unknown handbook field section(s) in " + resource
+                throw new IllegalStateException("Stale/unknown handbook field section(s) in " + relative
                         + ": " + String.join(", ", byName.keySet()));
             }
         }
@@ -217,35 +221,32 @@ public final class EngineHandbook {
     }
 
     private static List<HandbookEntry> loadErrorEntries() {
-        List<HandbookTextParser.Section> sections = HandbookTextParser.read("handbook/" + ERRORS_FILE, ERROR_KEYS);
-        Map<String, HandbookTextParser.Section> byCode = new LinkedHashMap<>();
-        for (HandbookTextParser.Section sec : sections) byCode.put(sec.name(), sec);
+        List<LocalizedSection> sections = readLocalizedSections(ERRORS_FILE, ERROR_KEYS);
+        Map<String, LocalizedSection> byCode = new LinkedHashMap<>();
+        for (LocalizedSection sec : sections) byCode.put(sec.name(), sec);
         List<HandbookEntry> out = new ArrayList<>();
         Set<String> seen = new LinkedHashSet<>();
         for (ValidationCode code : ValidationCode.values()) {
             if (code == ValidationCode.NONE) continue;
             seen.add(code.code());
-            HandbookTextParser.Section sec = byCode.get(code.code());
+            LocalizedSection sec = byCode.get(code.code());
             if (sec == null) {
                 throw new IllegalStateException("Missing prose section in " + ERRORS_FILE + " for ValidationCode "
                         + code.name() + " (" + code.code() + ")");
             }
-            String audienceRaw = sec.first("audience");
-            List<String> audience = audienceRaw.isBlank() ? List.of("editor", "author") : splitCsv(audienceRaw);
-            if (audience.isEmpty()) throw new IllegalStateException(ERRORS_FILE + "#" + code.code() + " has empty audience");
             out.add(new HandbookEntry(
                     "errors." + code.code(),
                     "error",
                     Map.of("zh-CN", code.code(), "en", code.code()),
-                    localizedText(sec, "summary", true, ERRORS_FILE, code.code()),
-                    localizedText(sec, "body", false, ERRORS_FILE, code.code()),
+                    localizedText(sec, "summary", true, ERRORS_FILE),
+                    localizedText(sec, "body", false, ERRORS_FILE),
                     null, null, null, null, null, Requirement.OPTIONAL,
                     code.isWarning() ? "warning" : "error",
                     Map.of(), Map.of(),
                     code.relatedDocs(),
                     List.of(),
-                    splitCsv(sec.first("aliases")),
-                    audience
+                    splitCsv(shared(sec, "aliases", ERRORS_FILE)),
+                    audience(sec, ERRORS_FILE)
             ));
         }
         List<String> stale = new ArrayList<>();
@@ -256,6 +257,68 @@ public final class EngineHandbook {
             throw new IllegalStateException("Stale/unknown sections in " + ERRORS_FILE + " not in ValidationCode: " + stale);
         }
         return out;
+    }
+
+    private static String shared(LocalizedSection sec, String key, String file) {
+        String zh = sec.zh().first(key).trim();
+        String en = sec.en().first(key).trim();
+        if (!zh.equals(en)) {
+            throw new IllegalStateException(file + "#" + sec.name() + " key " + key
+                    + " must match between zh-CN and en (zh=\"" + zh + "\", en=\"" + en + "\")");
+        }
+        return zh;
+    }
+
+    private static List<String> audience(LocalizedSection sec, String file) {
+        String raw = shared(sec, "audience", file);
+        List<String> audience = raw.isBlank() ? List.of("editor", "author") : splitCsv(raw);
+        if (audience.isEmpty()) throw new IllegalStateException(file + "#" + sec.name() + " has empty audience");
+        return audience;
+    }
+
+    private static Map<String, String> localizedText(LocalizedSection sec, String key, boolean required, String file) {
+        String zh = sec.zh().first(key).trim();
+        String en = sec.en().first(key).trim();
+        if (zh.isEmpty() && en.isEmpty()) {
+            if (required) throw new IllegalStateException(file + "#" + sec.name() + " is missing " + key + " text");
+            return Map.of();
+        }
+        if (zh.isEmpty() || en.isEmpty()) {
+            throw new IllegalStateException(file + "#" + sec.name() + " must provide " + key
+                    + " in both zh-CN and en");
+        }
+        return Map.of("zh-CN", zh, "en", en);
+    }
+
+    private static Map<String, List<String>> localizedLists(LocalizedSection sec, String key, String file) {
+        List<String> zh = sec.zh().all(key).stream().map(String::trim).filter(s -> !s.isEmpty()).toList();
+        List<String> en = sec.en().all(key).stream().map(String::trim).filter(s -> !s.isEmpty()).toList();
+        if (zh.isEmpty() && en.isEmpty()) return Map.of();
+        if (zh.isEmpty() || en.isEmpty()) {
+            throw new IllegalStateException(file + "#" + sec.name() + " must provide " + key
+                    + " in both zh-CN and en");
+        }
+        Map<String, List<String>> out = new LinkedHashMap<>();
+        out.put("zh-CN", zh);
+        out.put("en", en);
+        return Collections.unmodifiableMap(out);
+    }
+
+    private static Map<String, List<String>> buildErrorCodesByDoc() {
+        Map<String, List<String>> out = new LinkedHashMap<>();
+        for (ValidationCode code : ValidationCode.values()) {
+            if (code == ValidationCode.NONE) continue;
+            for (String doc : code.relatedDocs()) {
+                out.computeIfAbsent(doc, k -> new ArrayList<>()).add(code.code());
+            }
+        }
+        Map<String, List<String>> copy = new LinkedHashMap<>();
+        out.forEach((k, v) -> copy.put(k, List.copyOf(new LinkedHashSet<>(v))));
+        return Collections.unmodifiableMap(copy);
+    }
+
+    private static List<String> errorCodesFor(String docId) {
+        return ERROR_CODES_BY_DOC.getOrDefault(docId, List.of());
     }
 
     private static Requirement requirementOf(FieldRule rule) {
@@ -281,8 +344,7 @@ public final class EngineHandbook {
         }
     }
 
-    private static Map<String, List<String>> fieldLimits(HandbookTextParser.Section sec, String path, String fieldName, FieldRule rule) {
-        Map<String, List<String>> base = localizedLists(sec, "limit", path, fieldName);
+    private static Map<String, List<String>> fieldLimits(Map<String, List<String>> base, FieldRule rule) {
         List<String> zh = new ArrayList<>(base.getOrDefault("zh-CN", List.of()));
         List<String> en = new ArrayList<>(base.getOrDefault("en", List.of()));
         if (rule != null) {
@@ -312,52 +374,6 @@ public final class EngineHandbook {
         return field.getName();
     }
 
-    private static String requireText(HandbookTextParser.Section sec, String key, String file, String section) {
-        String value = sec.first(key);
-        if (value == null || value.isBlank()) {
-            throw new IllegalStateException(file + "#" + section + " is missing required metadata: " + key);
-        }
-        return value.trim();
-    }
-
-    private static Map<String, String> localizedText(HandbookTextParser.Section sec, String base,
-                                                     boolean required, String file, String section) {
-        String zh = sec.first(base + "_zh").trim();
-        String en = sec.first(base + "_en").trim();
-        if (zh.isEmpty() && en.isEmpty()) {
-            if (required) throw new IllegalStateException(file + "#" + section + " is missing " + base + " text");
-            return Map.of();
-        }
-        if (zh.isEmpty() || en.isEmpty()) {
-            throw new IllegalStateException(file + "#" + section + " must provide both " + base + "_zh and " + base + "_en");
-        }
-        return Map.of("zh-CN", zh, "en", en);
-    }
-
-    private static Map<String, List<String>> localizedLists(HandbookTextParser.Section sec, String base,
-                                                           String file, String section) {
-        List<String> zh = sec.all(base + "_zh").stream().map(String::trim).filter(s -> !s.isEmpty()).toList();
-        List<String> en = sec.all(base + "_en").stream().map(String::trim).filter(s -> !s.isEmpty()).toList();
-        if (zh.isEmpty() && en.isEmpty()) return Map.of();
-        if (zh.isEmpty() || en.isEmpty()) {
-            throw new IllegalStateException(file + "#" + section + " must provide both " + base + "_zh and " + base + "_en");
-        }
-        Map<String, List<String>> out = new LinkedHashMap<>();
-        out.put("zh-CN", zh);
-        out.put("en", en);
-        return Collections.unmodifiableMap(out);
-    }
-
-    private static List<String> splitCsv(String raw) {
-        if (raw == null || raw.isBlank()) return List.of();
-        LinkedHashSet<String> out = new LinkedHashSet<>();
-        for (String part : raw.split(",")) {
-            String p = part.trim();
-            if (!p.isEmpty()) out.add(p);
-        }
-        return List.copyOf(out);
-    }
-
     private static String describeType(Type type) {
         if (type instanceof Class<?> cls) {
             if (cls == String.class) return "string";
@@ -372,17 +388,17 @@ public final class EngineHandbook {
             Class<?> raw = (Class<?>) pt.getRawType();
             Type[] args = pt.getActualTypeArguments();
             if (Collection.class.isAssignableFrom(raw)) {
-                return "array<" + (args.length > 0 ? describeType(args[0]) : "any") + ">";
+                return "array(" + (args.length > 0 ? describeType(args[0]) : "any") + ")";
             }
             if (Map.class.isAssignableFrom(raw)) {
                 String key = args.length > 0 ? describeType(args[0]) : "string";
                 String value = args.length > 1 ? describeType(args[1]) : "any";
-                return "map<" + key + "," + value + ">";
+                return "map(" + key + ", " + value + ")";
             }
             return "object";
         }
         if (type instanceof GenericArrayType gat) {
-            return "array<" + describeType(gat.getGenericComponentType()) + ">";
+            return "array(" + describeType(gat.getGenericComponentType()) + ")";
         }
         if (type instanceof WildcardType) return "any";
         return "any";
@@ -559,6 +575,16 @@ public final class EngineHandbook {
             if (alias != null && !alias.isBlank()) keys.add(alias.trim().toLowerCase(Locale.ROOT));
         }
         for (String key : keys) fieldByKey.computeIfAbsent(key, k -> new ArrayList<>()).add(entry);
+    }
+
+    private static List<String> splitCsv(String raw) {
+        if (raw == null || raw.isBlank()) return List.of();
+        LinkedHashSet<String> out = new LinkedHashSet<>();
+        for (String part : raw.split(",")) {
+            String p = part.trim();
+            if (!p.isEmpty()) out.add(p);
+        }
+        return List.copyOf(out);
     }
 
     private record Scored(HandbookEntry entry, int score, int order) {}
