@@ -31,7 +31,7 @@ final class ScenarioValidationSupport {
 
     static void ext(Collector c, String path, Extensible bean) {
         if (bean == null) return;
-        for (String key : bean.getExtra().keySet()) {
+        for (String key : bean.getUnknownFields().keySet()) {
             c.error("unknown_field", path, key, path + " has unknown field: " + key);
         }
     }

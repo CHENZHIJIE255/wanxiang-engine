@@ -176,7 +176,7 @@ final class ScenarioCharacterValidator {
                         if (line.isBlank()) continue;
                         try {
                             CharacterDef.RelationLine r = om.readValue(line, CharacterDef.RelationLine.class);
-                            for (String k : r.getExtra().keySet()) {
+                            for (String k : r.getUnknownFields().keySet()) {
                                 c.error("unknown_relation_field", relPath, "line " + lineNo,
                                         "Character \"" + id + "\" relations.jsonl line " + lineNo + " has unknown field: " + k);
                             }

@@ -158,6 +158,7 @@ final class ScenarioWorldValidator {
         ext(c, "scenario.json.entry", m.getEntry());
         WorldDef w = pkg.getWorld();
         ext(c, "world/world.json", w);
+        ext(c, "scenario.json.promptExtras", m.getPromptExtras());
         if (w.hasInlineRegions()) {
             c.error("inline_regions_unsupported", "world/world.json", "regions",
                     "Inline world.regions is no longer supported; put each region in world/regions/<id>.json");
@@ -182,10 +183,49 @@ final class ScenarioWorldValidator {
             for (int i = 0; i < w.getFacts().size(); i++) ext(c, "world.facts[" + i + "]", w.getFacts().get(i));
         }
         if (w.getAnchors() != null) {
-            for (int i = 0; i < w.getAnchors().size(); i++) ext(c, "world.anchors[" + i + "]", w.getAnchors().get(i));
+            for (int i = 0; i < w.getAnchors().size(); i++) {
+                WorldDef.AnchorDef anchor = w.getAnchors().get(i);
+                String base = "world.anchors[" + i + "]";
+                ext(c, base, anchor);
+                if (anchor != null) {
+                    ext(c, base + ".effects", anchor.getEffects());
+                    if (anchor.getEffects() != null) {
+                        if (anchor.getEffects().getIntents() != null) {
+                            for (int j = 0; j < anchor.getEffects().getIntents().size(); j++) {
+                                ext(c, base + ".effects.intents[" + j + "]", anchor.getEffects().getIntents().get(j));
+                            }
+                        }
+                        if (anchor.getEffects().getItems() != null) {
+                            for (int j = 0; j < anchor.getEffects().getItems().size(); j++) {
+                                ext(c, base + ".effects.items[" + j + "]", anchor.getEffects().getItems().get(j));
+                            }
+                        }
+                    }
+                }
+            }
         }
         if (w.getReactions() != null) {
-            for (int i = 0; i < w.getReactions().size(); i++) ext(c, "world.reactions[" + i + "]", w.getReactions().get(i));
+            for (int i = 0; i < w.getReactions().size(); i++) {
+                WorldDef.ReactionDef reaction = w.getReactions().get(i);
+                String base = "world.reactions[" + i + "]";
+                ext(c, base, reaction);
+                if (reaction != null) {
+                    ext(c, base + ".when", reaction.getWhen());
+                    ext(c, base + ".effects", reaction.getEffects());
+                    if (reaction.getEffects() != null) {
+                        if (reaction.getEffects().getIntents() != null) {
+                            for (int j = 0; j < reaction.getEffects().getIntents().size(); j++) {
+                                ext(c, base + ".effects.intents[" + j + "]", reaction.getEffects().getIntents().get(j));
+                            }
+                        }
+                        if (reaction.getEffects().getItems() != null) {
+                            for (int j = 0; j < reaction.getEffects().getItems().size(); j++) {
+                                ext(c, base + ".effects.items[" + j + "]", reaction.getEffects().getItems().get(j));
+                            }
+                        }
+                    }
+                }
+            }
         }
         ext(c, "world.docs", w.getDocs());
 
@@ -240,7 +280,18 @@ final class ScenarioWorldValidator {
                 }
             }
             if (a.getClues() != null) for (int i = 0; i < a.getClues().size(); i++) ext(c, base + ".clues[" + i + "]", a.getClues().get(i));
-            if (a.getEndings() != null) for (int i = 0; i < a.getEndings().size(); i++) ext(c, base + ".endings[" + i + "]", a.getEndings().get(i));
+            if (a.getEndings() != null) {
+                for (int i = 0; i < a.getEndings().size(); i++) {
+                    ArcDef.EndingDef ending = a.getEndings().get(i);
+                    String endingBase = base + ".endings[" + i + "]";
+                    ext(c, endingBase, ending);
+                    if (ending != null && ending.getRules() != null) {
+                        for (int j = 0; j < ending.getRules().size(); j++) {
+                            ext(c, endingBase + ".rules[" + j + "]", ending.getRules().get(j));
+                        }
+                    }
+                }
+            }
             if (a.getThreats() != null) for (int i = 0; i < a.getThreats().size(); i++) ext(c, base + ".threats[" + i + "]", a.getThreats().get(i));
         }
         for (ScenarioPackage.TemplateEntry e : pkg.getTemplates()) {

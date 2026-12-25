@@ -2,13 +2,12 @@ package com.wanxiang.engine.scenario;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /** arcs/<id>/arc.json 的类型化 JavaBean 模型 */
 @Data
@@ -68,8 +67,25 @@ public class ArcDef extends Extensible {
         private String cond;
         private String match;
         private String result;
-        private List<Map<String, Object>> rules = new ArrayList<>();
+        private List<EndingRuleDef> rules = new ArrayList<>();
         private String text;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class EndingRuleDef extends Extensible {
+        private String flag;
+        private Boolean equals;
+        private List<List<String>> evidenceAll = new ArrayList<>();
+        private List<String> evidenceAny = new ArrayList<>();
+        private String npc;
+        @JsonProperty("in")
+        private List<String> inStatus;
+        private String threat;
+        private Boolean completed;
+        private String hint;
     }
 
     @Data

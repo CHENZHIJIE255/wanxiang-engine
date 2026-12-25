@@ -127,7 +127,65 @@ public class WorldDef extends Extensible {
         /** 额外提示文本 */
         private String notice;
         /** 可选效果：flags / facts / affinity / intents / items */
-        private Map<String, Object> effects = new LinkedHashMap<>();
+        private AnchorEffectsDef effects = new AnchorEffectsDef();
+    }
+
+    @Data
+    @NoArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public static class AnchorEffectsDef extends Extensible {
+        private Map<String, Boolean> flags = new LinkedHashMap<>();
+        private List<String> facts = new ArrayList<>();
+        private Map<String, Double> affinity = new LinkedHashMap<>();
+        private List<IntentDef> intents = new ArrayList<>();
+        private List<ItemEffectDef> items = new ArrayList<>();
+    }
+
+    @Data
+    @NoArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public static class IntentDef extends Extensible {
+        private String owner;
+        private String goal;
+        private List<String> steps = new ArrayList<>();
+        private Double hoursPerStep;
+        private Integer minutesPerStep;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public static class ItemEffectDef extends Extensible {
+        private String name;
+        private Integer count;
+        private String worldItem;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public static class ReactionWhenDef extends Extensible {
+        private String flag;
+        private Boolean equals;
+        private String eventContains;
+        private List<String> eventContainsAny = new ArrayList<>();
+    }
+
+    @Data
+    @NoArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public static class ReactionEffectsDef extends Extensible {
+        private Map<String, Boolean> flags = new LinkedHashMap<>();
+        private List<String> facts = new ArrayList<>();
+        private Map<String, Double> affinity = new LinkedHashMap<>();
+        private List<IntentDef> intents = new ArrayList<>();
+        private List<ItemEffectDef> items = new ArrayList<>();
+        private String notice;
     }
 
     @Data
@@ -136,8 +194,9 @@ public class WorldDef extends Extensible {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public static class ReactionDef extends Extensible {
         private String id;
-        private Map<String, Object> when = new LinkedHashMap<>();
-        private Map<String, Object> effects = new LinkedHashMap<>();
+        private boolean once = true;
+        private ReactionWhenDef when = new ReactionWhenDef();
+        private ReactionEffectsDef effects = new ReactionEffectsDef();
     }
 
     @Data

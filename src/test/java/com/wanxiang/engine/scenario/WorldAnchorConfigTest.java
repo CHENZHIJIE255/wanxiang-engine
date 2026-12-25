@@ -19,7 +19,7 @@ class WorldAnchorConfigTest {
                 """, WorldDef.class);
         assertEquals(1, world.getAnchors().size());
         WorldDef.AnchorDef a = world.getAnchors().get(0);
-        assertTrue(a.getExtra().isEmpty(), "所有锚点字段都应有类型化配置，不应落入 unknown extra");
+        assertTrue(a.getUnknownFields().isEmpty(), "所有锚点字段都应有类型化配置，不应落入 unknown fields");
         assertEquals("an_1", a.getId());
         assertEquals(2, a.getDay());
         assertEquals(16, a.getHour());
@@ -29,6 +29,7 @@ class WorldAnchorConfigTest {
         assertEquals(false, a.getVisible());
         assertEquals(List.of("c_hero"), a.getWitnessedBy());
         assertEquals("远处传来车铃", a.getNotice());
-        assertEquals(Map.of("flags", Map.of("heard_bell", true)), a.getEffects());
+        assertEquals(Map.of("heard_bell", true), a.getEffects().getFlags());
+        assertFalse(a.getEffects().getFlags().containsKey("typo"));
     }
 }

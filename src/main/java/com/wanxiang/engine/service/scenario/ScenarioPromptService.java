@@ -130,8 +130,8 @@ public class ScenarioPromptService {
         if (!fileStore.exists(manifest)) return map;
         try {
             ScenarioManifest manifestBean = ScenarioPackage.readManifest(fileStore, root, om);
-            Map<String, String> extras = manifestBean.getPromptExtras();
-            if (extras == null || extras.isEmpty()) return map;
+            Map<String, String> extras = manifestBean.getPromptExtras() == null ? Map.of() : manifestBean.getPromptExtras().toMap();
+            if (extras.isEmpty()) return map;
             Path base = root.toAbsolutePath().normalize();
             extras.forEach((role, rel) -> {
                 Path file = base.resolve(rel == null ? "" : rel).normalize();

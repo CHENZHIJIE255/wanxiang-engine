@@ -253,7 +253,7 @@ public final class ScenarioValidator {
         }
 
         if (manifest.getPromptExtras() != null) {
-            manifest.getPromptExtras().forEach((k, rel) ->
+            manifest.getPromptExtras().toMap().forEach((k, rel) ->
                     checkRelativeFile(fileStore, root, rel, "promptExtras." + k, "scenario.json", "promptExtras." + k, c));
         }
         return c.result();

@@ -124,23 +124,13 @@ final class ScenarioArcValidator {
                     }
                     if (e.getRules() != null) {
                         for (int j = 0; j < e.getRules().size(); j++) {
-                            Map<String, Object> rule = e.getRules().get(j);
+                            ArcDef.EndingRuleDef rule = e.getRules().get(j);
                             if (rule == null) continue;
                             String rp = ep + ".rules[" + j + "]";
-                            boolean hasPrimitive = rule.get("flag") != null || rule.get("npc") != null || rule.get("threat") != null;
+                            boolean hasPrimitive = rule.getFlag() != null || rule.getNpc() != null || rule.getThreat() != null;
                             if (!hasPrimitive) {
                                 c.error("ending_invalid_rule", arcPath, rp,
                                         "Ending \"" + eid + "\" has an unrecognized rule (requires one of flag/npc/threat)");
-                            }
-                            Object evAll = rule.get("evidenceAll");
-                            if (evAll != null && !(evAll instanceof List<?>)) {
-                                c.error("ending_invalid_rule_evidence", arcPath, rp + ".evidenceAll",
-                                        "Ending \"" + eid + "\" rule evidenceAll must be an array");
-                            }
-                            Object evAny = rule.get("evidenceAny");
-                            if (evAny != null && !(evAny instanceof List<?>) && !(evAny instanceof String)) {
-                                c.error("ending_invalid_rule_evidence", arcPath, rp + ".evidenceAny",
-                                        "Ending \"" + eid + "\" rule evidenceAny must be an array or string");
                             }
                         }
                     }
