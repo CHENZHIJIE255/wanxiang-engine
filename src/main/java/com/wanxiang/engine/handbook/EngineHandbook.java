@@ -1,6 +1,7 @@
 package com.wanxiang.engine.handbook;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.wanxiang.engine.scenario.HandbookDoc;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.lang.reflect.Field;

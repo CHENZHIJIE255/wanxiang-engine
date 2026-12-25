@@ -1,6 +1,7 @@
 package com.wanxiang.engine.handbook;
 
 import com.wanxiang.engine.scenario.Extensible;
+import com.wanxiang.engine.scenario.HandbookDoc;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;

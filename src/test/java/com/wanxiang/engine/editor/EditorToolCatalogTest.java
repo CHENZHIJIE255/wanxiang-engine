@@ -38,12 +38,21 @@ class EditorToolCatalogTest {
         assertTrue(EditorToolCatalog.promptTools(false).contains("engine_index"));
         assertTrue(EditorToolCatalog.promptTools(false).contains("describe_field"));
         assertFalse(EditorToolCatalog.promptTools(false).contains("web_search"));
+        assertEquals(dry.stream().map(ToolSpecification::name).toList(), EditorToolCatalog.toolNames(false));
+        for (ToolSpecification spec : dry) {
+            assertTrue(EditorToolCatalog.promptTools(false).contains("- " + spec.name() + " "),
+                    "fallback promptTools missing: " + spec.name());
+        }
 
         List<ToolSpecification> web = EditorToolCatalog.specs(true);
         assertEquals(27, web.size());
         assertTrue(web.stream().anyMatch(t -> "web_search".equals(t.name())));
         assertTrue(web.stream().anyMatch(t -> "fetch_url".equals(t.name())));
         assertTrue(EditorToolCatalog.promptTools(true).contains("fetch_url"));
+        for (ToolSpecification spec : web) {
+            assertTrue(EditorToolCatalog.promptTools(true).contains("- " + spec.name() + " "),
+                    "fallback promptTools missing web tool: " + spec.name());
+        }
 
         AtomicReference<String> requestBody = new AtomicReference<>();
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);

@@ -357,6 +357,11 @@ public final class EditorToolCatalog {
         return specs;
     }
 
+    /** 工具名唯一来源：系统提示词、未知工具提示与 fallback 测试都从这里取。 */
+    public static List<String> toolNames(boolean webEnabled) {
+        return specs(webEnabled).stream().map(ToolSpecification::name).toList();
+    }
+
     public static String promptTools(boolean webEnabled) {
         StringBuilder sb = new StringBuilder("TOOLS:\n");
         sb.append("- engine_index {\"category\":\"field\",\"query\":\"secret\"} : browse the read-only engine handbook (categories: concept, pipeline, secret, rule, constraint, field, error)\n");
@@ -374,7 +379,8 @@ public final class EditorToolCatalog {
         sb.append("- patch_file {\"file\":\"path\",\"oldText\":\"exact text\",\"newText\":\"replacement\",\"replaceAll\":false} : safer for small edits; oldText must be unique unless replaceAll=true\n");
         sb.append("- patch_json {\"file\":\"arcs/a_main/arc.json\",\"pointer\":\"/threats/0/name\",\"op\":\"set\",\"value\":\"...\"} : JSON Pointer set/delete/append without retyping whole JSON\n");
         sb.append("- patch_files {\"patches\":[{\"file\":\"...\",\"oldText\":\"...\",\"newText\":\"...\"},{\"file\":\"...\",\"pointer\":\"/id\",\"value\":\"...\"}]} : apply multiple text/JSON patches in one revision\n");
-        sb.append("- delete_file {\"file\":\"path\"} / delete_files {\"files\":[\"...\"]} : delete draft text file(s) (scenario.json cannot be deleted)\n");
+        sb.append("- delete_file {\"file\":\"path\"} : delete a draft text file (scenario.json cannot be deleted)\n");
+        sb.append("- delete_files {\"files\":[\"...\"]} : delete multiple draft text files in one revision\n");
         sb.append("- rename_file {\"from\":\"old\",\"to\":\"new\"} : rename/move a file in one revision\n");
         sb.append("- revert_file {\"file\":\"path\",\"revision\":2} : restore one file from an earlier revision (creates a new revision)\n");
         sb.append("- validate_scenario {\"scope\":\"arcs/a_main/arc.json\",\"summaryOnly\":false,\"levels\":true,\"maxErrors\":60} : run structured validation with file:line locations; scope/summary/levels options reduce output (must be 0 errors before preview/publish)\n");

@@ -219,9 +219,8 @@ final class EditorHandbookToolHandler {
     }
 
     private HandbookEntry resolveEntry(String raw) {
-        String clean = raw.startsWith("fields.") ? raw : raw;
-        return handbook.byId(clean)
-                .or(() -> handbook.forErrorCode(clean))
+        return handbook.byId(raw)
+                .or(() -> handbook.forErrorCode(raw))
                 .orElse(null);
     }
 

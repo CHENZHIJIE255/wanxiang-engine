@@ -82,8 +82,8 @@ public final class EditorToolDispatcher {
                 case "web_search" -> webHandler.webSearch(args, webEnabled, webUrl);
                 case "fetch_url" -> webHandler.fetchUrl(args, webEnabled, readerExecutor);
                 default -> ToolOutcome.fail("UNKNOWN_TOOL",
-                        "Unknown tool: \"" + tool + "\". Available: engine_index, engine_search, engine_doc, describe_field, list_files, search_draft, read_file, read_json, write_files, write_file, patch_file, patch_json, patch_files, outline, draft_index, rename_file, delete_file, delete_files, revert_file, validate_scenario, draft_diff, clone_character, update_plan, ask_user, read_reference"
-                                + (webEnabled ? ", web_search, fetch_url" : "") + ".",
+                        "Unknown tool: \"" + tool + "\". Available: "
+                                + String.join(", ", EditorToolCatalog.toolNames(webEnabled)) + ".",
                         "Use one of the available tool names exactly as defined in the tool schema.");
             };
             if (mutating && outcome != null && outcome.ok && beforeErrors >= 0) {

@@ -123,11 +123,12 @@ class EditorHandbookToolsTest {
         ToolOutcome en = exec(enDraftId, "engine_doc", Map.of("id", "fields.scenario.language"));
         assertTrue(en.ok, en.result);
         assertTrue(en.result.contains("Primary scenario language"), en.result);
-        assertTrue(en.result.contains("summary_en") || en.result.contains("summary:"), en.result);
+        assertFalse(en.result.contains("剧本主语言"), en.result);
 
         ToolOutcome zh = exec(zhDraftId, "engine_doc", Map.of("id", "fields.scenario.language"));
         assertTrue(zh.ok, zh.result);
         assertTrue(zh.result.contains("剧本主语言"), zh.result);
+        assertFalse(zh.result.contains("Primary scenario language"), zh.result);
 
         ToolOutcome forcedEn = exec(zhDraftId, "engine_doc", Map.of("id", "fields.scenario.language", "locale", "en"));
         assertTrue(forcedEn.ok, forcedEn.result);
@@ -167,5 +168,15 @@ class EditorHandbookToolsTest {
         assertTrue(summary.ok, summary.result);
         JsonNode summaryJson = om.readTree(summary.result);
         assertTrue(summaryJson.path("errorCodes").has("unknown_field"), summary.result);
+    }
+
+    @Test
+    void unknownToolMessageListsCatalogNamesWithoutDrift() {
+        ToolOutcome outcome = exec(enDraftId, "no_such_tool", Map.of());
+        assertFalse(outcome.ok);
+        assertEquals("UNKNOWN_TOOL", outcome.errorCode);
+        for (String name : EditorToolCatalog.toolNames(false)) {
+            assertTrue(outcome.result.contains(name), "unknown-tool message missing " + name + ": " + outcome.result);
+        }
     }
 }
