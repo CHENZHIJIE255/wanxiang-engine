@@ -24,7 +24,6 @@ public class WorldDef extends Extensible {
     private List<MembershipDef> memberships = new ArrayList<>();
     private List<OrgKnowledgeDef> orgKnowledge = new ArrayList<>();
     private List<FactDef> facts = new ArrayList<>();
-    private List<String> protectedCharacters = new ArrayList<>();
     private List<AnchorDef> anchors = new ArrayList<>();
     private Docs docs = new Docs();
     private List<ReactionDef> reactions = new ArrayList<>();
@@ -67,7 +66,6 @@ public class WorldDef extends Extensible {
         private String parentId;
         /** 可选：当地通用货币名称（仅作叙事/图鉴提示，不做汇率或商店结算） */
         private String currency;
-        private Map<String, Object> state = new LinkedHashMap<>();
         private List<String> commonKnowledge = new ArrayList<>();
     }
 

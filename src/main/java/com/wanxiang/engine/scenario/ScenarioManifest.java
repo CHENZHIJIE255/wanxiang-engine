@@ -21,7 +21,6 @@ public class ScenarioManifest extends Extensible {
     private String name;
     private String version;
     private String description;
-    private Map<String, Object> rules = new LinkedHashMap<>();
     private Entry entry = new Entry();
     private String playerId;
     private String startArc;

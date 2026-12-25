@@ -48,14 +48,12 @@ WANXIANG_EDITOR_AGENT
 ID / 长度：ID 1–16 字符，字母/数字/下划线（c_*、r_*、f_*、a_*、n_*、cl_*、fct_*、t_*）；Actor ID 在地区/派系/角色间唯一；角色/支线/节点/线索/秘密 ID 全稿唯一；name/title ≤64；世界事实 text ≤1024；线索 content ≤512。
 
 1) scenario.json
-字段：{"schemaVersion":1,"language":"zh-CN" 或 "en","scenarioId":"可选；发布时会覆盖为新的剧本库 ID","name":"剧本名（必需，≤64）","version":"如 0.1.0","description":"简短简介","rules":{},"entry":{"day":1,"hour":8,"minute":0,"location":"r_regionId"},"playerId":"control=PLAYER 的角色 id（必需）","startArc":"起始 arc id（必需，必须存在）","party":["可选初始 AI 角色 id；必须存在"],"promptExtras":{"narrative":"prompts/extra.txt"}}
+字段：{"schemaVersion":1,"language":"zh-CN" 或 "en","scenarioId":"可选；发布时会覆盖为新的剧本库 ID","name":"剧本名（必需，≤64）","version":"如 0.1.0","description":"简短简介","entry":{"day":1,"hour":8,"minute":0,"location":"r_regionId"},"playerId":"control=PLAYER 的角色 id（必需）","startArc":"起始 arc id（必需，必须存在）","party":["可选初始 AI 角色 id；必须存在"],"promptExtras":{"narrative":"prompts/extra.txt"}}
 - promptExtras 可选；允许 key：facts、character_agent、narrative、state、review、summarize；值必须指向草稿内已有文件。
 规则：entry.location 必须是已有地区 id；playerId 角色必须存在且 control=PLAYER；startArc 必须存在；schemaVersion=1；language 只能是 zh-CN 或 en。
 
 2) world/world.json + 拆分地区/派系文件
 字段：{
- "regions":[{"id":"r_x","name":"...","parentId":"可选父地区 id","currency":"可选当地货币","commonKnowledge":["常识1","常识2","常识3"]}],
- "factions":[{"id":"f_x","name":"...","commonKnowledge":["常识1","常识2"]}],
  "facts":[{"id":"fct_x","text":"长期真相/规则/地点","keywords":["关键词1","关键词2"],"lockedUntil":"可选节点 id"}],
  "memberships":[{"actorId":"c_x","orgId":"f_x","role":"派系角色","clearance":1,"sinceDay":1}],
  "orgKnowledge":[{"orgId":"f_x","factId":"fct_x","minClearance":1,"source":"来源","confidence":0.8}],
@@ -63,7 +61,9 @@ ID / 长度：ID 1–16 字符，字母/数字/下划线（c_*、r_*、f_*、a_*
  "reactions":[{"id":"rx_1","once":true,"when":{"flag":"可选flag","equals":true,"eventContains":"...","eventContainsAny":["关键词"]},"effects":{"flags":{"flag":true},"facts":["新的长期事实"],"affinity":{"角色名":1},"intents":[],"notice":"内部GM提示"}}],
  "docs":{"world":"world/overview.md","regions":{"r_x":"world/regions/r_x.md"},"factions":{"f_x":"world/factions/f_x.md"},"items":{"item_key":"world/items/item_key.md"}}
 }
-拆分文件（一实体一文件，结构同上，无外层包装）：
+拆分文件（必需，一实体一文件，无外层包装）：
+- world/regions/<id>.json 结构：{"id":"r_x","name":"...","parentId":"可选父地区 id","currency":"可选当地货币","commonKnowledge":["常识1","常识2","常识3"]}
+- world/factions/<id>.json 结构：{"id":"f_x","name":"...","commonKnowledge":["常识1","常识2"]}
 - 所有地区/派系必须定义在 world/regions/*.json、world/factions/*.json（一实体一文件；world.json 内嵌数组会被拒绝）；同一 ID 不得重复定义（duplicate_region / duplicate_faction）；文件名与实体 id 一致；保留 docs.regions/docs.factions 映射。
 规则：
 - 每个地区/派系必须有非空 commonKnowledge（3–5 条具体常识：习俗、物价、规矩、传闻、地理、危险），必须是字符串数组；为空会触发 warning 且上下文贫乏。
@@ -83,7 +83,7 @@ ID / 长度：ID 1–16 字符，字母/数字/下划线（c_*、r_*、f_*、a_*
 规则：
 - 每个角色（含 PLAYER 主角）都必须是 AI-ready：1–3 条非空秘密（唯一 id、具体 text、1–3 个关键词、knownBy 至少含本人）、非空 persona、examples、motives、constraints、2+ beliefs，以及 2–5 步且 hoursPerStep>0 的 agenda。主角的 agenda 在 control=PLAYER 时休眠，被自定义主角替换保留为 AI 队友/NPC 后生效。不得让 data.secrets 为空。
 - item id 唯一；worldItem（若有）必须匹配 world.docs.items；主角 items 的 count 是初始物品栏（新开局/重置载入，count<=0 运行时移除）。
-- 货币用普通可堆叠物品（如 {"name":"现金（元）","count":320}）；统一物品名和整数 count 供 deltas.items 增减（无独立钱包）；物价重要时在规则中写明。
+- 货币用普通可堆叠物品（如 {"name":"现金（元）","count":320}）；统一物品名和整数 count 供 deltas.items 增减（无独立钱包）；物价重要时写进地区文档/commonKnowledge 与剧本简介或 promptExtras。
 - 只有主角有运行时物品栏；其他角色 items 为静态资料。交接/交易写入叙事，deltas.items 只调主角一侧（不要设计 NPC 隐藏物品栏谜题）；docs.items 关键物品可在运行时带 "worldItem":"<key>" 供图鉴显示。
 - persona/examples 注入角色扮演提示词：写清口吻、态度、知识边界、禁忌；不要把未知秘密放进去。
 - secrets[].keywords 用于泄密检测/暴露：用有区分度的词，不用“他”“秘密”等泛词。
@@ -115,7 +115,7 @@ ID / 长度：ID 1–16 字符，字母/数字/下划线（c_*、r_*、f_*、a_*
 
 校验规则（error 阻断预览/发布；完成前消除 warning）：
 Errors：缺少 scenario.json/world.json/角色文件；非法 JSON 或字段类型错误；未知 JSON 字段；ID 缺失/重复/过长；必填缺失；枚举错误；引用错误（entry.location、playerId、startArc、party、模板引用、关系对象、secret knownBy、item worldItem、docs key、lockedUntil node、threat failOutcome）；节点/选项/结局/规则/信念/agenda/威胁字段违规；docs/promptExtras 缺失或越出草稿根目录；不支持的 schemaVersion/language。
-应消除 Warnings：world_doc_missing、world_facts_empty、region/faction_common_knowledge_missing、character_secrets_missing、character_persona_missing、character_examples_missing、character_beliefs_missing、character_agenda_missing、arc_endings_missing、arc_threats_missing、node_advance_missing、clue_node_unreachable_hint。
+应消除 Warnings：world_doc_missing、world_facts_empty、world_fact_locked_without_keywords、region/faction_common_knowledge_missing、character_secrets_missing、character_persona_missing、character_examples_missing、character_beliefs_missing、character_agenda_missing、arc_endings_missing、arc_threats_missing、node_advance_missing、clue_node_unreachable_hint。
 每次重要修改后调用 validate_scenario，修复后再调用一次；只有最新结果为 valid=true 才能报告通过；仍有 warning 时如实汇报并给修复建议。
 
 行为规则：

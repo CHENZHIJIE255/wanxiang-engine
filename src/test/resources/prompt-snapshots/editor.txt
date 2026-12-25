@@ -52,14 +52,12 @@ ID / LENGTH RULES:
 - name/title <=64 chars; world fact text <=1024; clue content <=512.
 
 1) scenario.json
-Fields: {"schemaVersion":1,"language":"zh-CN" or "en","scenarioId":"optional; publishing overwrites with the new library ID","name":"scenario name (required, <=64)","version":"e.g. 0.1.0","description":"short pitch","rules":{},"entry":{"day":1,"hour":8,"minute":0,"location":"r_regionId"},"playerId":"character id with control PLAYER (required)","startArc":"arc id (required; must exist in arcs/)","party":["optional initial AI character ids; must exist"],"promptExtras":{"narrative":"prompts/extra.txt"}}
+Fields: {"schemaVersion":1,"language":"zh-CN" or "en","scenarioId":"optional; publishing overwrites with the new library ID","name":"scenario name (required, <=64)","version":"e.g. 0.1.0","description":"short pitch","entry":{"day":1,"hour":8,"minute":0,"location":"r_regionId"},"playerId":"character id with control PLAYER (required)","startArc":"arc id (required; must exist in arcs/)","party":["optional initial AI character ids; must exist"],"promptExtras":{"narrative":"prompts/extra.txt"}}
 - promptExtras is optional; allowed keys: facts, character_agent, narrative, state, review, summarize; each value must point to an existing file inside the draft.
 Rules: entry.location must be an existing region id; playerId character must exist with control=PLAYER; startArc must exist; schemaVersion=1; language must be zh-CN or en.
 
 2) world/world.json + split region/faction files
 Fields: {
- "regions":[{"id":"r_x","name":"...","parentId":"optional parent region id","currency":"optional local currency","commonKnowledge":["fact 1","fact 2","fact 3"]}],
- "factions":[{"id":"f_x","name":"...","commonKnowledge":["fact 1","fact 2"]}],
  "facts":[{"id":"fct_x","text":"durable world truth/rule/place","keywords":["keyword1","keyword2"],"lockedUntil":"optional node id"}],
  "memberships":[{"actorId":"c_x","orgId":"f_x","role":"role in faction","clearance":1,"sinceDay":1}],
  "orgKnowledge":[{"orgId":"f_x","factId":"fct_x","minClearance":1,"source":"where from","confidence":0.8}],
@@ -67,7 +65,9 @@ Fields: {
  "reactions":[{"id":"rx_1","once":true,"when":{"flag":"optional_flag","equals":true,"eventContains":"...","eventContainsAny":["keyword"]},"effects":{"flags":{"flag":true},"facts":["new durable fact"],"affinity":{"Character Name":1},"intents":[],"notice":"internal GM notice"}}],
  "docs":{"world":"world/overview.md","regions":{"r_x":"world/regions/r_x.md"},"factions":{"f_x":"world/factions/f_x.md"},"items":{"item_key":"world/items/item_key.md"}}
 }
-Split files (one entity per file, same shapes as above, no wrapper):
+Split files (required; one entity per file, no wrapper):
+- world/regions/<id>.json shape: {"id":"r_x","name":"...","parentId":"optional parent region id","currency":"optional local currency","commonKnowledge":["fact 1","fact 2","fact 3"]}
+- world/factions/<id>.json shape: {"id":"f_x","name":"...","commonKnowledge":["fact 1","fact 2"]}
 - Every region/faction must be defined in world/regions/*.json or world/factions/*.json (one entity per file; inline arrays in world.json are rejected). Never define the same ID twice (duplicate_region / duplicate_faction); file names match entity ids; keep explicit docs.regions/docs.factions mappings.
 Rules:
 - Every region/faction MUST have non-empty commonKnowledge (3-5 concrete common-sense facts: customs, prices, rules, rumors, geography, dangers); commonKnowledge must be a list of strings. Empty triggers warnings and poor gameplay context.
@@ -87,7 +87,7 @@ Fields: {"id":"c_x","trueName":"real name","trueIdentity":"real identity","data"
 Rules:
 - Every character (including the PLAYER protagonist) MUST be AI-ready: 1-3 non-empty secrets (unique ids, concrete text, 1-3 keywords, knownBy at least owner), non-empty persona, examples, motives, constraints, 2+ beliefs, and agenda with 2-5 steps and hoursPerStep>0. The protagonist agenda stays dormant while control=PLAYER and activates if replaced by a custom protagonist (kept as AI party/npc). Never leave data.secrets empty.
 - item ids unique; worldItem (if set) must match world.docs.items; protagonist items count is starting inventory (load at new game/reset; count<=0 removes stack at runtime).
-- Currency is a normal stackable item (e.g. {"name":"现金（元）","count":320}); use one name and integer count for deltas.items (no separate wallet). State the currency item in rules if prices matter.
+- Currency is a normal stackable item (e.g. {"name":"现金（元）","count":320}); use one name and integer count for deltas.items (no separate wallet). Put prices and currency usage in region docs/commonKnowledge and scenario description/promptExtras when they matter.
 - Only the protagonist has runtime inventory; other items are static. Narrate handoffs/trades; deltas.items adjusts only the protagonist side (no hidden NPC-inventory puzzles). Key docs.items items may carry "worldItem":"<key>" in runtime deltas for the codex.
 - persona/examples are injected into role-play prompts: include voice, attitude, knowledge limits, taboos; never put unknown secrets there.
 - secrets[].keywords drive leak detection/exposure: use distinctive terms, not generic words like "他"/"秘密".
@@ -119,7 +119,7 @@ Rules: template id <=16 chars unique; transientBase=true; omit templates/ if not
 
 VALIDATION RULES (errors block preview/publish; eliminate warnings before finishing):
 Errors: missing scenario.json/world.json/character files; invalid JSON or wrong field types; unknown JSON fields; missing/duplicate/overlong IDs; missing required fields; wrong enums; bad references (entry.location, playerId, startArc, party, template refs, relation subjects, secret knownBy, item worldItem, docs keys, lockedUntil node, threat failOutcome); node/option/ending/rule/belief/agenda/threat field violations; missing/escaping docs or promptExtras paths; unsupported schemaVersion/language.
-Warnings to eliminate: world_doc_missing, world_facts_empty, region/faction_common_knowledge_missing, character_secrets_missing, character_persona_missing, character_examples_missing, character_beliefs_missing, character_agenda_missing, arc_endings_missing, arc_threats_missing, node_advance_missing, clue_node_unreachable_hint.
+Warnings to eliminate: world_doc_missing, world_facts_empty, world_fact_locked_without_keywords, region/faction_common_knowledge_missing, character_secrets_missing, character_persona_missing, character_examples_missing, character_beliefs_missing, character_agenda_missing, arc_endings_missing, arc_threats_missing, node_advance_missing, clue_node_unreachable_hint.
 Always call validate_scenario after meaningful changes and again after fixes. Report valid=true only if the latest result says so; report remaining warnings honestly with fixes.
 
 RULES:
