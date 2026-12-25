@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.wanxiang.engine.editor.draft.DraftService;
 import com.wanxiang.engine.editor.protocol.ToolOutcome;
+import com.wanxiang.engine.handbook.EngineHandbook;
 import com.wanxiang.engine.scenario.ValidationResult;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -29,15 +30,17 @@ public final class EditorToolDispatcher {
     private final EditorValidateToolHandler validateHandler;
     private final EditorSessionToolHandler sessionHandler;
     private final EditorWebToolHandler webHandler;
+    private final EditorHandbookToolHandler handbookHandler;
 
     public EditorToolDispatcher(DraftService draftService, ObjectMapper om, EditorWebSearchService webSearchService) {
         this.draftService = draftService;
         this.om = om;
         this.readHandler = new EditorReadToolHandler(draftService, om);
         this.writeHandler = new EditorWriteToolHandler(draftService, om);
-        this.validateHandler = new EditorValidateToolHandler(draftService, om);
+        this.validateHandler = new EditorValidateToolHandler(draftService, om, EngineHandbook.getInstance());
         this.sessionHandler = new EditorSessionToolHandler(om);
         this.webHandler = new EditorWebToolHandler(webSearchService);
+        this.handbookHandler = new EditorHandbookToolHandler(draftService, EngineHandbook.getInstance());
     }
 
     public ToolOutcome execute(String draftId, String toolName, Map<String, Object> args, boolean webEnabled, String webUrl, java.util.concurrent.ExecutorService readerExecutor) {
@@ -51,6 +54,10 @@ public final class EditorToolDispatcher {
         }
         try {
             ToolOutcome outcome = switch (tool) {
+                case "engine_index" -> handbookHandler.toolEngineIndex(draftId, args);
+                case "engine_search" -> handbookHandler.toolEngineSearch(draftId, args);
+                case "engine_doc" -> handbookHandler.toolEngineDoc(draftId, args);
+                case "describe_field" -> handbookHandler.toolDescribeField(draftId, args);
                 case "list_files" -> readHandler.toolListFiles(draftId, args);
                 case "search_draft" -> readHandler.toolSearchDraft(draftId, args);
                 case "read_file" -> readHandler.toolReadFile(draftId, args);
@@ -75,7 +82,7 @@ public final class EditorToolDispatcher {
                 case "web_search" -> webHandler.webSearch(args, webEnabled, webUrl);
                 case "fetch_url" -> webHandler.fetchUrl(args, webEnabled, readerExecutor);
                 default -> ToolOutcome.fail("UNKNOWN_TOOL",
-                        "Unknown tool: \"" + tool + "\". Available: list_files, search_draft, read_file, read_json, write_files, write_file, patch_file, patch_json, patch_files, outline, draft_index, rename_file, delete_file, delete_files, revert_file, validate_scenario, draft_diff, clone_character, update_plan, ask_user, read_reference"
+                        "Unknown tool: \"" + tool + "\". Available: engine_index, engine_search, engine_doc, describe_field, list_files, search_draft, read_file, read_json, write_files, write_file, patch_file, patch_json, patch_files, outline, draft_index, rename_file, delete_file, delete_files, revert_file, validate_scenario, draft_diff, clone_character, update_plan, ask_user, read_reference"
                                 + (webEnabled ? ", web_search, fetch_url" : "") + ".",
                         "Use one of the available tool names exactly as defined in the tool schema.");
             };

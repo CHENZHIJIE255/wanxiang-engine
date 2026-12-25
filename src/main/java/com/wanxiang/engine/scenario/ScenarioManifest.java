@@ -1,5 +1,6 @@
 package com.wanxiang.engine.scenario;
 
+import com.wanxiang.engine.handbook.HandbookDoc;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -15,6 +16,7 @@ import java.util.Map;
 @Data
 @NoArgsConstructor
 @JsonIgnoreProperties(ignoreUnknown = true)
+@HandbookDoc("fields/scenario")
 public class ScenarioManifest extends Extensible {
     private Integer schemaVersion = 1;
     private String language = "zh-CN";
@@ -32,6 +34,7 @@ public class ScenarioManifest extends Extensible {
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    @HandbookDoc("fields/scenario/entry")
     public static class Entry extends Extensible {
         private int day = 1;
         private int hour = 8;
@@ -43,6 +46,7 @@ public class ScenarioManifest extends Extensible {
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    @HandbookDoc("fields/scenario/promptExtras")
     public static class PromptExtrasDef extends Extensible {
         private String facts;
         @JsonProperty("character_agent")

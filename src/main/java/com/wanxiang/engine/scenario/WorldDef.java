@@ -1,5 +1,6 @@
 package com.wanxiang.engine.scenario;
 
+import com.wanxiang.engine.handbook.HandbookDoc;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -18,6 +19,7 @@ import java.util.Map;
 @Data
 @NoArgsConstructor
 @JsonIgnoreProperties(ignoreUnknown = true)
+@HandbookDoc("fields/world")
 public class WorldDef extends Extensible {
     private List<RegionDef> regions = new ArrayList<>();
     private List<FactionDef> factions = new ArrayList<>();
@@ -59,6 +61,7 @@ public class WorldDef extends Extensible {
     @Data
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
+    @HandbookDoc("fields/world/region")
     public static class RegionDef extends Extensible {
         private String id;
         private String name;
@@ -72,6 +75,7 @@ public class WorldDef extends Extensible {
     @Data
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
+    @HandbookDoc("fields/world/faction")
     public static class FactionDef extends Extensible {
         private String id;
         private String name;
@@ -81,6 +85,7 @@ public class WorldDef extends Extensible {
     @Data
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
+    @HandbookDoc("fields/world/membership")
     public static class MembershipDef extends Extensible {
         private String actorId;
         private String orgId;
@@ -92,6 +97,7 @@ public class WorldDef extends Extensible {
     @Data
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
+    @HandbookDoc("fields/world/orgKnowledge")
     public static class OrgKnowledgeDef extends Extensible {
         private String orgId;
         private String factId;
@@ -103,6 +109,7 @@ public class WorldDef extends Extensible {
     @Data
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
+    @HandbookDoc("fields/world/fact")
     public static class FactDef extends Extensible {
         private String id;
         private String text;
@@ -113,6 +120,7 @@ public class WorldDef extends Extensible {
     @Data
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
+    @HandbookDoc("fields/world/anchor")
     public static class AnchorDef extends Extensible {
         private String id;
         private int day = 1;
@@ -134,6 +142,7 @@ public class WorldDef extends Extensible {
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    @HandbookDoc("fields/world/anchorEffects")
     public static class AnchorEffectsDef extends Extensible {
         private Map<String, Boolean> flags = new LinkedHashMap<>();
         private List<String> facts = new ArrayList<>();
@@ -146,6 +155,7 @@ public class WorldDef extends Extensible {
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    @HandbookDoc("fields/world/intent")
     public static class IntentDef extends Extensible {
         private String owner;
         private String goal;
@@ -158,6 +168,7 @@ public class WorldDef extends Extensible {
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    @HandbookDoc("fields/world/itemEffect")
     public static class ItemEffectDef extends Extensible {
         private String name;
         private Integer count;
@@ -168,6 +179,7 @@ public class WorldDef extends Extensible {
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    @HandbookDoc("fields/world/reactionWhen")
     public static class ReactionWhenDef extends Extensible {
         private String flag;
         private Boolean equals;
@@ -179,6 +191,7 @@ public class WorldDef extends Extensible {
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    @HandbookDoc("fields/world/reactionEffects")
     public static class ReactionEffectsDef extends Extensible {
         private Map<String, Boolean> flags = new LinkedHashMap<>();
         private List<String> facts = new ArrayList<>();
@@ -192,6 +205,7 @@ public class WorldDef extends Extensible {
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    @HandbookDoc("fields/world/reaction")
     public static class ReactionDef extends Extensible {
         private String id;
         private boolean once = true;
@@ -202,6 +216,7 @@ public class WorldDef extends Extensible {
     @Data
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
+    @HandbookDoc("fields/world/docs")
     public static class Docs extends Extensible {
         private String world;
         private Map<String, String> regions = new LinkedHashMap<>();

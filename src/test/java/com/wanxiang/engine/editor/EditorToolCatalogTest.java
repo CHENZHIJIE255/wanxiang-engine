@@ -26,18 +26,21 @@ class EditorToolCatalogTest {
     @Test
     void specsExposeSchemasAndConvertToOpenAiToolsRequest() throws Exception {
         List<ToolSpecification> dry = EditorToolCatalog.specs(false);
-        assertEquals(21, dry.size());
+        assertEquals(25, dry.size());
         assertTrue(dry.stream().noneMatch(t -> "web_search".equals(t.name())));
-        for (String name : List.of("search_draft", "read_json", "patch_json", "patch_files", "outline",
+        for (String name : List.of("engine_index", "engine_search", "engine_doc", "describe_field",
+                "search_draft", "read_json", "patch_json", "patch_files", "outline",
                 "draft_index", "rename_file", "delete_files", "revert_file", "draft_diff", "clone_character")) {
             assertTrue(dry.stream().anyMatch(t -> name.equals(t.name())), "missing tool spec: " + name);
         }
         assertTrue(EditorToolCatalog.promptTools(false).contains("write_files"));
         assertTrue(EditorToolCatalog.promptTools(false).contains("search_draft"));
+        assertTrue(EditorToolCatalog.promptTools(false).contains("engine_index"));
+        assertTrue(EditorToolCatalog.promptTools(false).contains("describe_field"));
         assertFalse(EditorToolCatalog.promptTools(false).contains("web_search"));
 
         List<ToolSpecification> web = EditorToolCatalog.specs(true);
-        assertEquals(23, web.size());
+        assertEquals(27, web.size());
         assertTrue(web.stream().anyMatch(t -> "web_search".equals(t.name())));
         assertTrue(web.stream().anyMatch(t -> "fetch_url".equals(t.name())));
         assertTrue(EditorToolCatalog.promptTools(true).contains("fetch_url"));
@@ -71,7 +74,7 @@ class EditorToolCatalogTest {
             assertFalse(root.has("response_format"), "tools request must not force json_object response_format");
             JsonNode tools = root.path("tools");
             assertTrue(tools.isArray(), requestBody.get());
-            assertEquals(23, tools.size());
+            assertEquals(27, tools.size());
             JsonNode writeFiles = null;
             for (JsonNode tool : tools) {
                 if ("write_files".equals(tool.path("function").path("name").asText())) writeFiles = tool;

@@ -22,7 +22,7 @@ public final class EditorSystemPromptBuilder {
         String languageName = ResourceMessages.get("common", locale, "language.display");
         String protocolKey = nativeTools ? "prompt.protocol.native" : "prompt.protocol.json";
         String protocol = ResourceMessages.get("editor", locale, protocolKey);
-        String toolNames = "list_files, read_file, write_files, write_file, patch_file, delete_file, validate_scenario, update_plan, ask_user, read_reference"
+        String toolNames = "engine_index, engine_search, engine_doc, describe_field, list_files, read_file, write_files, write_file, patch_file, delete_file, validate_scenario, update_plan, ask_user, read_reference"
                 + (webSearchEnabled ? ", web_search, fetch_url" : "");
         String tools = nativeTools
                 ? ResourceMessages.format("editor", locale, "prompt.tools.native", Map.of("tools", toolNames))

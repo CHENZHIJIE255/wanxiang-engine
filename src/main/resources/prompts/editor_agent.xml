@@ -4,11 +4,7 @@
 
 {{include:editor/zh-CN/10-workflow}}
 
-{{include:editor/zh-CN/20-contract-world}}
-
-{{include:editor/zh-CN/30-contract-characters}}
-
-{{include:editor/zh-CN/40-contract-arcs}}
+{{include:editor/zh-CN/20-consequences}}
 
 {{include:editor/zh-CN/50-validation}}
 ]]></locale>
@@ -16,11 +12,7 @@
 
 {{include:editor/10-workflow}}
 
-{{include:editor/20-contract-world}}
-
-{{include:editor/30-contract-characters}}
-
-{{include:editor/40-contract-arcs}}
+{{include:editor/20-consequences}}
 
 {{include:editor/50-validation}}
 ]]></locale>

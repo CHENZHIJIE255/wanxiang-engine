@@ -140,22 +140,30 @@ class PromptOrganizationTest {
     }
 
     @Test
-    void editorPromptIsComposedFromFragmentsAndKnowsTimedAnchors() {
+    void editorPromptIsCompactAndDelegatesFieldContractsToHandbook() {
         String editor = PromptComposer.composeResource("prompts/editor_agent.txt");
         assertFalse(editor.contains("{{include:"));
-        for (String required : List.of("WANXIANG_EDITOR_AGENT", "STAGE GATES", "SCENARIO PACKAGE CONTRACT",
-                "VALIDATION RULES", "anchors", "minute", "witnessedBy", "scheduled_events",
-                "Runtime-only", "commonKnowledge", "relations.jsonl")) {
+        for (String required : List.of("WANXIANG_EDITOR_AGENT", "STAGE GATES", "RUNTIME CONSEQUENCES",
+                "VALIDATION AND SAFETY", "engine_index", "engine_search", "engine_doc", "describe_field",
+                "extra", "scheduled_events", "commonKnowledge", "relations.jsonl",
+                "evidenceAll", "advanceAnyKeywords", "failOutcome", "witnessedBy")) {
             assertTrue(editor.contains(required), "editor prompt missing: " + required);
         }
         String editorZh = PromptComposer.composePrompt("editor_agent", "zh-CN");
         assertFalse(editorZh.contains("{{include:"));
-        assertTrue(editor.length() <= 21500, "editor en prompt too large: " + editor.length());
-        assertTrue(editorZh.length() <= 13200, "editor zh prompt too large: " + editorZh.length());
-        for (String required : List.of("WANXIANG_EDITOR_AGENT", "阶段门禁", "剧本包契约", "校验规则",
-                "anchors", "minute", "witnessedBy", "scheduled_events", "commonKnowledge",
-                "relations.jsonl", "knownBy", "worldview", "failOutcome")) {
+        assertTrue(editor.length() <= 7800, "editor en prompt too large: " + editor.length());
+        assertTrue(editorZh.length() <= 4200, "editor zh prompt too large: " + editorZh.length());
+        for (String required : List.of("WANXIANG_EDITOR_AGENT", "阶段门禁", "运行时后果", "校验与安全",
+                "engine_index", "engine_search", "engine_doc", "describe_field", "extra",
+                "scheduled_events", "commonKnowledge", "relations.jsonl", "knownBy", "failOutcome")) {
             assertTrue(editorZh.contains(required), "zh editor prompt missing: " + required);
+        }
+        // 详细字段契约迁到引擎百科（不再常驻提示词）
+        com.wanxiang.engine.handbook.EngineHandbook handbook = com.wanxiang.engine.handbook.EngineHandbook.load();
+        for (String id : List.of("fields.world.anchor.witnessedBy", "fields.world.anchor.minute",
+                "fields.character.secretData.secrets", "fields.arc.endingRule.evidenceAll",
+                "fields.scenario.promptExtras.character_agent", "errors.unknown_field")) {
+            assertTrue(handbook.byId(id).isPresent(), "handbook missing shifted contract entry: " + id);
         }
     }
 

@@ -1,5 +1,6 @@
 package com.wanxiang.engine.scenario;
 
+import com.wanxiang.engine.handbook.HandbookDoc;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -15,6 +16,7 @@ import java.util.Map;
 @Data
 @NoArgsConstructor
 @JsonIgnoreProperties(ignoreUnknown = true)
+@HandbookDoc("fields/template")
 public class TemplateDef extends Extensible {
     private String id;
     private String name;
@@ -24,6 +26,7 @@ public class TemplateDef extends Extensible {
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    @HandbookDoc("fields/template/data")
     public static class TemplateData extends Extensible {
         private boolean transientBase;
         @JsonProperty("default")
@@ -42,6 +45,7 @@ public class TemplateDef extends Extensible {
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    @HandbookDoc("fields/template/worldview")
     public static class WorldviewDef extends Extensible {
         private String text;
         private Double certainty;

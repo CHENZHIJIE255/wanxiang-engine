@@ -1,5 +1,6 @@
 package com.wanxiang.engine.scenario;
 
+import com.wanxiang.engine.handbook.HandbookDoc;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -13,6 +14,7 @@ import java.util.List;
 @Data
 @NoArgsConstructor
 @JsonIgnoreProperties(ignoreUnknown = true)
+@HandbookDoc("fields/arc")
 public class ArcDef extends Extensible {
     private String id;
     private String kind = "SIDEQUEST";
@@ -30,6 +32,7 @@ public class ArcDef extends Extensible {
     @Data
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
+    @HandbookDoc("fields/arc/node")
     public static class NodeDef extends Extensible {
         private String id;
         private int ord;
@@ -44,6 +47,7 @@ public class ArcDef extends Extensible {
     @Data
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
+    @HandbookDoc("fields/arc/option")
     public static class OptionDef extends Extensible {
         private String kind = "talk";
         private String text;
@@ -52,6 +56,7 @@ public class ArcDef extends Extensible {
     @Data
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
+    @HandbookDoc("fields/arc/clue")
     public static class ClueDef extends Extensible {
         private String id;
         private String nodeId;
@@ -62,6 +67,7 @@ public class ArcDef extends Extensible {
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    @HandbookDoc("fields/arc/ending")
     public static class EndingDef extends Extensible {
         private String id;
         private String cond;
@@ -75,6 +81,7 @@ public class ArcDef extends Extensible {
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    @HandbookDoc("fields/arc/endingRule")
     public static class EndingRuleDef extends Extensible {
         private String flag;
         private Boolean equals;
@@ -91,6 +98,7 @@ public class ArcDef extends Extensible {
     @Data
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
+    @HandbookDoc("fields/arc/threat")
     public static class ThreatDef extends Extensible {
         private String name;
         private List<Object> steps = new ArrayList<>();

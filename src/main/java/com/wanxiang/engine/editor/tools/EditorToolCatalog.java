@@ -25,6 +25,50 @@ public final class EditorToolCatalog {
     public static List<ToolSpecification> specs(boolean webEnabled) {
         List<ToolSpecification> specs = new ArrayList<>();
         specs.add(ToolSpecification.builder()
+                .name("engine_index")
+                .description("Browse the read-only engine handbook: list entries by category or keyword query. Use it to discover field contracts, runtime consequences, cross-field constraints, pipeline behavior and validation error fixes before editing.")
+                .parameters(JsonObjectSchema.builder()
+                        .addStringProperty("category", "Optional category: concept, pipeline, secret, rule, constraint, field, error")
+                        .addStringProperty("query", "Optional keyword filter")
+                        .addStringProperty("audience", "Optional audience filter: editor, author, runtime")
+                        .addIntegerProperty("limit", "Maximum entries to list (1-300, default 80)")
+                        .additionalProperties(false)
+                        .build())
+                .build());
+        specs.add(ToolSpecification.builder()
+                .name("engine_search")
+                .description("Search the read-only engine handbook by keywords (field name, error code, runtime concept). Returns ranked entry ids with summaries; follow up with engine_doc for full details.")
+                .parameters(JsonObjectSchema.builder()
+                        .addStringProperty("query", "Keywords, field name or error code to search for")
+                        .addStringProperty("category", "Optional category: concept, pipeline, secret, rule, constraint, field, error")
+                        .addStringProperty("audience", "Optional audience filter: editor, author, runtime")
+                        .addIntegerProperty("limit", "Maximum hits (1-40, default 10)")
+                        .required("query")
+                        .additionalProperties(false)
+                        .build())
+                .build());
+        specs.add(ToolSpecification.builder()
+                .name("engine_doc")
+                .description("Read one full engine handbook entry by stable id (e.g. fields.world.fact.lockedUntil, errors.unknown_field, pipeline.turn). Error codes are accepted as errors.<code> or bare code. Read-only; does not modify the draft.")
+                .parameters(JsonObjectSchema.builder()
+                        .addStringProperty("id", "Stable handbook entry id, field id, or error code")
+                        .addStringProperty("locale", "Optional output language (defaults to draft language)")
+                        .required("id")
+                        .additionalProperties(false)
+                        .build())
+                .build());
+        specs.add(ToolSpecification.builder()
+                .name("describe_field")
+                .description("Explain a scenario schema field: owner, scope, write stage, type, required, limits, runtime consequences, related entries and validation errors. Accepts a full path (world.fact.lockedUntil) or a field name (lockedUntil); ambiguous names list candidates.")
+                .parameters(JsonObjectSchema.builder()
+                        .addStringProperty("field", "Field path or name, e.g. scenario.entry.location, lockedUntil, world.facts")
+                        .addStringProperty("owner", "Optional owner prefix to disambiguate, e.g. scenario, world.fact, character.secret.data")
+                        .addStringProperty("locale", "Optional output language (defaults to draft language)")
+                        .required("field")
+                        .additionalProperties(false)
+                        .build())
+                .build());
+        specs.add(ToolSpecification.builder()
                 .name("list_files")
                 .description("List draft files with sizes and top-level JSON ids. Supports optional dir prefix and glob filter.")
                 .parameters(JsonObjectSchema.builder()
@@ -315,6 +359,10 @@ public final class EditorToolCatalog {
 
     public static String promptTools(boolean webEnabled) {
         StringBuilder sb = new StringBuilder("TOOLS:\n");
+        sb.append("- engine_index {\"category\":\"field\",\"query\":\"secret\"} : browse the read-only engine handbook (categories: concept, pipeline, secret, rule, constraint, field, error)\n");
+        sb.append("- engine_search {\"query\":\"lockedUntil evidenceAll\",\"category\":\"field\"} : search handbook for field contracts, runtime consequences and validation error fixes\n");
+        sb.append("- engine_doc {\"id\":\"fields.world.fact.lockedUntil\"} : read one full handbook entry (error codes also accepted as errors.<code> or bare code)\n");
+        sb.append("- describe_field {\"field\":\"lockedUntil\"} or {\"owner\":\"scenario\",\"field\":\"playerId\"} : explain a field's schema, limits, consequences and related errors\n");
         sb.append("- list_files {\"dir\":\"arcs\",\"glob\":\"**/*.json\"} : list draft files with sizes and top-level ids (filters optional)\n");
         sb.append("- search_draft {\"pattern\":\"c_hero\",\"glob\":\"arcs/**/*.json\",\"contextLines\":1,\"maxMatches\":50} : cross-file substring/regex search returning file:line; use this instead of reading whole files\n");
         sb.append("- read_file {\"file\":\"scenario.json\",\"startLine\":1,\"endLine\":200,\"maxLines\":200,\"maxBytes\":20000} : read a text file (line range/head/tail/budget optional; always read before editing an unseen file)\n");

@@ -1,5 +1,6 @@
 package com.wanxiang.engine.scenario;
 
+import com.wanxiang.engine.handbook.HandbookDoc;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Data;
@@ -18,6 +19,7 @@ public final class CharacterDef {
     @Data
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
+    @HandbookDoc("fields/character/public")
     public static class PublicFile extends Extensible {
         private String id;
         private String name;
@@ -32,6 +34,7 @@ public final class CharacterDef {
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    @HandbookDoc("fields/character/publicData")
     public static class PublicData extends Extensible {
         private String role;
         /** 可选：公开的常驻/所在地区 id（必须引用 world.regions 中的地区） */
@@ -48,6 +51,7 @@ public final class CharacterDef {
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    @HandbookDoc("fields/character/cover")
     public static class Cover extends Extensible {
         private String name;
         private String job;
@@ -59,6 +63,7 @@ public final class CharacterDef {
     @Data
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
+    @HandbookDoc("fields/character/secret")
     public static class SecretFile extends Extensible {
         private String id;
         private String trueName;
@@ -71,6 +76,7 @@ public final class CharacterDef {
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    @HandbookDoc("fields/character/secretData")
     public static class SecretData extends Extensible {
         /** 可选：GM 真相中的角色所在地区 id（未识破角色的隐藏位置；优先于 public.data.regionId） */
         private String regionId;
@@ -89,6 +95,7 @@ public final class CharacterDef {
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    @HandbookDoc("fields/character/item")
     public static class ItemDef extends Extensible {
         private String id;
         private String name;
@@ -101,6 +108,7 @@ public final class CharacterDef {
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    @HandbookDoc("fields/character/motive")
     public static class MotiveDef extends Extensible {
         private String text;
         private Double weight;
@@ -111,6 +119,7 @@ public final class CharacterDef {
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    @HandbookDoc("fields/character/motives")
     public static class MotivesDef extends Extensible {
         private MotiveDef ultimate;
         private MotiveDef arc;
@@ -121,6 +130,7 @@ public final class CharacterDef {
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    @HandbookDoc("fields/character/agenda")
     public static class AgendaDef extends Extensible {
         private String title;
         private Double hoursPerStep;
@@ -132,6 +142,7 @@ public final class CharacterDef {
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    @HandbookDoc("fields/character/secretEntry")
     public static class SecretDef extends Extensible {
         private String id;
         private String text;
@@ -143,6 +154,7 @@ public final class CharacterDef {
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    @HandbookDoc("fields/character/belief")
     public static class BeliefDef extends Extensible {
         private String text;
         private String layer = "CURRENT";
@@ -156,6 +168,7 @@ public final class CharacterDef {
     @Data
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
+    @HandbookDoc("fields/character/relation")
     public static class RelationLine extends Extensible {
         private String source;
         private String observer;

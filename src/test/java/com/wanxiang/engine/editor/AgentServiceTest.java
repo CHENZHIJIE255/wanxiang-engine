@@ -240,13 +240,19 @@ class AgentServiceTest {
         String system = llm.systemPrompts.get(0);
         assertTrue(system.contains("STAGE GATES"));
         assertTrue(system.contains("write_files"));
-        assertTrue(system.contains("Never leave data.secrets empty"));
-        // 提示词必须覆盖完整剧本包契约，避免 AI 漏字段
-        for (String required : List.of("commonKnowledge", "anchors", "reactions", "promptExtras",
-                "templates/<file>.json", "evidenceAll", "advanceAnyKeywords", "failOutcome",
-                "relations.jsonl", "knownBy", "worldview", "lockedUntil", "docs.items",
-                "minute", "witnessedBy", "scheduled_events", "Runtime-only")) {
-            assertTrue(system.contains(required), "system prompt missing schema detail: " + required);
+        assertTrue(system.contains("data.secrets never empty"));
+        assertTrue(system.contains("engine_doc"));
+        assertTrue(system.contains("describe_field"));
+        // 常驻提示词保留因果与硬规则，详细字段契约交给引擎百科按需查询
+        for (String required : List.of("commonKnowledge", "reactions", "evidenceAll", "advanceAnyKeywords",
+                "failOutcome", "relations.jsonl", "knownBy", "lockedUntil", "scheduled_events", "extra")) {
+            assertTrue(system.contains(required), "system prompt missing core consequence: " + required);
+        }
+        com.wanxiang.engine.handbook.EngineHandbook handbook = com.wanxiang.engine.handbook.EngineHandbook.load();
+        for (String id : List.of("fields.world.anchor.witnessedBy", "fields.world.anchor.minute",
+                "fields.world.docs.items", "fields.template.data.worldview",
+                "fields.scenario.promptExtras.facts")) {
+            assertTrue(handbook.byId(id).isPresent(), "handbook missing schema entry: " + id);
         }
         assertTrue(llm.userPrompts.get(0).contains("world/overview.md") || llm.userPrompts.get(0).contains("[FILES]"));
         assertTrue(Files.exists(paths.draftDir(draftId).resolve(".agent/sessions/" + sid + ".json")));
@@ -264,7 +270,8 @@ class AgentServiceTest {
         String system = llm.systemPrompts.get(0);
         assertTrue(system.contains("WANXIANG_EDITOR_AGENT"));
         assertTrue(system.contains("阶段门禁"));
-        assertTrue(system.contains("剧本包契约"));
+        assertTrue(system.contains("运行时后果"));
+        assertTrue(system.contains("engine_doc"));
         assertTrue(system.contains("简体中文 (zh-CN)"));
         assertFalse(system.contains("STAGE GATES"), "zh draft should use zh editor prompt");
     }

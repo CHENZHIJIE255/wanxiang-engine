@@ -446,11 +446,13 @@ public class DraftMentionService {
                     .append(", warnings=").append(res.getWarningCount()).append("\n");
             for (ValidationIssue i : res.getErrors()) {
                 sb.append("- ERROR [").append(i.code()).append("] ").append(i.path())
-                        .append(i.field().isBlank() ? "" : " · " + i.field()).append(": ").append(i.message()).append("\n");
+                        .append(i.field().isBlank() ? "" : " · " + i.field()).append(": ").append(i.message())
+                        .append(" (engine_doc: errors.").append(i.code()).append(")\n");
             }
             for (ValidationIssue i : res.getWarnings()) {
                 sb.append("- WARN [").append(i.code()).append("] ").append(i.path())
-                        .append(i.field().isBlank() ? "" : " · " + i.field()).append(": ").append(i.message()).append("\n");
+                        .append(i.field().isBlank() ? "" : " · " + i.field()).append(": ").append(i.message())
+                        .append(" (engine_doc: errors.").append(i.code()).append(")\n");
             }
             return sb.toString();
         } catch (Exception e) {

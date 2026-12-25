@@ -1,5 +1,6 @@
 package com.wanxiang.engine.scenario;
 
+import com.wanxiang.engine.handbook.HandbookDoc;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -14,6 +15,7 @@ import java.util.Map;
  * - 固定字段之外的作者数据统一放在 JSON 固定位置 "extra" 对象中，引擎不解释其内容；
  * - 其他任意位置的未知字段只收集用于校验报 unknown_field，不再序列化/透传进运行时。
  */
+@HandbookDoc("fields/extensible")
 public abstract class Extensible {
 
     /** 作者扩展区（固定位置 extra）；内容按原样保留，引擎不解释。 */

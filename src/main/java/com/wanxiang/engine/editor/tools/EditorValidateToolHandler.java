@@ -3,6 +3,8 @@ package com.wanxiang.engine.editor.tools;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.editor.draft.DraftService;
 import com.wanxiang.engine.editor.protocol.ToolOutcome;
+import com.wanxiang.engine.handbook.EngineHandbook;
+import com.wanxiang.engine.handbook.HandbookEntry;
 import com.wanxiang.engine.scenario.ValidationIssue;
 import com.wanxiang.engine.scenario.ValidationResult;
 
@@ -19,10 +21,16 @@ final class EditorValidateToolHandler {
 
     private final DraftService draftService;
     private final ObjectMapper om;
+    private final EngineHandbook handbook;
 
     EditorValidateToolHandler(DraftService draftService, ObjectMapper om) {
+        this(draftService, om, EngineHandbook.getInstance());
+    }
+
+    EditorValidateToolHandler(DraftService draftService, ObjectMapper om, EngineHandbook handbook) {
         this.draftService = draftService;
         this.om = om;
+        this.handbook = handbook == null ? EngineHandbook.getInstance() : handbook;
     }
 
     ToolOutcome toolValidate(String draftId, Map<String, Object> args) {
@@ -76,15 +84,17 @@ final class EditorValidateToolHandler {
         if (errors.size() > maxErrors) {
             out.put("note", "Error list truncated; use scope to focus or fix listed issues and validate again.");
         }
+        if (!errors.isEmpty() || !warnings.isEmpty()) {
+            out.put("handbookHint", "Each issue includes handbook/relatedDocs ids; call engine_doc with the handbook id (e.g. errors.<code>) for meaning and fix.");
+        }
         return ToolOutcome.ok(EditorToolSupport.toJsonSafe(om, out));
     }
 
 
     private static final Set<String> BLOCKING_WARNING_CODES = Set.of(
             "character_secrets_missing", "arc_endings_missing", "arc_threats_missing",
-            "arc_nodes_missing", "arc_clues_missing", "world_common_knowledge_missing",
             "faction_common_knowledge_missing", "region_common_knowledge_missing",
-            "world_docs_missing", "templates_missing");
+            "world_doc_missing");
 
     private static String warningLevel(String code) {
         return code != null && BLOCKING_WARNING_CODES.contains(code) ? "blocking" : "advisory";
@@ -134,6 +144,13 @@ final class EditorValidateToolHandler {
             }
             if (level != null) m.put("level", level);
             m.put("message", issue.message());
+            HandbookEntry entry = handbook.forErrorCode(issue.code()).orElse(null);
+            if (entry != null) {
+                m.put("handbook", entry.id());
+                if (!entry.related().isEmpty()) {
+                    m.put("relatedDocs", entry.related().subList(0, Math.min(4, entry.related().size())));
+                }
+            }
             out.add(m);
         }
         return out;
