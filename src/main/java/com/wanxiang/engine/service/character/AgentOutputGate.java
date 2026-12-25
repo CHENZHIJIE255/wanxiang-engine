@@ -9,10 +9,14 @@ import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.secret.SecretClaimService;
 import com.wanxiang.engine.domain.secret.SecretMatcher;
+import com.wanxiang.engine.domain.agent.AgentContribution;
+import com.wanxiang.engine.domain.agent.AgentPrivateMessage;
+import com.wanxiang.engine.domain.agent.AgentRelation;
+import com.wanxiang.engine.domain.agent.GoalUpdate;
+import com.wanxiang.engine.domain.agent.InfluenceProposal;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -40,18 +44,18 @@ public class AgentOutputGate {
     private final SecretClaimService secretClaimService;
     private final PrivateMessageService privateMessageService;
 
-    private record PendingAgent(CharacterAgentService.AgentContribution contribution, ActorView actor,
-                                Set<String> exposedNow, List<Map<String, Object>> relations,
-                                Set<String> learnedNow, List<Map<String, Object>> proposals,
-                                List<Map<String, Object>> goalUpdates,
-                                List<Map<String, Object>> privateMessages) {}
+    private record PendingAgent(AgentContribution contribution, ActorView actor,
+                                Set<String> exposedNow, List<AgentRelation> relations,
+                                Set<String> learnedNow, List<InfluenceProposal> proposals,
+                                List<GoalUpdate> goalUpdates,
+                                List<AgentPrivateMessage> privateMessages) {}
 
-    public List<CharacterAgentService.AgentContribution> validate(SaveState st,
-                                                                  List<CharacterAgentService.AgentContribution> parsed,
+    public List<AgentContribution> validate(SaveState st,
+                                                                  List<AgentContribution> parsed,
                                                                   JsonNode baseFacts, String playerInput) {
         List<PendingAgent> pending = new ArrayList<>();
         if (parsed != null) {
-            for (CharacterAgentService.AgentContribution c : parsed) {
+            for (AgentContribution c : parsed) {
                 ActorView actor = actorReader.find(c.actorId()).orElse(null);
                 if (actor == null) continue;
                 boolean hearsPlayer = KnowledgeService.perceivesPlayerActionFullyView(actor, st.getPlayerId(), baseFacts);
@@ -60,17 +64,17 @@ public class AgentOutputGate {
                 String ownText = nullToEmpty(c.speech()) + " " + nullToEmpty(c.action());
                 String claimFreeBase = (factsOnly + " " + ownText).trim();
                 Set<String> exposedNow = exposedSecretIds(st, actor, observerBase);
-                List<Map<String, Object>> rels = validateRelations(st, c.actorId(), c.relations(),
+                List<AgentRelation> rels = validateRelations(st, c.actorId(), c.relations(),
                         (observerBase + " " + ownText).trim(), observerBase, claimFreeBase);
                 Set<String> learnedNow = learnedSecretIds(rels);
-                List<Map<String, Object>> proposals = validateProposals(st, actor, c.influenceProposals());
-                List<Map<String, Object>> goalUpdates = characterGoalService.sanitizeGoalUpdatesView(st, actor, c.goalUpdates());
-                List<Map<String, Object>> privateMessages = validatePrivateMessages(st, actor, c.privateMessages());
+                List<InfluenceProposal> proposals = validateProposals(st, actor, c.influenceProposals());
+                List<GoalUpdate> goalUpdates = characterGoalService.sanitizeGoalUpdatesView(st, actor, c.goalUpdates());
+                List<AgentPrivateMessage> privateMessages = validatePrivateMessages(st, actor, c.privateMessages());
                 pending.add(new PendingAgent(c, actor, exposedNow, rels, learnedNow, proposals, goalUpdates, privateMessages));
             }
         }
 
-        List<CharacterAgentService.AgentContribution> accepted = new ArrayList<>();
+        List<AgentContribution> accepted = new ArrayList<>();
         Set<String> temporaryCitable = new LinkedHashSet<>();
         while (!pending.isEmpty()) {
             boolean progressed = false;
@@ -84,8 +88,8 @@ public class AgentOutputGate {
                 if (!leaks.isEmpty()) continue;
                 it.remove();
                 progressed = true;
-                CharacterAgentService.AgentContribution c = p.contribution();
-                accepted.add(new CharacterAgentService.AgentContribution(c.actorId(), c.actorName(), c.speech(), c.action(),
+                AgentContribution c = p.contribution();
+                accepted.add(new AgentContribution(c.actorId(), c.actorName(), c.speech(), c.action(),
                         c.intent(), c.emotion(), c.memoryNote(), p.relations(), c.agendaAdvance(),
                         new ArrayList<>(authorizedNow), p.proposals(), p.goalUpdates(), p.privateMessages()));
                 Set<String> publicSecrets = SecretMatcher.matchedSecretIds(
@@ -139,65 +143,69 @@ public class AgentOutputGate {
         return sb.toString().trim();
     }
 
-    private Set<String> learnedSecretIds(List<Map<String, Object>> relations) {
+    private Set<String> learnedSecretIds(List<AgentRelation> relations) {
         Set<String> out = new LinkedHashSet<>();
         if (relations == null) return out;
-        for (Map<String, Object> r : relations) {
-            if ("learned_secret".equals(String.valueOf(r.get("topic"))) && r.get("secretId") != null) {
-                out.add(String.valueOf(r.get("secretId")));
+        for (AgentRelation r : relations) {
+            if (r != null && "learned_secret".equals(str(r.topic())) && r.secretId() != null && !r.secretId().isBlank()) {
+                out.add(r.secretId());
             }
         }
         return out;
     }
 
-    private String checkText(CharacterAgentService.AgentContribution c) {
+    private String checkText(AgentContribution c) {
         StringBuilder sb = new StringBuilder(String.join("\n", nullToEmpty(c.speech()), nullToEmpty(c.action()),
                 nullToEmpty(c.intent()), nullToEmpty(c.memoryNote())));
         if (c.influenceProposals() != null) {
-            for (Map<String, Object> p : c.influenceProposals()) {
+            for (InfluenceProposal p : c.influenceProposals()) {
                 if (p == null) continue;
-                sb.append("\n").append(nullToEmpty(str(p.get("topic"))))
-                        .append(" ").append(nullToEmpty(str(p.get("argument"))))
-                        .append(" ").append(nullToEmpty(str(p.get("offer"))))
-                        .append(" ").append(nullToEmpty(str(p.get("suggestedGoal"))));
-                if (p.get("suggestedSteps") instanceof List<?> steps) {
-                    for (Object s : steps) sb.append(" ").append(s == null ? "" : String.valueOf(s));
+                sb.append("\n").append(nullToEmpty(p.topic()))
+                        .append(" ").append(nullToEmpty(p.argument()))
+                        .append(" ").append(nullToEmpty(p.offer()))
+                        .append(" ").append(nullToEmpty(p.suggestedGoal()));
+                if (p.suggestedSteps() != null) {
+                    for (String s : p.suggestedSteps()) sb.append(" ").append(s == null ? "" : s);
                 }
             }
         }
         if (c.goalUpdates() != null) {
-            for (Map<String, Object> u : c.goalUpdates()) {
+            for (GoalUpdate u : c.goalUpdates()) {
                 if (u == null) continue;
-                sb.append("\n").append(nullToEmpty(str(u.get("newGoal"))))
-                        .append(" ").append(nullToEmpty(str(u.get("condition"))))
-                        .append(" ").append(nullToEmpty(str(u.get("reason"))));
-                if (u.get("steps") instanceof List<?> steps) {
-                    for (Object s : steps) sb.append(" ").append(s == null ? "" : String.valueOf(s));
+                sb.append("\n").append(nullToEmpty(u.newGoal()))
+                        .append(" ").append(nullToEmpty(u.condition()))
+                        .append(" ").append(nullToEmpty(u.reason()));
+                if (u.steps() != null) {
+                    for (String s : u.steps()) sb.append(" ").append(s == null ? "" : s);
                 }
             }
         }
         if (c.privateMessages() != null) {
-            for (Map<String, Object> pm : c.privateMessages()) {
+            for (AgentPrivateMessage pm : c.privateMessages()) {
                 if (pm == null) continue;
-                sb.append("\n").append(nullToEmpty(str(pm.get("text"))));
+                sb.append("\n").append(nullToEmpty(pm.text()));
             }
         }
         return sb.toString();
     }
 
-    private List<Map<String, Object>> validateProposals(SaveState st, ActorView actor, List<Map<String, Object>> raw) {
-        List<Map<String, Object>> safe = characterGoalService.sanitizeProposalsView(st, actor, raw);
-        List<Map<String, Object>> out = new ArrayList<>();
-        for (Map<String, Object> p : safe) {
-            Object toId = p.get("targetId");
-            ActorView target = toId == null ? null : actorReader.find(String.valueOf(toId)).orElse(null);
+    private List<InfluenceProposal> validateProposals(SaveState st, ActorView actor,
+                                                                            List<InfluenceProposal> raw) {
+        List<InfluenceProposal> safe = characterGoalService.sanitizeProposalsView(st, actor, raw);
+        List<InfluenceProposal> out = new ArrayList<>();
+        for (InfluenceProposal p : safe) {
+            if (p == null) continue;
+            String toId = str(p.targetId());
+            ActorView target = toId.isBlank() ? null : actorReader.find(toId).orElse(null);
             if (target == null) continue;
             StringBuilder text = new StringBuilder();
-            for (String key : List.of("topic", "argument", "offer", "suggestedGoal", "evidence")) {
-                if (p.get(key) != null) text.append(' ').append(p.get(key));
-            }
-            if (p.get("suggestedSteps") instanceof List<?> steps) {
-                for (Object s : steps) text.append(' ').append(s);
+            text.append(' ').append(nullToEmpty(p.topic()))
+                    .append(' ').append(nullToEmpty(p.argument()))
+                    .append(' ').append(nullToEmpty(p.offer()))
+                    .append(' ').append(nullToEmpty(p.suggestedGoal()))
+                    .append(' ').append(nullToEmpty(p.evidence()));
+            if (p.suggestedSteps() != null) {
+                for (String s : p.suggestedSteps()) text.append(' ').append(s);
             }
             List<String> leaks = knowledgeValidator.checkPromptLeakView(st, target, text.toString());
             if (!leaks.isEmpty()) {
@@ -209,14 +217,16 @@ public class AgentOutputGate {
         return out;
     }
 
-    private List<Map<String, Object>> validatePrivateMessages(SaveState st, ActorView actor, List<Map<String, Object>> raw) {
-        List<Map<String, Object>> safe = privateMessageService.sanitizeMessagesView(st, actor, raw);
-        List<Map<String, Object>> out = new ArrayList<>();
-        for (Map<String, Object> m : safe) {
-            String toId = str(m.get("targetId"));
+    private List<AgentPrivateMessage> validatePrivateMessages(
+            SaveState st, ActorView actor, List<AgentPrivateMessage> raw) {
+        List<AgentPrivateMessage> safe = privateMessageService.sanitizeMessagesView(st, actor, raw);
+        List<AgentPrivateMessage> out = new ArrayList<>();
+        for (AgentPrivateMessage m : safe) {
+            if (m == null) continue;
+            String toId = str(m.targetId());
             ActorView target = toId.isBlank() ? null : actorReader.find(toId).orElse(null);
             if (target == null) continue;
-            List<String> leaks = knowledgeValidator.checkPromptLeakView(st, target, str(m.get("text")));
+            List<String> leaks = knowledgeValidator.checkPromptLeakView(st, target, nullToEmpty(m.text()));
             if (!leaks.isEmpty()) {
                 log.warn("拦截会向收件人泄露未授权秘密的私聊（{} -> {}）：{}", actor.id(), target.id(), String.join("；", leaks));
                 continue;
@@ -226,28 +236,31 @@ public class AgentOutputGate {
         return out;
     }
 
-    @SuppressWarnings("unchecked")
-    private List<Map<String, Object>> validateRelations(SaveState st, String observerId, List<Map<String, Object>> raw,
-                                                        String howEvidence, String learningEvidence, String claimFreeEvidence) {
-        List<Map<String, Object>> out = new ArrayList<>();
+    private List<AgentRelation> validateRelations(SaveState st, String observerId,
+                                                                        List<AgentRelation> raw,
+                                                                        String howEvidence, String learningEvidence,
+                                                                        String claimFreeEvidence) {
+        List<AgentRelation> out = new ArrayList<>();
         if (raw == null) return out;
         Set<String> authorized = knowledgeService.authorizedSecretIds(observerId, st);
-        for (Map<String, Object> r : raw) {
-            ActorView subject = actorReader.find(str(r.get("subjectRaw"))).orElse(null);
-            if (subject == null) subject = actorReader.find(str(r.get("subject"))).orElse(null);
+        for (AgentRelation r : raw) {
+            if (r == null) continue;
+            ActorView subject = actorReader.find(str(r.subjectRaw())).orElse(null);
+            if (subject == null) subject = actorReader.find(str(r.subject())).orElse(null);
             if (subject == null) {
-                log.warn("忽略无法解析对象的角色认知变化（{}）：{}", observerId, r.get("subjectRaw") != null ? r.get("subjectRaw") : r.get("subject"));
+                log.warn("忽略无法解析对象的角色认知变化（{}）：{}", observerId,
+                        r.subjectRaw() != null ? r.subjectRaw() : r.subject());
                 continue;
             }
             if (subject.id().equals(observerId)) continue;
-            String topic = str(r.get("topic"));
+            String topic = str(r.topic());
             if (topic.isBlank()) topic = "attitude";
             if (!CharacterAgentContract.TOPICS.contains(topic)) {
                 log.warn("忽略非法认知 topic（{}）：{}", observerId, topic);
                 continue;
             }
-            String how = str(r.get("how"));
-            String secretId = str(r.get("secretId"));
+            String how = str(r.how());
+            String secretId = str(r.secretId());
             if (topic.equals("learned_secret")) {
                 if (secretId.isBlank()) { log.warn("忽略缺少 secretId 的 learned_secret"); continue; }
                 // 如果该秘密只是被未授权指控（claim，未证实），不能仅凭该指控就把 learned_secret 记为已知；
@@ -269,46 +282,49 @@ public class AgentOutputGate {
                 log.warn("拦截缺少本回合证据支撑的认知变化（{}）：{}", observerId, how);
                 continue;
             }
-            String confidence = str(r.get("confidence"));
+            String confidence = str(r.confidence());
             if (!CharacterAgentContract.CONFIDENCES.contains(confidence)) confidence = "suspected";
             if (topic.equals("learned_secret")) confidence = "known";
-            boolean keyEvent = Boolean.TRUE.equals(r.get("keyEvent"))
+            boolean keyEvent = Boolean.TRUE.equals(r.keyEvent())
                     || topic.equals("reconcile") || topic.equals("conflict")
-                    || (r.get("importance") instanceof Number n && n.doubleValue() >= 0.8);
-            double importance = r.get("importance") instanceof Number n ? n.doubleValue() : (keyEvent ? 0.85 : 0.5);
-
-            Map<String, Object> e = new LinkedHashMap<>();
-            e.put("observer", observerId);
-            e.put("subject", subject.id());
-            e.put("topic", topic);
-            if (!str(r.get("from")).isBlank()) e.put("from", str(r.get("from")));
-            if (!str(r.get("to")).isBlank()) e.put("to", str(r.get("to")));
-            if (!str(r.get("attitude")).isBlank()) e.put("attitude", str(r.get("attitude")));
-            if (!str(r.get("knownAs")).isBlank()) {
-                e.put("knownAs", str(r.get("knownAs")));
-            } else if (knowledgeService.impressionFor(observerId, subject.id()) == null) {
-                e.put("knownAs", knowledgeService.displayNameForView(observerId, subject));
+                    || (r.importance() != null && r.importance() >= 0.8);
+            double importance = r.importance() != null ? r.importance() : (keyEvent ? 0.85 : 0.5);
+            String knownAs = str(r.knownAs());
+            if (knownAs.isBlank() && knowledgeService.impressionFor(observerId, subject.id()) == null) {
+                knownAs = knowledgeService.displayNameForView(observerId, subject);
             }
-            if (r.get("knowsIdentity") instanceof Boolean b) {
-                boolean knowsId = b;
+            Boolean knowsIdentity = null;
+            if (r.knowsIdentity() != null) {
+                boolean knowsId = r.knowsIdentity();
                 String trueName = String.valueOf(knowledgeService.secretInfoView(subject).getOrDefault("trueName", subject.name()));
                 String publicName = String.valueOf(knowledgeService.publicInfoView(subject).getOrDefault("publicName", subject.name()));
                 if (!trueName.equals(publicName) && !observerHasAnySecretOf(observerId, subject, authorized)) knowsId = false;
-                e.put("knowsIdentity", knowsId);
+                knowsIdentity = knowsId;
             }
+            List<String> knownSecretIds = null;
             if (topic.equals("learned_secret")) {
-                e.put("secretId", secretId);
-                e.put("knownSecretIds", List.of(secretId));
-            } else if (r.get("knownSecretIds") instanceof List<?> ids) {
+                knownSecretIds = List.of(secretId);
+            } else if (r.knownSecretIds() != null) {
                 List<String> valid = new ArrayList<>();
-                for (Object id : ids) if (id != null && authorized.contains(String.valueOf(id))) valid.add(String.valueOf(id));
-                if (!valid.isEmpty()) e.put("knownSecretIds", valid);
+                for (String id : r.knownSecretIds()) if (id != null && authorized.contains(id)) valid.add(id);
+                if (!valid.isEmpty()) knownSecretIds = valid;
             }
-            e.put("how", how);
-            e.put("confidence", confidence);
-            e.put("importance", importance);
-            e.put("keyEvent", keyEvent);
-            out.add(e);
+            out.add(new AgentRelation(
+                    observerId,
+                    null,
+                    subject.id(),
+                    topic,
+                    r.from(),
+                    r.to(),
+                    r.attitude(),
+                    knownAs,
+                    knowsIdentity,
+                    topic.equals("learned_secret") ? secretId : null,
+                    knownSecretIds,
+                    how,
+                    confidence,
+                    importance,
+                    keyEvent));
         }
         return out;
     }

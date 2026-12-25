@@ -2,6 +2,7 @@ package com.wanxiang.engine.service.secret;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.domain.actor.Actor;
+import com.wanxiang.engine.domain.secret.SecretExposure;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.read.ActorReader;
@@ -9,10 +10,10 @@ import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.scenario.ScenarioRuntimePaths;
 import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.store.FileStore;
+import com.wanxiang.engine.domain.secret.SecretAccessEntry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -36,7 +37,7 @@ public class SecretRuntimeFileWriter {
     private final ScenarioRuntimePaths runtimePaths;
     private final FileStore fileStore;
 
-    public void writeExposures(SaveState st, List<Map<String, Object>> exposures) {
+    public void writeExposures(SaveState st, List<SecretExposure> exposures) {
         if (st == null || exposures == null) return;
         try {
             Path dir = secretsDir();
@@ -45,23 +46,26 @@ public class SecretRuntimeFileWriter {
             doc.put("_generated", true);
             doc.put("turn", SaveStateData.of(st).turnNo() + 1);
             doc.put("time", PromptLabels.get("secret_runtime_writer.001") + st.getDay() + PromptLabels.get("secret_runtime_writer.002") + String.format("%02d:%02d", st.getHour(), st.getMinute()));
-            doc.put("exposures", exposures);
+            List<Map<String, Object>> storedExposures = new ArrayList<>();
+            for (SecretExposure exposure : exposures) if (exposure != null) storedExposures.add(exposure.toMap());
+            doc.put("exposures", storedExposures);
             fileStore.writeStringAtomic(dir.resolve("current-secrets.json"), om.writerWithDefaultPrettyPrinter().writeValueAsString(doc) + "\n");
 
             StringBuilder sb = new StringBuilder();
             sb.append(PromptLabels.get("secret_runtime_writer.003")).append(SaveStateData.of(st).turnNo() + 1).append(PromptLabels.get("secret_runtime_writer.004")).append(st.getDay()).append(PromptLabels.get("secret_runtime_writer.005"))
               .append(String.format("%02d:%02d", st.getHour(), st.getMinute())).append(PromptLabels.get("secret_runtime_writer.006"));
-            for (Map<String, Object> e : exposures) {
-                sb.append(PromptLabels.get("secret_runtime_writer.007")).append(e.get("secretId")).append("\n");
-                sb.append(PromptLabels.get("secret_runtime_writer.008")).append(e.get("secretText")).append("\n");
-                sb.append(PromptLabels.get("secret_runtime_writer.009")).append(e.get("keywords")).append("\n");
-                sb.append(PromptLabels.get("secret_runtime_writer.010")).append(displayNames(List.of(String.valueOf(e.get("revealedBy"))))).append("\n");
-                sb.append(PromptLabels.get("secret_runtime_writer.011")).append(e.get("sources")).append(PromptLabels.get("secret_runtime_writer.012")).append(e.get("matched")).append(PromptLabels.get("secret_runtime_writer.013"));
-                sb.append(PromptLabels.get("secret_runtime_writer.014")).append(displayNames(SecretStateStore.stringList(e.get("present")))).append("\n");
-                sb.append(PromptLabels.get("secret_runtime_writer.015")).append(displayNames(SecretStateStore.stringList(e.get("heardBy")))).append("\n");
-                List<String> notHeard = new ArrayList<>(SecretStateStore.stringList(e.get("present")));
-                notHeard.removeAll(SecretStateStore.stringList(e.get("heardBy")));
-                notHeard.remove(String.valueOf(e.get("revealedBy")));
+            for (SecretExposure e : exposures) {
+                if (e == null) continue;
+                sb.append(PromptLabels.get("secret_runtime_writer.007")).append(e.secretId()).append("\n");
+                sb.append(PromptLabels.get("secret_runtime_writer.008")).append(e.secretText()).append("\n");
+                sb.append(PromptLabels.get("secret_runtime_writer.009")).append(e.keywords()).append("\n");
+                sb.append(PromptLabels.get("secret_runtime_writer.010")).append(displayNames(List.of(e.revealedBy()))).append("\n");
+                sb.append(PromptLabels.get("secret_runtime_writer.011")).append(e.sources()).append(PromptLabels.get("secret_runtime_writer.012")).append(e.matched()).append(PromptLabels.get("secret_runtime_writer.013"));
+                sb.append(PromptLabels.get("secret_runtime_writer.014")).append(displayNames(e.present())).append("\n");
+                sb.append(PromptLabels.get("secret_runtime_writer.015")).append(displayNames(e.heardBy())).append("\n");
+                List<String> notHeard = new ArrayList<>(e.present());
+                notHeard.removeAll(e.heardBy());
+                notHeard.remove(e.revealedBy());
                 sb.append(PromptLabels.get("secret_runtime_writer.016")).append(displayNames(notHeard)).append("\n");
                 sb.append(PromptLabels.get("secret_runtime_writer.017"));
             }
@@ -94,15 +98,22 @@ public class SecretRuntimeFileWriter {
 
     public synchronized void appendAccessLog(SaveState st, Actor actor, List<String> secretIds) {
         if (st == null || actor == null) return;
+        appendAccessLog(new SecretAccessEntry(SaveStateData.of(st).turnNo() + 1,
+                st.getDay(), st.getHour(), st.getMinute(), actor.getId(), actor.getName(),
+                secretIds, "character_agent_prompt"));
+    }
+
+    public synchronized void appendAccessLog(SecretAccessEntry entry) {
+        if (entry == null) return;
         Map<String, Object> rec = new LinkedHashMap<>();
-        rec.put("turn", SaveStateData.of(st).turnNo() + 1);
-        rec.put("day", st.getDay());
-        rec.put("hour", st.getHour());
-        rec.put("minute", st.getMinute());
-        rec.put("actorId", actor.getId());
-        rec.put("actorName", actor.getName());
-        rec.put("secretIds", secretIds == null ? List.of() : secretIds);
-        rec.put("context", "character_agent_prompt");
+        rec.put("turn", entry.turn());
+        rec.put("day", entry.day());
+        rec.put("hour", entry.hour());
+        rec.put("minute", entry.minute());
+        rec.put("actorId", entry.actorId());
+        rec.put("actorName", entry.actorName());
+        rec.put("secretIds", entry.secretIds() == null ? List.of() : entry.secretIds());
+        rec.put("context", entry.context() == null ? "character_agent_prompt" : entry.context());
         try {
             Path dir = secretsDir();
             fileStore.createDirectories(dir);

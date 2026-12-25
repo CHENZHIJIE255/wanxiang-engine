@@ -680,7 +680,7 @@
 【硬性检查未通过，请重写叙事与选项并改正】
 ]]></text>
     <text id="turn_pipeline.032"><![CDATA[硬性检查重写成功]]></text>
-    <text id="turn_pipeline.033"><![CDATA[硬性检查重写结果无效或仍含未解锁信息，保留原叙事]]></text>
+    <text id="turn_pipeline.033"><![CDATA[硬性检查重写结果无效或仍含未解锁信息，阻断本回合]]></text>
     <text id="turn_pipeline.034"><![CDATA[硬性检查重写失败：{}]]></text>
     <text id="turn_pipeline.035"><![CDATA[审校未通过：{}]]></text>
     <text id="turn_pipeline.036"><![CDATA[

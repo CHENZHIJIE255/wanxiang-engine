@@ -14,7 +14,6 @@ import com.wanxiang.engine.service.scenario.ScenarioPromptService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -35,8 +34,9 @@ public class TurnSummaryService {
     public void summarizeIfNeeded(int turnNo) {
         if (turnNo <= 0 || turnNo % 10 != 0) return;
         try {
-            List<Event> evs = eventStore.findAllByOrderByDayDescHourDescMinuteDesc();
-            List<Event> recent = new ArrayList<>(evs.stream().limit(10).toList());
+            SaveState current = saveStateStore.find(TurnPipeline.SLOT).orElse(null);
+            String playerId = current == null ? null : current.getPlayerId();
+            List<Event> recent = new ArrayList<>(recentPlayerVisibleEvents(playerId));
             Collections.reverse(recent);
             StringBuilder in = new StringBuilder(PromptLabels.get("turn_pipeline.058"));
             for (Event e : recent) in.append("- ").append(e.getSummary()).append("\n");
@@ -57,5 +57,11 @@ public class TurnSummaryService {
         } catch (Exception e) {
             log.warn(PromptLabels.get("turn_pipeline.060"), e.getMessage());
         }
+    }
+
+    /** 摘要只使用玩家作为事件参与者/目击者的事件，按时间倒序直接查询最近 10 条，避免全表扫描。 */
+    List<Event> recentPlayerVisibleEvents(String playerId) {
+        if (playerId == null || playerId.isBlank()) return List.of();
+        return eventStore.findVisibleByActorIdOrderByTimeDesc(playerId, 10);
     }
 }

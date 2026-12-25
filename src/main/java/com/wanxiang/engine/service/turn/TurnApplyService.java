@@ -3,6 +3,7 @@ package com.wanxiang.engine.service.turn;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.domain.actor.Actor;
+import com.wanxiang.engine.domain.state.GameSessionState;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.ClockService;
 import com.wanxiang.engine.service.ScheduledEventService;
@@ -10,13 +11,12 @@ import com.wanxiang.engine.service.StallGuardService;
 import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.service.state.SaveStateSchema;
-import com.wanxiang.engine.service.character.CharacterAgentService;
 import com.wanxiang.engine.service.character.CharacterViewBuilder;
 import com.wanxiang.engine.service.prompt.PromptLabels;
+import com.wanxiang.engine.domain.agent.AgentContribution;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -42,17 +42,35 @@ public class TurnApplyService {
     private final StallGuardService stallGuardService;
     private final ObjectMapper om;
 
-    TurnApplied apply(String input, TurnDraft d) {
+    TurnApplied apply(TurnCommit commit) {
+        if (commit == null) throw new IllegalArgumentException("Turn commit is required");
         SaveState st = saveStateStore.find(TurnPipeline.SLOT).orElseThrow(() -> new IllegalStateException("No save found; start or import a scenario first"));
         SaveStateSchema.normalize(st);
         SaveStateData data = SaveStateData.of(st);
+        GameSessionState session = data.gameSession();
+        if (session.mode() != commit.mode()) {
+            throw new IllegalStateException("Game mode mismatch: commit=" + commit.mode() + ", save=" + session.mode());
+        }
+        if (session.modeEpoch() != commit.expectedModeEpoch()) {
+            throw new IllegalStateException("Stale loop commit: expectedModeEpoch=" + commit.expectedModeEpoch()
+                    + ", currentModeEpoch=" + session.modeEpoch());
+        }
+        if (!java.util.Objects.equals(session.activeLoopId(), commit.activeLoopId())) {
+            throw new IllegalStateException("Stale loop commit: activeLoopId mismatch");
+        }
+        if (data.turnNo() != commit.expectedTurnNo()) {
+            throw new IllegalStateException("Stale turn commit: expectedTurnNo=" + commit.expectedTurnNo()
+                    + ", currentTurnNo=" + data.turnNo());
+        }
         if (data.ending() != null) throw new IllegalStateException("The game has already ended");
+        String input = commit.input();
+        TurnDraft d = commit.draft();
         turnWorldApplier.sanitizeNpcStatus(st);
         data.clearTurnNotices();
         // 本回合在场/正在互动的角色：不在场名单里的角色才推进自己的幕后主线
         Set<String> engagedActorIds = new LinkedHashSet<>(characterViewBuilder.onSceneActorIds(st));
         if (d.agentContributions() != null) {
-            for (CharacterAgentService.AgentContribution c : d.agentContributions()) engagedActorIds.add(c.actorId());
+            for (AgentContribution c : d.agentContributions()) engagedActorIds.add(c.actorId());
         }
         JsonNode deltas = d.deltas();
         JsonNode facts = d.facts();

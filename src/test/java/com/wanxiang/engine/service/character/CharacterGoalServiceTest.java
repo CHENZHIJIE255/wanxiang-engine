@@ -13,9 +13,11 @@ import com.wanxiang.engine.service.PrivateMessageService;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
 import com.wanxiang.engine.service.knowledge.ObserverTextSanitizer;
 import com.wanxiang.engine.service.state.SaveStateData;
+import com.wanxiang.engine.domain.agent.AgentContribution;
+import com.wanxiang.engine.domain.agent.GoalUpdate;
+import com.wanxiang.engine.domain.agent.InfluenceProposal;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -73,9 +75,10 @@ class CharacterGoalServiceTest {
                 .playerId(hero.getId()).locationId("r_home").data(data).build();
     }
 
-    private CharacterAgentService.AgentContribution contribution(Actor a, List<Map<String, Object>> proposals,
-                                                                 List<Map<String, Object>> updates) {
-        return new CharacterAgentService.AgentContribution(a.getId(), a.getName(), null, null, null, null, null,
+    private AgentContribution contribution(
+            Actor a, List<InfluenceProposal> proposals,
+            List<GoalUpdate> updates) {
+        return new AgentContribution(a.getId(), a.getName(), null, null, null, null, null,
                 List.of(), false, List.of(), proposals == null ? List.of() : proposals,
                 updates == null ? List.of() : updates);
     }
@@ -83,18 +86,14 @@ class CharacterGoalServiceTest {
     @Test
     @SuppressWarnings("unchecked")
     void proposalThenTargetDecidesConditionalAndChangesOnlyOwnGoal() {
-        List<Map<String, Object>> raw = new ArrayList<>();
-        raw.add(Map.of(
-                "target", "儿子",
-                "topic", "转校",
-                "argument", "市里的学校升学率更高，我已经联系好了",
-                "offer", "每周接送你",
-                "suggestedGoal", "转学到市里更好的学校",
-                "suggestedSteps", List.of("准备材料", "参加入学考试"),
-                "evidence", "本回合母子对话"));
-        List<Map<String, Object>> proposals = service.sanitizeProposals(st, mom, raw);
+        List<InfluenceProposal> raw = new ArrayList<>();
+        raw.add(new InfluenceProposal(
+                "儿子", "转校", "市里的学校升学率更高，我已经联系好了",
+                "每周接送你", "转学到市里更好的学校",
+                List.of("准备材料", "参加入学考试"), "本回合母子对话"));
+        List<InfluenceProposal> proposals = service.sanitizeProposals(st, mom, raw);
         assertEquals(1, proposals.size());
-        assertEquals("c_son", proposals.get(0).get("targetId"));
+        assertEquals("c_son", proposals.get(0).targetId());
         service.applyAgentOutputs(st, List.of(contribution(mom, proposals, List.of())), 1);
         Map<String, Object> pending = SaveStateData.of(st).pendingProposals();
         assertEquals(1, pending.size());
@@ -110,21 +109,17 @@ class CharacterGoalServiceTest {
         assertTrue(service.sentProposalsFor(st, "c_hero").isEmpty());
 
         // 越权：妈妈不能替儿子接受/修改儿子的目标
-        Map<String, Object> forged = Map.of("proposalId", pid, "decision", "accepted", "goalAction", "add", "newGoal", "转学");
+        GoalUpdate forged = new GoalUpdate(
+                pid, "accepted", "add", null, "转学", null, null);
         assertTrue(service.sanitizeGoalUpdates(st, mom, List.of(forged)).isEmpty());
         // 无关角色也不能回应发给儿子的提案
         assertTrue(service.sanitizeGoalUpdates(st, hero, List.of(forged)).isEmpty());
 
         // 儿子自己决定：有条件接受
-        Map<String, Object> upd = new LinkedHashMap<>();
-        upd.put("proposalId", pid);
-        upd.put("decision", "conditional");
-        upd.put("goalAction", "add");
-        upd.put("newGoal", "转学到市里更好的学校");
-        upd.put("steps", List.of("准备材料", "参加入学考试"));
-        upd.put("condition", "先解决奖学金问题");
-        upd.put("reason", "不想增加家里负担");
-        List<Map<String, Object>> updates = service.sanitizeGoalUpdates(st, son, List.of(upd));
+        GoalUpdate upd = new GoalUpdate(
+                pid, "conditional", "add", null, "转学到市里更好的学校",
+                List.of("准备材料", "参加入学考试"), "先解决奖学金问题", "不想增加家里负担");
+        List<GoalUpdate> updates = service.sanitizeGoalUpdates(st, son, List.of(upd));
         assertEquals(1, updates.size());
         service.applyAgentOutputs(st, List.of(contribution(son, List.of(), updates)), 2);
 
@@ -153,12 +148,10 @@ class CharacterGoalServiceTest {
     @Test
     @SuppressWarnings("unchecked")
     void playerProposalIsDecidedByPlayerAndExpiresWhenIgnored() {
-        List<Map<String, Object>> proposals = service.sanitizeProposals(st, mom, List.of(Map.of(
-                "target", "沈砚",
-                "topic", "帮我送信",
-                "argument", "只有你能进邮局",
-                "suggestedGoal", "帮妈妈去邮局寄信",
-                "suggestedSteps", List.of("去邮局", "寄信"))));
+        List<InfluenceProposal> proposals = service.sanitizeProposals(st, mom,
+                List.of(new InfluenceProposal(
+                        "沈砚", "帮我送信", "只有你能进邮局", null,
+                        "帮妈妈去邮局寄信", List.of("去邮局", "寄信"), null)));
         service.applyAgentOutputs(st, List.of(contribution(mom, proposals, List.of())), 1);
         assertEquals(1, service.pendingProposalsFor(st, "c_hero").size());
         String pid = String.valueOf(service.pendingProposalsFor(st, "c_hero").get(0).get("id"));
@@ -181,8 +174,9 @@ class CharacterGoalServiceTest {
                 () -> service.decidePlayerProposal(st, pid, Map.of("decision", "rejected")));
 
         // 过期未回应
-        List<Map<String, Object>> more = service.sanitizeProposals(st, mom, List.of(Map.of(
-                "target", "儿子", "topic", "早起", "argument", "早起身体好")));
+        List<InfluenceProposal> more = service.sanitizeProposals(st, mom,
+                List.of(new InfluenceProposal(
+                        "儿子", "早起", "早起身体好", null, null, null, null)));
         service.applyAgentOutputs(st, List.of(contribution(mom, more, List.of())), 3);
         String oldPid = String.valueOf(service.pendingProposalsFor(st, "c_son").get(0).get("id"));
         service.applyAgentOutputs(st, List.of(), 6);
@@ -202,20 +196,21 @@ class CharacterGoalServiceTest {
                  "influence_proposals":[{"target":"c_son","topic":"转校","argument":"市里学校更好","suggestedGoal":"转学","suggestedSteps":["准备材料"]}],
                  "goal_updates":[]}
                 """;
-        CharacterAgentService.AgentContribution parsed = parser.parse(mom, raw);
+        AgentContribution parsed = parser.parse(mom, raw);
         assertNotNull(parsed);
         assertEquals(1, parsed.influenceProposals().size());
-        assertEquals("c_son", parsed.influenceProposals().get(0).get("target"));
-        assertEquals("转学", parsed.influenceProposals().get(0).get("suggestedGoal"));
+        assertEquals("c_son", parsed.influenceProposals().get(0).target());
+        assertEquals("转学", parsed.influenceProposals().get(0).suggestedGoal());
 
-        List<Map<String, Object>> proposals = service.sanitizeProposals(st, mom, parsed.influenceProposals());
+        List<InfluenceProposal> proposals = service.sanitizeProposals(st, mom, parsed.influenceProposals());
         service.applyAgentOutputs(st, List.of(contribution(mom, proposals, List.of())), 1);
         assertEquals(1, SaveStateData.of(st).pendingProposals().size());
         // 同一对角色/同一主题重复提案被拒绝
-        List<Map<String, Object>> dup = service.sanitizeProposals(st, mom, parsed.influenceProposals());
+        List<InfluenceProposal> dup = service.sanitizeProposals(st, mom, parsed.influenceProposals());
         assertTrue(dup.isEmpty());
         String pid = String.valueOf(SaveStateData.of(st).pendingProposals().keySet().iterator().next());
-        Map<String, Object> reject = Map.of("proposalId", pid, "decision", "rejected", "reason", "我想留在原学校");
+        GoalUpdate reject = new GoalUpdate(
+                pid, "rejected", null, null, null, null, null, "我想留在原学校");
         service.applyAgentOutputs(st, List.of(contribution(son, List.of(), service.sanitizeGoalUpdates(st, son, List.of(reject)))), 2);
         Map<String, Object> p = (Map<String, Object>) SaveStateData.of(st).pendingProposals().get(pid);
         assertEquals("rejected", p.get("status"));
@@ -243,12 +238,9 @@ class CharacterGoalServiceTest {
         assertTrue(service.activeGoals(st, "c_mom").isEmpty());
 
         // AI 目标自己决定接受，只能改自己的目标
-        Map<String, Object> upd = new LinkedHashMap<>();
-        upd.put("proposalId", pid);
-        upd.put("decision", "accepted");
-        upd.put("goalAction", "add");
-        upd.put("newGoal", "今晚提前收摊休息");
-        List<Map<String, Object>> updates = service.sanitizeGoalUpdates(st, mom, List.of(upd));
+        GoalUpdate upd = new GoalUpdate(
+                pid, "accepted", "add", null, "今晚提前收摊休息", null, null);
+        List<GoalUpdate> updates = service.sanitizeGoalUpdates(st, mom, List.of(upd));
         assertEquals(1, updates.size());
         service.applyAgentOutputs(st, List.of(contribution(mom, List.of(), updates)), 1);
         assertEquals(1, service.activeGoals(st, "c_mom").size());

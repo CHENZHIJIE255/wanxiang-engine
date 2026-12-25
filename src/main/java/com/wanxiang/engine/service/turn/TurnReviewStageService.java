@@ -13,14 +13,12 @@ import com.wanxiang.engine.service.context.ContextBudgetService;
 import com.wanxiang.engine.service.context.ContextBuilder;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.read.ActorReader;
-import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.scenario.ScenarioPromptService;
 import com.wanxiang.engine.service.secret.SecretClaimService;
-import com.wanxiang.engine.support.LogRedactor;
+import com.wanxiang.engine.service.character.AgentStageResult;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-
 import java.util.Map;
 
 /** 回合记录与审校阶段：记录员 deltas 合并、双组审校（必需组缺失/未通过即阻断）、补丁白名单与重写后始终二次复审。 */
@@ -77,7 +75,8 @@ public class TurnReviewStageService {
         facts = patched.facts();
         deltas = patched.deltas();
         if (!review.path("pass").asBoolean(true)) {
-            log.info(PromptLabels.get("turn_pipeline.035"), redactForLog(review.toString()));
+            log.info(PromptLabels.get("turn_pipeline.035"),
+                    TurnSupport.redactForLog(review.toString(), llmRuntimeConfig));
             String detail = reviewDetail(review);
             TurnNarrativeStageService.Draft rewritten = narrativeStage.rewriteAfterReview(st, narrative, detail);
             if (rewritten == null) {
@@ -100,7 +99,8 @@ public class TurnReviewStageService {
             facts = p2.facts();
             deltas = p2.deltas();
             if (!review2.path("pass").asBoolean(true)) {
-                log.warn(PromptLabels.get("turn_pipeline.037"), redactForLog(review2.toString()));
+                log.warn(PromptLabels.get("turn_pipeline.037"),
+                        TurnSupport.redactForLog(review2.toString(), llmRuntimeConfig));
                 throw new IllegalStateException("Narrative failed second review: " + reviewDetail(review2).trim());
             }
             log.info(PromptLabels.get("turn_pipeline.038"));
@@ -111,7 +111,8 @@ public class TurnReviewStageService {
     private JsonNode callRecorder(SaveState st, String narration, String input) {
         try {
             String stateSystem = scenarioPromptService.append("state",
-                    scenarioPromptService.loadPrompt("state.txt"), protagonistName(st));
+                    scenarioPromptService.loadPrompt("state.txt"),
+                    TurnSupport.protagonistName(st, actorReader));
             String stateInput = contextBuilder.buildStateInput(st, narration, input);
             String goalCtx = characterGoalService.contextBlock(st);
             if (!goalCtx.isBlank()) stateInput = stateInput + "\n" + goalCtx;
@@ -171,7 +172,7 @@ public class TurnReviewStageService {
     }
 
     /** 合并记录员/事实层 deltas，并把角色 Agent 的主观记忆与审校审计信息带上（applyTurn 只消费已知字段） */
-    private JsonNode mergeDeltasWithAgents(JsonNode recDeltas, JsonNode factDeltas, CharacterAgentService.AgentStageResult stage) {
+    private JsonNode mergeDeltasWithAgents(JsonNode recDeltas, JsonNode factDeltas, AgentStageResult stage) {
         JsonNode merged = TurnDeltas.merge(om, recDeltas, factDeltas);
         ObjectNode d = merged != null && merged.isObject()
                 ? (ObjectNode) merged : om.createObjectNode();
@@ -196,22 +197,6 @@ public class TurnReviewStageService {
         String hint = review.path("fix_hint").asText("");
         if (!hint.isBlank()) sb.append(PromptLabels.get("turn_pipeline.067")).append(hint).append("\n");
         return sb.toString();
-    }
-
-    private String protagonistName(SaveState st) {
-        if (st == null || st.getPlayerId() == null) return "";
-        return actorReader.find(st.getPlayerId()).map(ActorView::name).orElse("");
-    }
-
-    private String redactForLog(String text) {
-        String key = null;
-        try {
-            LlmRuntimeConfig.Settings settings = llmRuntimeConfig == null ? null : llmRuntimeConfig.current();
-            key = settings == null ? null : settings.getApiKey();
-        } catch (Exception ignored) {
-            // best-effort：取不到 API key 时仍使用通用脱敏规则
-        }
-        return LogRedactor.redact(text, key);
     }
 
 }

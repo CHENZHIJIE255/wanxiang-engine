@@ -11,13 +11,13 @@ import com.wanxiang.engine.service.store.EventStore;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.read.DefaultActorReader;
 import com.wanxiang.engine.service.character.AgentResponseParser;
-import com.wanxiang.engine.service.character.CharacterAgentService;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
 import com.wanxiang.engine.service.knowledge.KnowledgeValidator;
 import com.wanxiang.engine.service.knowledge.ObserverTextSanitizer;
+import com.wanxiang.engine.domain.agent.AgentContribution;
+import com.wanxiang.engine.domain.agent.AgentPrivateMessage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -87,9 +87,14 @@ class PrivateMessageServiceTest {
                 .playerId(hero.getId()).locationId("r_home").data(data).build();
     }
 
-    private CharacterAgentService.AgentContribution contribution(Actor a, List<Map<String, Object>> msgs) {
-        return new CharacterAgentService.AgentContribution(a.getId(), a.getName(), null, null, null, null, null,
+    private AgentContribution contribution(
+            Actor a, List<AgentPrivateMessage> msgs) {
+        return new AgentContribution(a.getId(), a.getName(), null, null, null, null, null,
                 List.of(), false, List.of(), List.of(), List.of(), msgs == null ? List.of() : msgs);
+    }
+
+    private AgentPrivateMessage message(String to, String text, String purpose, Boolean expectsReply) {
+        return new AgentPrivateMessage(to, text, purpose, expectsReply);
     }
 
     @Test
@@ -102,10 +107,10 @@ class PrivateMessageServiceTest {
                 {"actor":"c_mom","private_messages":[{"to":"儿子","text":"放学别走，妈妈有话跟你说","purpose":"question","expectsReply":true},
                 {"to":"c_son","text":"顺便把书包收好","purpose":"info"}]}
                 """;
-        CharacterAgentService.AgentContribution parsed = parser.parse(mom, raw);
+        AgentContribution parsed = parser.parse(mom, raw);
         assertNotNull(parsed);
         assertEquals(2, parsed.privateMessages().size());
-        List<Map<String, Object>> safe = service.sanitizeMessages(st, mom, parsed.privateMessages());
+        List<AgentPrivateMessage> safe = service.sanitizeMessages(st, mom, parsed.privateMessages());
         assertEquals(2, safe.size());
         service.applyAgentOutputs(st, List.of(contribution(mom, safe)), 1);
         List<Map<String, Object>> inbox = service.pendingFor(st, "c_son");
@@ -122,9 +127,9 @@ class PrivateMessageServiceTest {
         assertTrue(service.sentMessagesFor(st, "c_hero").isEmpty());
 
         // 儿子回复 2 条：妈妈发来的 pending 标记 replied；总数达到 4，AI 线程封闭
-        List<Map<String, Object>> sonRaw = List.of(
-                Map.of("to", "c_mom", "text", "好，我等你", "purpose", "question", "expectsReply", true),
-                Map.of("to", "c_mom", "text", "书包已经收好了", "purpose", "info"));
+        List<AgentPrivateMessage> sonRaw = List.of(
+                message("c_mom", "好，我等你", "question", true),
+                message("c_mom", "书包已经收好了", "info", null));
         service.applyAgentOutputs(st, List.of(contribution(son, service.sanitizeMessages(st, son, sonRaw))), 2);
         List<Map<String, Object>> momInbox = service.pendingFor(st, "c_mom");
         assertEquals(2, momInbox.size());
@@ -137,15 +142,15 @@ class PrivateMessageServiceTest {
         assertEquals(4, all.size());
 
         // 妈妈第 3 回合再长篇回应被 AI-AI 线程上限拦截
-        List<Map<String, Object>> third = service.sanitizeMessages(st, mom,
-                List.of(Map.of("to", "儿子", "text", "再聊下去要没完没了了", "purpose", "smalltalk")));
+        List<AgentPrivateMessage> third = service.sanitizeMessages(st, mom,
+                List.of(message("儿子", "再聊下去要没完没了了", "smalltalk", null)));
         service.applyAgentOutputs(st, List.of(contribution(mom, third)), 3);
         all = (List<Map<String, Object>>) st.getData().get(PrivateMessageService.KEY);
         assertEquals(4, all.size(), "AI-AI 私聊达到 4 条后不再接受新消息");
 
         // 超过窗口后旧线程休眠，可在新窗口重新开启
-        List<Map<String, Object>> later = service.sanitizeMessages(st, mom,
-                List.of(Map.of("to", "儿子", "text", "过几天再谈这件事", "purpose", "question", "expectsReply", true)));
+        List<AgentPrivateMessage> later = service.sanitizeMessages(st, mom,
+                List.of(message("儿子", "过几天再谈这件事", "question", true)));
         service.applyAgentOutputs(st, List.of(contribution(mom, later)), 10);
         all = (List<Map<String, Object>>) st.getData().get(PrivateMessageService.KEY);
         assertEquals(5, all.size(), "AI-AI 线程在 6 回合窗口外可重新开启");
@@ -154,8 +159,8 @@ class PrivateMessageServiceTest {
     @Test
     @SuppressWarnings("unchecked")
     void playerReplyWorksAndUnansweredMessagesExpire() {
-        List<Map<String, Object>> safe = service.sanitizeMessages(st, mom,
-                List.of(Map.of("to", "沈砚", "text", "今晚能来仓库一趟吗？", "purpose", "question", "expectsReply", true)));
+        List<AgentPrivateMessage> safe = service.sanitizeMessages(st, mom,
+                List.of(message("沈砚", "今晚能来仓库一趟吗？", "question", true)));
         service.applyAgentOutputs(st, List.of(contribution(mom, safe)), 1);
         assertTrue(service.publicPlayerState(st).get("privateMessages") instanceof List<?> pl && pl.size() == 1);
         List<Map<String, Object>> pInbox = service.pendingFor(st, "c_hero");
@@ -174,16 +179,16 @@ class PrivateMessageServiceTest {
         assertThrows(IllegalArgumentException.class, () -> service.applyPlayerReply(st, "missing", "x"));
 
         // 发给主角的消息不因回合推进自动过期
-        List<Map<String, Object>> more = service.sanitizeMessages(st, mom,
-                List.of(Map.of("to", "沈砚", "text", "在吗？", "purpose", "info")));
+        List<AgentPrivateMessage> more = service.sanitizeMessages(st, mom,
+                List.of(message("沈砚", "在吗？", "info", null)));
         service.applyAgentOutputs(st, List.of(contribution(mom, more)), 2);
         assertEquals(1, service.pendingFor(st, "c_hero").size());
         service.applyAgentOutputs(st, List.of(), 4);
         assertEquals(1, service.pendingFor(st, "c_hero").size(), "发给主角的私聊不应自动过期");
 
         // 发给 AI 的未回复消息在跨回合后过期
-        List<Map<String, Object>> toSon = service.sanitizeMessages(st, mom,
-                List.of(Map.of("to", "儿子", "text", "看到消息回一声", "purpose", "question")));
+        List<AgentPrivateMessage> toSon = service.sanitizeMessages(st, mom,
+                List.of(message("儿子", "看到消息回一声", "question", null)));
         service.applyAgentOutputs(st, List.of(contribution(mom, toSon)), 2);
         assertEquals(1, service.pendingFor(st, "c_son").size());
         service.applyAgentOutputs(st, List.of(), 4);
@@ -224,8 +229,8 @@ class PrivateMessageServiceTest {
 
     @Test
     void playerReplyAlsoRejectsRestrictedKnowledge() {
-        List<Map<String, Object>> safe = service.sanitizeMessages(st, mom,
-                List.of(Map.of("to", "沈砚", "text", "今晚见", "purpose", "question")));
+        List<AgentPrivateMessage> safe = service.sanitizeMessages(st, mom,
+                List.of(message("沈砚", "今晚见", "question", null)));
         service.applyAgentOutputs(st, List.of(contribution(mom, safe)), 1);
         String mid = String.valueOf(service.pendingFor(st, "c_hero").get(0).get("id"));
         when(knowledgeValidator.checkPromptLeakView(any(), any(), any())).thenReturn(List.of("泄露未授权秘密"));
@@ -289,8 +294,8 @@ class PrivateMessageServiceTest {
         when(knowledgeService.displayNameForView(eq("c_hero"), any())).thenReturn("红围巾女人");
         when(observerTextSanitizer.sanitizeForObserverView(any(), any(), anyString()))
                 .thenAnswer(inv -> ((String) inv.getArgument(2)).replace("真名", "化名"));
-        List<Map<String, Object>> safe = service.sanitizeMessages(st, mom,
-                List.of(Map.of("to", "沈砚", "text", "真名相关的私聊", "purpose", "info")));
+        List<AgentPrivateMessage> safe = service.sanitizeMessages(st, mom,
+                List.of(message("沈砚", "真名相关的私聊", "info", null)));
         service.applyAgentOutputs(st, List.of(contribution(mom, safe)), 1);
         List<Map<String, Object>> inbox = service.pendingFor(st, "c_hero");
         assertEquals(1, inbox.size());

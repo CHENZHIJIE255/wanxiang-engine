@@ -2,6 +2,7 @@ package com.wanxiang.engine.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.domain.actor.Actor;
+import com.wanxiang.engine.domain.secret.SecretExposure;
 import com.wanxiang.engine.domain.shared.ActorKind;
 import com.wanxiang.engine.domain.shared.Control;
 import com.wanxiang.engine.domain.state.SaveState;
@@ -30,7 +31,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -762,6 +762,29 @@ class CharacterAgentIntegrationTest {
     }
 
     @Test
+    void failedTurnDoesNotWriteSecretAccessLog() throws Exception {
+        Path accessLog = Path.of(secretsDir, "secret-access.log");
+        Files.deleteIfExists(accessLog);
+        Map<String, Object> deltas = new LinkedHashMap<>();
+        deltas.put("time", "+10m");
+        deltas.put("character_agents", List.of(localAlly.getId()));
+        String reply = om.writeValueAsString(Map.of(
+                "actor", localAlly.getId(),
+                "speech", "我盯着那辆车。",
+                "action", "观察四周",
+                "relations", List.of()));
+        String tooLong = "x".repeat(601);
+        scriptedLlm.enqueue(
+                factsResponse(List.of(playerFact("查看四周", "一切如常")), null, deltas),
+                reply,
+                narrativeResponse(tooLong),
+                narrativeResponse(tooLong));
+        assertThrows(IllegalStateException.class, () -> pipeline.run("我观察周围"));
+        assertFalse(Files.exists(accessLog), "失败回合的准备阶段不应写 secret-access.log");
+        assertEquals(0, SaveStateData.of(save()).turnNo(), "失败回合不得推进 turnNo");
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void npcAgentRevealAllowsOtherAgentToCiteSecretSameTurnAndPersistsLedger() throws Exception {
         Map<String, Object> hiddenSecret = knowledgeService.secretsOf(hiddenActor).get(0);
@@ -932,13 +955,13 @@ class CharacterAgentIntegrationTest {
         com.fasterxml.jackson.databind.node.ArrayNode facts = om.createArrayNode();
         facts.add(om.valueToTree(fact));
 
-        List<Map<String, Object>> exposures = secretExposureService.detectPlayerExposures(st, "", facts, null);
-        Map<String, Object> exp = exposures.stream()
-                .filter(e -> sid.equals(e.get("secretId")) && hiddenActor.getId().equals(e.get("revealedBy")))
+        List<SecretExposure> exposures = secretExposureService.detectPlayerExposures(st, "", facts, null);
+        SecretExposure exp = exposures.stream()
+                .filter(e -> sid.equals(e.secretId()) && hiddenActor.getId().equals(e.revealedBy()))
                 .findFirst().orElseThrow();
-        assertTrue(((List<String>) exp.get("heardBy")).contains(remote.getId()),
+        assertTrue(exp.heardBy().contains(remote.getId()),
                 "明确在 perceived_by 中的听者即使不在 present 名单也应进入 heardBy");
-        assertFalse(((List<String>) exp.get("present")).contains(remote.getId()));
+        assertFalse(exp.present().contains(remote.getId()));
     }
 
     @Test

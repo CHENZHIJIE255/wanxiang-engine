@@ -1,7 +1,9 @@
 package com.wanxiang.engine.service.secret;
 
 import com.wanxiang.engine.domain.actor.Actor;
+import com.wanxiang.engine.domain.secret.SecretAccessEntry;
 import com.wanxiang.engine.domain.state.SaveState;
+import com.wanxiang.engine.service.state.SaveStateData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -18,8 +20,9 @@ public class SecretAccessAudit {
 
     private final SecretRuntimeFileWriter fileWriter;
 
-    public void recordPromptAccess(SaveState st, Actor actor, Map<String, Object> view) {
-        if (actor == null || view == null) return;
+    /** 仅采集记录，不写文件；TurnPipeline 在 apply 成功后调用 recordEntries 统一落盘。 */
+    public SecretAccessEntry capturePromptAccess(SaveState st, Actor actor, Map<String, Object> view) {
+        if (st == null || actor == null || view == null) return null;
         List<String> secretIds = new ArrayList<>();
         Object self = view.get("selfSecrets");
         if (self instanceof List<?> sl) {
@@ -29,7 +32,15 @@ public class SecretAccessAudit {
         if (other instanceof List<?> ol) {
             for (Object o : ol) if (o instanceof Map<?, ?> m && m.get("secretId") != null) secretIds.add(String.valueOf(m.get("secretId")));
         }
-        fileWriter.appendAccessLog(st, actor, secretIds);
         log.info("秘密访问审计：{}（{}）读取 {}", actor.getName(), actor.getId(), secretIds);
+        return new SecretAccessEntry(SaveStateData.of(st).turnNo() + 1, st.getDay(), st.getHour(), st.getMinute(),
+                actor.getId(), actor.getName(), secretIds, "character_agent_prompt");
+    }
+
+    public void recordEntries(List<SecretAccessEntry> entries) {
+        if (entries == null) return;
+        for (SecretAccessEntry entry : entries) {
+            if (entry != null) fileWriter.appendAccessLog(entry);
+        }
     }
 }

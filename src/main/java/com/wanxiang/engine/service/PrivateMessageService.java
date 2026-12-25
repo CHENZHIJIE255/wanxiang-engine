@@ -6,7 +6,6 @@ import com.wanxiang.engine.domain.shared.ActorKind;
 import com.wanxiang.engine.domain.shared.Control;
 import com.wanxiang.engine.domain.event.EventActor;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.service.character.CharacterAgentService;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
 import com.wanxiang.engine.service.knowledge.KnowledgeValidator;
 import com.wanxiang.engine.service.knowledge.ObserverTextSanitizer;
@@ -15,10 +14,11 @@ import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.state.SaveStateData;
+import com.wanxiang.engine.domain.agent.AgentContribution;
+import com.wanxiang.engine.domain.agent.AgentPrivateMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -61,22 +61,24 @@ public class PrivateMessageService {
 
     // ================= 角色 Agent 输出校验 / 落库 =================
 
-    public List<Map<String, Object>> sanitizeMessages(SaveState st, Actor actor, List<Map<String, Object>> raw) {
+    public List<AgentPrivateMessage> sanitizeMessages(
+            SaveState st, Actor actor, List<AgentPrivateMessage> raw) {
         return sanitizeMessages(st, actor == null ? null : actor.getId(), actor == null ? null : actor.getName(), raw);
     }
 
-    public List<Map<String, Object>> sanitizeMessagesView(SaveState st, ActorView actor, List<Map<String, Object>> raw) {
+    public List<AgentPrivateMessage> sanitizeMessagesView(
+            SaveState st, ActorView actor, List<AgentPrivateMessage> raw) {
         return sanitizeMessages(st, actor == null ? null : actor.id(), actor == null ? null : actor.name(), raw);
     }
 
-    private List<Map<String, Object>> sanitizeMessages(SaveState st, String actorId, String actorName,
-                                                       List<Map<String, Object>> raw) {
-        List<Map<String, Object>> out = new ArrayList<>();
+    private List<AgentPrivateMessage> sanitizeMessages(
+            SaveState st, String actorId, String actorName, List<AgentPrivateMessage> raw) {
+        List<AgentPrivateMessage> out = new ArrayList<>();
         if (st == null || actorId == null || actorName == null || raw == null || raw.isEmpty()) return out;
         Map<String, Object> status = SaveStateData.of(st).npcStatus();
-        for (Map<String, Object> m : raw) {
+        for (AgentPrivateMessage m : raw) {
             if (m == null || out.size() >= MAX_PER_ACTOR_TURN) continue;
-            String targetRaw = limit(str(m.get("to") == null ? m.get("target") : m.get("to")), 80);
+            String targetRaw = limit(str(m.to()), 80);
             if (targetRaw.isBlank()) continue;
             ActorView target = actorReader.find(targetRaw).orElse(null);
             if (target == null || target.kind() != ActorKind.INDIVIDUAL) {
@@ -86,26 +88,21 @@ public class PrivateMessageService {
             if (target.id().equals(actorId)) continue;
             String targetStatus = str(status.get(target.name()));
             if ("dead".equals(targetStatus) || "captured".equals(targetStatus) || "left".equals(targetStatus)) continue;
-            String text = limit(str(m.get("text")), MAX_AI_TEXT_LEN);
+            String text = limit(str(m.text()), MAX_AI_TEXT_LEN);
             if (text.isBlank()) continue;
-            String purpose = str(m.get("purpose")).toLowerCase(Locale.ROOT);
+            String purpose = str(m.purpose()).toLowerCase(Locale.ROOT);
             if (!PURPOSES.contains(purpose)) purpose = "info";
             boolean expectsReply;
-            if (m.containsKey("expectsReply")) expectsReply = toBool(m.get("expectsReply"));
+            if (m.expectsReply() != null) expectsReply = m.expectsReply();
             else expectsReply = !("ack".equals(purpose) || "info".equals(purpose) && text.length() <= 12);
             if ("smalltalk".equals(purpose) || "ack".equals(purpose)) expectsReply = false;
-            Map<String, Object> row = new LinkedHashMap<>();
-            row.put("targetId", target.id());
-            row.put("targetName", target.name());
-            row.put("text", text);
-            row.put("purpose", purpose);
-            row.put("expectsReply", expectsReply);
-            out.add(row);
+            out.add(new AgentPrivateMessage(
+                    null, target.id(), target.name(), text, purpose, expectsReply));
         }
         return out;
     }
 
-    public void applyAgentOutputs(SaveState st, List<CharacterAgentService.AgentContribution> contributions, int turn) {
+    public void applyAgentOutputs(SaveState st, List<AgentContribution> contributions, int turn) {
         if (st == null) return;
         List<Map<String, Object>> messages = SaveStateData.of(st).privateMessages();
         // AI 收件人的 pending 若跨回合仍未回复则过期，避免反复注入；发给主角的私聊不自动过期
@@ -122,16 +119,16 @@ public class PrivateMessageService {
             trimMessages(st, messages);
             return;
         }
-        for (CharacterAgentService.AgentContribution c : contributions) {
+        for (AgentContribution c : contributions) {
             if (c == null || c.privateMessages() == null || c.privateMessages().isEmpty()) continue;
             ActorView from = actorReader.find(c.actorId()).orElse(null);
             if (from == null) continue;
             int added = 0;
-            for (Map<String, Object> raw : c.privateMessages()) {
+            for (AgentPrivateMessage raw : c.privateMessages()) {
                 if (raw == null || added >= MAX_PER_ACTOR_TURN) continue;
-                String toId = str(raw.get("targetId"));
-                String toName = str(raw.get("targetName"));
-                String text = str(raw.get("text"));
+                String toId = str(raw.targetId());
+                String toName = str(raw.targetName());
+                String text = str(raw.text());
                 if (toId.isBlank() || text.isBlank()) continue;
                 ActorView to = actorReader.find(toId).orElse(null);
                 if (to == null) continue;
@@ -161,8 +158,8 @@ public class PrivateMessageService {
                 msg.put("toId", toId);
                 msg.put("toName", to.name());
                 msg.put("text", limit(text, MAX_AI_TEXT_LEN));
-                msg.put("purpose", str(raw.get("purpose")).isBlank() ? "info" : str(raw.get("purpose")));
-                msg.put("expectsReply", Boolean.TRUE.equals(raw.get("expectsReply")) || toBool(raw.get("expectsReply")));
+                msg.put("purpose", str(raw.purpose()).isBlank() ? "info" : str(raw.purpose()));
+                msg.put("expectsReply", Boolean.TRUE.equals(raw.expectsReply()));
                 msg.put("turn", turn);
                 msg.put("status", "pending");
                 msg.put("playerChannel", isAiOnlyChannel(from, to) ? false : true);
@@ -540,11 +537,6 @@ public class PrivateMessageService {
         String a = aId == null ? "" : aId;
         String b = bId == null ? "" : bId;
         return a.compareTo(b) <= 0 ? "dm:" + a + "|" + b : "dm:" + b + "|" + a;
-    }
-
-    private static boolean toBool(Object v) {
-        if (v instanceof Boolean b) return b;
-        return v != null && ("true".equalsIgnoreCase(String.valueOf(v)) || "1".equals(String.valueOf(v)));
     }
 
     private static String randomSuffix() {

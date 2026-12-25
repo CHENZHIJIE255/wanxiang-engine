@@ -1,16 +1,18 @@
 package com.wanxiang.engine.service.turn;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.wanxiang.engine.domain.state.GameMode;
+import com.wanxiang.engine.domain.state.GameSessionState;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.LocalLogService;
 import com.wanxiang.engine.service.coordination.ApplicationCoordinator;
 import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.service.prompt.PromptLabels;
+import com.wanxiang.engine.service.secret.SecretAccessAudit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -39,6 +41,7 @@ public class TurnPipeline {
     private final TurnSummaryService summaryService;
     private final TurnResponseAssembler responseAssembler;
     private final ApplicationCoordinator coordinator;
+    private final SecretAccessAudit secretAccessAudit;
     private volatile boolean turnRunning = false;
 
     /** 当前是否正在执行一个回合（供页面刷新/重进后等待上一回合完成） */
@@ -87,7 +90,15 @@ public class TurnPipeline {
         try {
             trace.onStage("preparing");
             SaveState snapshot = saveStateStore.find(SLOT).orElseThrow(() -> new IllegalStateException("No save found; start or import a scenario first"));
-            String ending = SaveStateData.of(snapshot).ending();
+            SaveStateData snapshotData = SaveStateData.of(snapshot);
+            GameSessionState session = snapshotData.gameSession();
+            GameMode activeMode = session.mode();
+            if (activeMode != GameMode.STORY) {
+                throw new IllegalStateException("Story pipeline cannot run while game mode is " + activeMode);
+            }
+            long expectedModeEpoch = session.modeEpoch();
+            int expectedTurnNo = snapshotData.turnNo();
+            String ending = snapshotData.ending();
             if (ending != null) {
                 Map<String, Object> done = new LinkedHashMap<>();
                 done.put("finished", true);
@@ -118,9 +129,13 @@ public class TurnPipeline {
 
             TurnDraft draft = new TurnDraft(fact.context(), fact.lookups(), reviewed.facts(),
                     reviewed.narration(), reviewed.optionsNode(), reviewed.deltas(),
-                    characters.agentStage().contributions(), characters.secretExposures(), fact.secretClaims());
+                    characters.agentStage().contributions(), characters.secretExposures(), fact.secretClaims(),
+                    characters.agentStage().accessEntries());
             trace.onStage("apply");
-            TurnApplied applied = coordinator.inTransaction(() -> turnApplyService.apply(input, draft));
+            TurnCommit commit = new TurnCommit(GameMode.STORY, expectedModeEpoch, null, expectedTurnNo, input, draft);
+            TurnApplied applied = coordinator.inTransaction(() -> turnApplyService.apply(commit));
+            // 秘密访问审计只在回合成功提交后落盘；prepare/失败回合不污染 secrets 运行时文件
+            secretAccessAudit.recordEntries(draft.secretAccessEntries());
             summaryService.summarizeIfNeeded(applied.turnNo());
             turnSnapshotService.captureCurrentSnapshot();
             long now = System.nanoTime();

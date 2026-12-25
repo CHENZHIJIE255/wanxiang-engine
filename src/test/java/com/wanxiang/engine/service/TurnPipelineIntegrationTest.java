@@ -7,7 +7,11 @@ import com.wanxiang.engine.domain.arc.Arc;
 import com.wanxiang.engine.domain.arc.ArcNode;
 import com.wanxiang.engine.domain.actor.Belief;
 import com.wanxiang.engine.domain.content.Membership;
+import com.wanxiang.engine.domain.event.Event;
+import com.wanxiang.engine.domain.state.GameMode;
+import com.wanxiang.engine.domain.state.GameSessionState;
 import com.wanxiang.engine.domain.shared.OwnerType;
+import com.wanxiang.engine.domain.shared.Scope;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.domain.content.Template;
 import com.wanxiang.engine.domain.content.TextBlock;
@@ -41,7 +45,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -582,6 +585,46 @@ class TurnPipelineIntegrationTest {
         scriptedLlm.enqueue(factResponse(Map.of()), narrativeResponse(tooLong), narrativeResponse(tooLong));
         assertThrows(IllegalStateException.class, () -> pipeline.run("act"));
         assertEquals(3, scriptedLlm.calls());
+        SaveState saved = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
+        assertEquals(0, SaveStateData.of(saved).turnNo(), "叙事阶段失败时不得推进回合");
+        assertFalse(Files.exists(runtimePaths.secretsDir().resolve("secret-access.log")),
+                "失败回合不应写入 secret-access.log");
+    }
+
+    @Test
+    void lockedFactGuardRewriteFailureBlocksTurn() {
+        WorldFact locked = WorldFact.builder().id("wf_lock_fail").text("Locked truth")
+                .lockedUntil("n_future_lock").keywords("秘密词").build();
+        contentStore.saveWorldFact(locked);
+        try {
+            scriptedLlm.enqueue(factResponse(Map.of("time", "+10m")),
+                    narrativeResponse("他低声说出秘密词。"),
+                    narrativeResponse("他仍然说出秘密词。"));
+            assertThrows(IllegalStateException.class, () -> pipeline.run("act"));
+            assertEquals(3, scriptedLlm.calls(), "硬检查重写失败后应阻断，不再进入记录/审校");
+            SaveState saved = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
+            assertEquals(0, SaveStateData.of(saved).turnNo(), "锁定事实硬检查失败不得落库回合状态");
+        } finally {
+            contentStore.findWorldFactById("wf_lock_fail").ifPresent(contentStore::deleteWorldFact);
+        }
+    }
+
+    @Test
+    void summaryOnlyUsesPlayerWitnessedEvents() throws Exception {
+        Event hidden = Event.builder().id("e_hidden_sum").day(1).hour(8).minute(0)
+                .regionId("r_munich").summary("HIDDEN_SUMMARY_SHOULD_NOT_LEAK")
+                .importance(0.5).scope(Scope.LOCAL).turnNo(0).build();
+        eventRepo.save(hidden);
+        try {
+            for (int i = 1; i <= 10; i++) {
+                assertNotNull(pipeline.run("action " + i).get("narration"));
+            }
+            assertNotNull(saveRepo.find(TurnPipeline.SLOT).orElseThrow().getData().get("summary"));
+            assertTrue(scriptedLlm.prompts().stream().noneMatch(p -> p.contains("HIDDEN_SUMMARY_SHOULD_NOT_LEAK")),
+                    "未被玩家目击的事件摘要不得进入玩家可见摘要生成上下文");
+        } finally {
+            eventRepo.deleteById("e_hidden_sum");
+        }
     }
 
     @Test
@@ -664,6 +707,19 @@ class TurnPipelineIntegrationTest {
     }
 
     @Test
+    void storyPipelineRejectsNonStoryModeWithoutAdvancingTurn() {
+        SaveState st = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
+        SaveStateData.of(st).gameSession(GameSessionState.story().enterCombat("enc_test"));
+        saveRepo.save(st);
+
+        assertThrows(IllegalStateException.class, () -> pipeline.run("act while in combat"));
+        assertEquals(0, scriptedLlm.calls(), "非故事模式应在调用 LLM 前阻断");
+        SaveState saved = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
+        assertEquals(GameMode.COMBAT, SaveStateData.of(saved).gameMode());
+        assertEquals(0, SaveStateData.of(saved).turnNo());
+    }
+
+    @Test
     void resetRestoresInitialBeliefsAndClearsLastFacts() throws Exception {
         List<Belief> initial = beliefRepo.findByHolderId(playerId);
         assertFalse(initial.isEmpty());
@@ -692,8 +748,16 @@ class TurnPipelineIntegrationTest {
         assertTrue(afterTurn.stream().anyMatch(b -> b.getText().equals(picked.getText())
                 && Math.abs(b.getCertainty() - 0.1) < 1e-6));
         assertTrue(saveRepo.find(TurnPipeline.SLOT).orElseThrow().getData().containsKey("lastFacts"));
+        SaveState beforeReset = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
+        SaveStateData.of(beforeReset).gameSession(GameSessionState.story().enterCombat("enc_test"));
+        saveRepo.save(beforeReset);
+        assertEquals(GameMode.COMBAT, SaveStateData.of(saveRepo.find(TurnPipeline.SLOT).orElseThrow()).gameMode());
 
         pipeline.reset();
+        SaveState afterResetState = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
+        assertEquals(GameMode.STORY, SaveStateData.of(afterResetState).gameMode(),
+                "reset 应将活动循环恢复为 STORY");
+        assertEquals(GameSessionState.story(), SaveStateData.of(afterResetState).gameSession());
         List<Belief> afterReset = beliefRepo.findByHolderId(playerId);
         assertFalse(afterReset.stream().anyMatch(b -> b.getText().equals("Runtime belief")));
         assertEquals(initial.size(), afterReset.size());

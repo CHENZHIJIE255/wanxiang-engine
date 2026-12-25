@@ -8,6 +8,8 @@ import com.wanxiang.engine.repo.EventActorRepo;
 import com.wanxiang.engine.repo.EventRepo;
 import com.wanxiang.engine.service.store.EventStore;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -42,6 +44,15 @@ public class JpaEventStore implements EventStore {
     @Override
     public List<Event> findAllByOrderByDayDescHourDescMinuteDesc() {
         return eventRepo.findAllByOrderByDayDescHourDescMinuteDesc().stream().map(mapper::toDomain).toList();
+    }
+
+    @Override
+    public List<Event> findVisibleByActorIdOrderByTimeDesc(String actorId, int limit) {
+        if (actorId == null || actorId.isBlank()) return List.of();
+        Pageable pageable = limit > 0 ? PageRequest.of(0, limit) : Pageable.unpaged();
+        return eventRepo.findVisibleByActorIdOrderByTimeDesc(actorId, pageable).stream()
+                .map(mapper::toDomain)
+                .toList();
     }
 
     @Override

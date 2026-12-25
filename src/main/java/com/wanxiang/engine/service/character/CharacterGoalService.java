@@ -9,10 +9,12 @@ import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.state.SaveStateData;
+import com.wanxiang.engine.domain.agent.AgentContribution;
+import com.wanxiang.engine.domain.agent.GoalUpdate;
+import com.wanxiang.engine.domain.agent.InfluenceProposal;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -86,17 +88,19 @@ public class CharacterGoalService {
 
     // ================= 角色 Agent 输出校验（由 AgentOutputGate 调用） =================
 
-    public List<Map<String, Object>> sanitizeProposals(SaveState st, Actor actor, List<Map<String, Object>> raw) {
+    public List<InfluenceProposal> sanitizeProposals(
+            SaveState st, Actor actor, List<InfluenceProposal> raw) {
         return sanitizeProposals(st, actor == null ? null : actor.getId(), actor == null ? null : actor.getName(), raw);
     }
 
-    public List<Map<String, Object>> sanitizeProposalsView(SaveState st, ActorView actor, List<Map<String, Object>> raw) {
+    public List<InfluenceProposal> sanitizeProposalsView(
+            SaveState st, ActorView actor, List<InfluenceProposal> raw) {
         return sanitizeProposals(st, actor == null ? null : actor.id(), actor == null ? null : actor.name(), raw);
     }
 
-    private List<Map<String, Object>> sanitizeProposals(SaveState st, String actorId, String actorName,
-                                                         List<Map<String, Object>> raw) {
-        List<Map<String, Object>> out = new ArrayList<>();
+    private List<InfluenceProposal> sanitizeProposals(
+            SaveState st, String actorId, String actorName, List<InfluenceProposal> raw) {
+        List<InfluenceProposal> out = new ArrayList<>();
         if (st == null || actorId == null || actorName == null || raw == null || raw.isEmpty()) return out;
         SaveStateData stateData = SaveStateData.of(st);
         Map<String, Object> pending = stateData.pendingProposals();
@@ -107,9 +111,9 @@ public class CharacterGoalService {
             seen.add(str(m.get("toId")) + "|" + norm(str(m.get("topic"))));
         }
         Map<String, Object> status = stateData.npcStatus();
-        for (Map<String, Object> p : raw) {
+        for (InfluenceProposal p : raw) {
             if (p == null || out.size() >= MAX_PROPOSALS_PER_TURN) continue;
-            String targetRaw = limit(str(p.get("target")), 80);
+            String targetRaw = limit(str(p.target()), 80);
             if (targetRaw.isBlank()) continue;
             ActorView target = actorReader.find(targetRaw).orElse(null);
             if (target == null || target.kind() != ActorKind.INDIVIDUAL) {
@@ -125,10 +129,10 @@ public class CharacterGoalService {
                 log.info(PromptLabels.get("character_goal.003"), actorName, target.name());
                 continue;
             }
-            String topic = limit(str(p.get("topic")), 80);
-            String suggestedGoal = limit(str(p.get("suggestedGoal")), 160);
+            String topic = limit(str(p.topic()), 80);
+            String suggestedGoal = limit(str(p.suggestedGoal()), 160);
             if (topic.isBlank()) topic = limit(suggestedGoal, 80);
-            String argument = limit(str(p.get("argument")), 300);
+            String argument = limit(str(p.argument()), 300);
             if (topic.isBlank() || argument.isBlank()) {
                 log.info(PromptLabels.get("character_goal.004"), actorName, target.name());
                 continue;
@@ -139,36 +143,32 @@ public class CharacterGoalService {
                 continue;
             }
             seen.add(key);
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("targetId", target.id());
-            m.put("targetName", target.name());
-            m.put("topic", topic);
-            m.put("argument", argument);
-            m.put("offer", limit(str(p.get("offer")), 200));
-            m.put("suggestedGoal", suggestedGoal);
-            m.put("suggestedSteps", sanitizeSteps(p.get("suggestedSteps"), 6, 160));
-            m.put("evidence", limit(str(p.get("evidence")), 200));
-            out.add(m);
+            out.add(new InfluenceProposal(
+                    null, target.id(), target.name(), topic, argument,
+                    limit(str(p.offer()), 200), suggestedGoal,
+                    sanitizeSteps(p.suggestedSteps(), 6, 160), limit(str(p.evidence()), 200)));
         }
         return out;
     }
 
-    public List<Map<String, Object>> sanitizeGoalUpdates(SaveState st, Actor actor, List<Map<String, Object>> raw) {
+    public List<GoalUpdate> sanitizeGoalUpdates(
+            SaveState st, Actor actor, List<GoalUpdate> raw) {
         return sanitizeGoalUpdates(st, actor == null ? null : actor.getId(), actor == null ? null : actor.getName(), raw);
     }
 
-    public List<Map<String, Object>> sanitizeGoalUpdatesView(SaveState st, ActorView actor, List<Map<String, Object>> raw) {
+    public List<GoalUpdate> sanitizeGoalUpdatesView(
+            SaveState st, ActorView actor, List<GoalUpdate> raw) {
         return sanitizeGoalUpdates(st, actor == null ? null : actor.id(), actor == null ? null : actor.name(), raw);
     }
 
-    private List<Map<String, Object>> sanitizeGoalUpdates(SaveState st, String actorId, String actorName,
-                                                           List<Map<String, Object>> raw) {
-        List<Map<String, Object>> out = new ArrayList<>();
+    private List<GoalUpdate> sanitizeGoalUpdates(
+            SaveState st, String actorId, String actorName, List<GoalUpdate> raw) {
+        List<GoalUpdate> out = new ArrayList<>();
         if (st == null || actorId == null || actorName == null || raw == null || raw.isEmpty()) return out;
         Map<String, Object> pending = SaveStateData.of(st).pendingProposals();
-        for (Map<String, Object> u : raw) {
+        for (GoalUpdate u : raw) {
             if (u == null || out.size() >= 3) continue;
-            String proposalId = limit(str(u.get("proposalId")), 40);
+            String proposalId = limit(str(u.proposalId()), 40);
             if (proposalId.isBlank()) continue;
             Object po = pending.get(proposalId);
             if (!(po instanceof Map<?, ?> pm)) {
@@ -179,35 +179,32 @@ public class CharacterGoalService {
                 log.info(PromptLabels.get("character_goal.007"), actorName, proposalId);
                 continue;
             }
-            String decision = normalizeDecision(str(u.get("decision")));
+            String decision = normalizeDecision(str(u.decision()));
             if (decision == null) {
-                log.info(PromptLabels.get("character_goal.008"), actorName, u.get("decision"));
+                log.info(PromptLabels.get("character_goal.008"), actorName, u.decision());
                 continue;
             }
-            String condition = limit(str(u.get("condition")), 200);
-            String reason = limit(str(u.get("reason")), 200);
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("proposalId", proposalId);
-            m.put("decision", decision);
-            if (!reason.isBlank()) m.put("reason", reason);
+            String condition = limit(str(u.condition()), 200);
+            String reason = limit(str(u.reason()), 200);
             if ("rejected".equals(decision)) {
-                out.add(m);
+                out.add(new GoalUpdate(proposalId, decision,
+                        null, null, null, null, null, reason));
                 continue;
             }
             if ("conditional".equals(decision) && condition.isBlank()) {
                 log.info(PromptLabels.get("character_goal.009"), actorName, proposalId);
                 continue;
             }
-            String action = str(u.get("goalAction")).toLowerCase(Locale.ROOT);
+            String action = str(u.goalAction()).toLowerCase(Locale.ROOT);
             if (!List.of("replace", "add", "modify", "none").contains(action)) action = "add";
             if ("none".equals(action)) action = "add";
-            String goalId = limit(str(u.get("goalId")), 40);
+            String goalId = limit(str(u.goalId()), 40);
             String proposalTopic = str(pm.get("topic"));
             String proposalGoal = str(pm.get("suggestedGoal"));
-            String newGoal = limit(str(u.get("newGoal")), 160);
+            String newGoal = limit(str(u.newGoal()), 160);
             if (newGoal.isBlank()) newGoal = limit(proposalGoal.isBlank() ? proposalTopic : proposalGoal, 160);
             if (newGoal.isBlank()) continue;
-            List<String> steps = sanitizeSteps(u.get("steps"), 6, 160);
+            List<String> steps = sanitizeSteps(u.steps(), 6, 160);
             if (steps.isEmpty()) steps = sanitizeSteps(pm.get("suggestedSteps"), 6, 160);
             if (steps.isEmpty()) steps = new ArrayList<>(List.of(newGoal));
             if ("conditional".equals(decision)) {
@@ -221,19 +218,15 @@ public class CharacterGoalService {
                     steps = withCond;
                 }
             }
-            m.put("goalAction", action);
-            if (!goalId.isBlank()) m.put("goalId", goalId);
-            m.put("newGoal", newGoal);
-            m.put("steps", steps);
-            if (!condition.isBlank()) m.put("condition", condition);
-            out.add(m);
+            out.add(new GoalUpdate(proposalId, decision, action, goalId,
+                    newGoal, steps, condition, reason));
         }
         return out;
     }
 
     // ================= 回合落库 =================
 
-    public void applyAgentOutputs(SaveState st, List<CharacterAgentService.AgentContribution> contributions, int turn) {
+    public void applyAgentOutputs(SaveState st, List<AgentContribution> contributions, int turn) {
         if (st == null) return;
         SaveStateData stateData = SaveStateData.of(st);
         List<String> notices = new ArrayList<>();
@@ -241,31 +234,32 @@ public class CharacterGoalService {
 
         // 1) 先处理对既有提案的回应（目标角色自己决定是否修改自己的目标）
         if (contributions != null) {
-            for (CharacterAgentService.AgentContribution c : contributions) {
+            for (AgentContribution c : contributions) {
                 if (c == null || c.goalUpdates() == null || c.goalUpdates().isEmpty()) continue;
-                for (Map<String, Object> upd : c.goalUpdates()) {
-                    resolveProposal(st, pending, str(upd.get("proposalId")), c.actorId(), c.actorName(), upd, turn, notices, false);
+                for (GoalUpdate upd : c.goalUpdates()) {
+                    resolveProposal(st, pending, upd == null ? null : str(upd.proposalId()),
+                            c.actorId(), c.actorName(), upd, turn, notices, false);
                 }
             }
         }
 
         // 2) 再登记本回合新提出的劝说提案
         if (contributions != null) {
-            for (CharacterAgentService.AgentContribution c : contributions) {
+            for (AgentContribution c : contributions) {
                 if (c == null || c.influenceProposals() == null || c.influenceProposals().isEmpty()) continue;
                 int added = 0;
-                for (Map<String, Object> p : c.influenceProposals()) {
-                    if (added >= MAX_PROPOSALS_PER_TURN) break;
-                    String toId = str(p.get("targetId"));
-                    String topic = str(p.get("topic"));
-                    String argument = str(p.get("argument"));
+                for (InfluenceProposal p : c.influenceProposals()) {
+                    if (p == null || added >= MAX_PROPOSALS_PER_TURN) continue;
+                    String toId = str(p.targetId());
+                    String topic = str(p.topic());
+                    String argument = str(p.argument());
                     if (toId.isBlank() || topic.isBlank() || argument.isBlank()) continue;
                     if (hasPendingSame(pending, c.actorId(), toId, topic)) {
-                        log.info(PromptLabels.get("character_goal.010"), c.actorName(), p.get("targetName"), topic);
+                        log.info(PromptLabels.get("character_goal.010"), c.actorName(), p.targetName(), topic);
                         continue;
                     }
                     if (pendingTargetCount(pending, toId) >= MAX_PENDING_PER_TARGET || pendingCount(pending) >= MAX_PENDING_TOTAL) {
-                        log.info(PromptLabels.get("character_goal.011"), c.actorName(), p.get("targetName"), topic);
+                        log.info(PromptLabels.get("character_goal.011"), c.actorName(), p.targetName(), topic);
                         continue;
                     }
                     String id = nextId("prop_", pending.keySet());
@@ -273,14 +267,14 @@ public class CharacterGoalService {
                     proposal.put("id", id);
                     proposal.put("from", c.actorName());
                     proposal.put("fromId", c.actorId());
-                    proposal.put("to", str(p.get("targetName")));
+                    proposal.put("to", str(p.targetName()));
                     proposal.put("toId", toId);
                     proposal.put("topic", topic);
                     proposal.put("argument", argument);
-                    proposal.put("offer", str(p.get("offer")));
-                    proposal.put("suggestedGoal", str(p.get("suggestedGoal")));
-                    proposal.put("suggestedSteps", new ArrayList<>(sanitizeSteps(p.get("suggestedSteps"), 6, 160)));
-                    proposal.put("evidence", str(p.get("evidence")));
+                    proposal.put("offer", str(p.offer()));
+                    proposal.put("suggestedGoal", str(p.suggestedGoal()));
+                    proposal.put("suggestedSteps", new ArrayList<>(sanitizeSteps(p.suggestedSteps(), 6, 160)));
+                    proposal.put("evidence", str(p.evidence()));
                     proposal.put("status", "pending");
                     proposal.put("createdTurn", turn);
                     proposal.put("updatedTurn", turn);
@@ -312,17 +306,18 @@ public class CharacterGoalService {
 
     @SuppressWarnings("unchecked")
     private Map<String, Object> resolveProposal(SaveState st, Map<String, Object> pending, String proposalId,
-                                               String ownerId, String ownerName, Map<String, Object> update,
+                                               String ownerId, String ownerName,
+                                               GoalUpdate update,
                                                int turn, List<String> notices, boolean playerDecided) {
-        if (proposalId == null || proposalId.isBlank()) return null;
+        if (proposalId == null || proposalId.isBlank() || update == null) return null;
         Object rawP = pending.get(proposalId);
         if (!(rawP instanceof Map<?, ?> pmRaw)) return null;
         Map<String, Object> p = (Map<String, Object>) pmRaw;
         if (!"pending".equals(str(p.get("status"))) || !ownerId.equals(str(p.get("toId")))) return null;
-        String decision = normalizeDecision(str(update.get("decision")));
+        String decision = normalizeDecision(str(update.decision()));
         if (decision == null) return null;
-        String reason = limit(str(update.get("reason")), 200);
-        String condition = limit(str(update.get("condition")), 200);
+        String reason = limit(str(update.reason()), 200);
+        String condition = limit(str(update.condition()), 200);
         if ("conditional".equals(decision) && condition.isBlank()) return null;
         String fromName = str(p.get("from"));
         String topic = str(p.get("topic"));
@@ -339,14 +334,14 @@ public class CharacterGoalService {
             return null;
         }
 
-        String action = str(update.get("goalAction")).toLowerCase(Locale.ROOT);
+        String action = str(update.goalAction()).toLowerCase(Locale.ROOT);
         if (action.isBlank() || "none".equals(action)) action = "add";
         if (!List.of("replace", "add", "modify").contains(action)) action = "add";
-        String goalId = limit(str(update.get("goalId")), 40);
-        String newGoal = limit(str(update.get("newGoal")), 160);
+        String goalId = limit(str(update.goalId()), 40);
+        String newGoal = limit(str(update.newGoal()), 160);
         if (newGoal.isBlank()) newGoal = limit(str(p.get("suggestedGoal")).isBlank() ? topic : str(p.get("suggestedGoal")), 160);
         if (newGoal.isBlank()) return null;
-        List<String> steps = sanitizeSteps(update.get("steps"), 6, 160);
+        List<String> steps = sanitizeSteps(update.steps(), 6, 160);
         if (steps.isEmpty()) steps = sanitizeSteps(p.get("suggestedSteps"), 6, 160);
         if (steps.isEmpty()) steps = new ArrayList<>(List.of(newGoal));
         if ("conditional".equals(decision)) {
@@ -536,16 +531,12 @@ public class CharacterGoalService {
         String condition = limit(str(body == null ? "" : body.get("condition")), 200);
         if ("conditional".equals(decision) && condition.isBlank()) throw new IllegalArgumentException("condition is required for conditional decision");
         String reason = limit(str(body == null ? "" : body.get("reason")), 200);
-        Map<String, Object> update = new LinkedHashMap<>();
-        update.put("proposalId", proposalId);
-        update.put("decision", decision);
-        update.put("condition", condition);
-        update.put("reason", reason);
-        update.put("goalAction", "replace");
         String proposalTopic = str(pm.get("topic"));
         String proposalGoal = str(pm.get("suggestedGoal"));
-        update.put("newGoal", proposalGoal.isBlank() ? proposalTopic : proposalGoal);
-        update.put("goalId", "");
+        GoalUpdate update = new GoalUpdate(
+                proposalId, decision, "replace", null,
+                proposalGoal.isBlank() ? proposalTopic : proposalGoal,
+                List.of(), condition, reason);
         List<String> notices = new ArrayList<>();
         int turn = stateData.turnNo() + 1;
         Map<String, Object> goal = resolveProposal(st, pending, proposalId, playerId, player.name(), update, turn, notices, true);

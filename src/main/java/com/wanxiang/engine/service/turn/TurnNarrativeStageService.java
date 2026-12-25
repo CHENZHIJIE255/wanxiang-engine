@@ -24,7 +24,6 @@ import com.wanxiang.engine.domain.secret.SecretMatcher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -56,7 +55,8 @@ public class TurnNarrativeStageService {
     public Draft generate(SaveState st, String input, TurnFactStageService.Result fact,
                           TurnCharacterStageService.Result characters) throws Exception {
         String narrSystem = scenarioPromptService.append("narrative",
-                scenarioPromptService.loadPrompt("narrative.txt"), protagonistName(st));
+                scenarioPromptService.loadPrompt("narrative.txt"),
+                TurnSupport.protagonistName(st, actorReader));
         String narrInput = contextBuilder.buildNarrativeInput(st, characters.factOutForNarrative(), input);
         String sideQuestNarr = sideQuestService.narrativeBlock(st);
         if (!sideQuestNarr.isBlank()) narrInput = narrInput + "\n" + sideQuestNarr + "\n";
@@ -103,6 +103,7 @@ public class TurnNarrativeStageService {
         String hardMsg = lockedFactViolation(st, narration, optionsNode);
         if (!hardMsg.isEmpty()) {
             log.info(PromptLabels.get("turn_pipeline.030"), hardMsg);
+            String failure = null;
             try {
                 JsonNode jh = om.readTree(llm.chat(st, "narrative_hard_rewrite", narrSystem,
                         narrInput + PromptLabels.get("turn_pipeline.031") + hardMsg));
@@ -115,10 +116,15 @@ public class TurnNarrativeStageService {
                     optionsNode = candidateOptions;
                     log.info(PromptLabels.get("turn_pipeline.032"));
                 } else {
-                    log.warn(PromptLabels.get("turn_pipeline.033"));
+                    failure = PromptLabels.get("turn_pipeline.033");
+                    log.warn(failure);
                 }
             } catch (Exception e) {
                 log.warn(PromptLabels.get("turn_pipeline.034"), e.getMessage());
+                failure = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            }
+            if (failure != null) {
+                throw new IllegalStateException("Narrative failed locked fact check after rewrite: " + failure);
             }
         }
         Sanitized finalOut = sanitizeForPlayer(st, narration, optionsNode);
@@ -232,8 +238,4 @@ public class TurnNarrativeStageService {
         return sb.toString();
     }
 
-    private String protagonistName(SaveState st) {
-        if (st == null || st.getPlayerId() == null) return "";
-        return actorReader.find(st.getPlayerId()).map(ActorView::name).orElse("");
-    }
 }

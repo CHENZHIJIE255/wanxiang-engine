@@ -1,18 +1,18 @@
 package com.wanxiang.engine.service.secret;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.wanxiang.engine.domain.secret.SecretExposure;
+import com.wanxiang.engine.domain.secret.SecretMatcher;
 import com.wanxiang.engine.domain.shared.ActorKind;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.service.character.CharacterAgentService;
 import com.wanxiang.engine.service.character.CharacterViewBuilder;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.state.SaveStateData;
-import com.wanxiang.engine.domain.secret.SecretMatcher;
+import com.wanxiang.engine.domain.agent.AgentContribution;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -35,8 +35,8 @@ public class SecretExposureDetector {
     private final CharacterViewBuilder viewBuilder;
 
     /** 在角色 Agent 调用前计算本回合 fact/主角行动里公开暴露的秘密（任意角色 fact 均可作为揭示来源） */
-    public List<Map<String, Object>> detectFromFactsAndInput(SaveState st, String playerInput, JsonNode facts, JsonNode factRoot) {
-        List<Map<String, Object>> out = new ArrayList<>();
+    public List<SecretExposure> detectFromFactsAndInput(SaveState st, String playerInput, JsonNode facts, JsonNode factRoot) {
+        List<SecretExposure> out = new ArrayList<>();
         if (st == null || st.getPlayerId() == null || st.getPlayerId().isBlank()) return out;
         String playerId = st.getPlayerId();
         ActorView player = actorReader.find(playerId).orElse(null);
@@ -45,7 +45,7 @@ public class SecretExposureDetector {
         String input = playerInput == null ? "" : playerInput;
         List<ActorView> validIndividuals = validIndividuals(st);
 
-        Map<String, Map<String, Object>> builders = new LinkedHashMap<>();
+        Map<String, SecretExposure> builders = new LinkedHashMap<>();
         Map<String, LinkedHashSet<String>> heardMap = new LinkedHashMap<>();
 
         // 1) 所有角色 facts 中的秘密揭示
@@ -65,9 +65,8 @@ public class SecretExposureDetector {
                     String hit = SecretMatcher.findHit(search, secret);
                     if (hit == null) continue;
                     String key = sid + "|" + speaker.id();
-                    Map<String, Object> b = builders.computeIfAbsent(key, k -> newExposureBuilder(st, secret, speaker.id(), present));
-                    addSource(b, "fact");
-                    if (b.get("matched") == null) b.put("matched", hit);
+                    SecretExposure b = builders.computeIfAbsent(key, k -> newExposure(st, secret, speaker.id(), present));
+                    builders.put(key, b.withSource("fact").withMatched(hit));
                     LinkedHashSet<String> heard = heardMap.computeIfAbsent(key, k -> new LinkedHashSet<>());
                     boolean hasPerceived = f.path("perceived_by").isArray();
                     if (hasPerceived) {
@@ -96,9 +95,8 @@ public class SecretExposureDetector {
             String inputHit = SecretMatcher.findHit(input, secret);
             if (inputHit == null) continue;
             String key = sid + "|" + playerId;
-            Map<String, Object> b = builders.computeIfAbsent(key, k -> newExposureBuilder(st, secret, playerId, present));
-            addSource(b, "player_input");
-            if (b.get("matched") == null) b.put("matched", inputHit);
+            SecretExposure b = builders.computeIfAbsent(key, k -> newExposure(st, secret, playerId, present));
+            builders.put(key, b.withSource("player_input").withMatched(inputHit));
             LinkedHashSet<String> heard = heardMap.computeIfAbsent(key, k -> new LinkedHashSet<>());
             for (ActorView observer : validIndividuals) {
                 if (observer.id().equals(playerId)) continue;
@@ -106,27 +104,26 @@ public class SecretExposureDetector {
             }
         }
 
-        for (Map.Entry<String, Map<String, Object>> en : builders.entrySet()) {
-            Map<String, Object> b = en.getValue();
+        for (Map.Entry<String, SecretExposure> en : builders.entrySet()) {
+            SecretExposure b = en.getValue();
             LinkedHashSet<String> heard = heardMap.getOrDefault(en.getKey(), new LinkedHashSet<>());
-            String revealer = String.valueOf(b.get("revealedBy"));
+            String revealer = b.revealedBy();
             List<String> orderedHeard = new ArrayList<>();
             // 先按在场顺序排列，再补上明确在 fact.perceived_by 中但不在 present 名单里的感知者（例如远程通讯/特定听者）
             for (String id : present) if (!id.equals(revealer) && heard.contains(id)) orderedHeard.add(id);
             for (String id : heard) if (!id.equals(revealer) && !orderedHeard.contains(id)) orderedHeard.add(id);
-            b.put("heardBy", orderedHeard);
-            out.add(b);
+            out.add(b.withHeardBy(orderedHeard));
         }
         return out;
     }
 
     /** 已通过校验的角色 Agent 台词/动作公开说出秘密时，生成额外 exposure */
-    public List<Map<String, Object>> detectFromAgentOutputs(SaveState st, List<CharacterAgentService.AgentContribution> contributions,
-                                                            JsonNode facts, JsonNode factRoot) {
-        List<Map<String, Object>> out = new ArrayList<>();
+    public List<SecretExposure> detectFromAgentOutputs(SaveState st, List<AgentContribution> contributions,
+                                                        JsonNode facts, JsonNode factRoot) {
+        List<SecretExposure> out = new ArrayList<>();
         if (st == null || contributions == null || contributions.isEmpty()) return out;
         List<String> present = new ArrayList<>(sceneActorIds(st, facts, factRoot, contributions));
-        for (CharacterAgentService.AgentContribution c : contributions) {
+        for (AgentContribution c : contributions) {
             String text = (c.speech() == null ? "" : c.speech()) + " " + (c.action() == null ? "" : c.action());
             if (text.isBlank()) continue;
             ActorView speaker = actorReader.find(c.actorId()).orElse(null);
@@ -136,47 +133,31 @@ public class SecretExposureDetector {
                 if (sid.isBlank() || String.valueOf(secret.get("ownerId")).equals("null")) continue;
                 String hit = SecretMatcher.findHit(text, secret);
                 if (hit == null) continue;
-                Map<String, Object> b = newExposureBuilder(st, secret, speaker.id(), present);
-                addSource(b, "agent_output");
-                b.put("matched", hit);
+                SecretExposure b = newExposure(st, secret, speaker.id(), present)
+                        .withSource("agent_output").withMatched(hit);
                 List<String> heard = new ArrayList<>();
                 for (String id : present) if (!id.equals(speaker.id())) heard.add(id);
-                b.put("heardBy", heard);
-                out.add(b);
+                out.add(b.withHeardBy(heard));
             }
         }
         return out;
     }
 
     /** 合并两批 exposure：同一 secretId + revealedBy 合并 sources / present / heardBy */
-    public List<Map<String, Object>> combineExposures(List<Map<String, Object>> base, List<Map<String, Object>> more) {
-        Map<String, Map<String, Object>> byKey = new LinkedHashMap<>();
-        List<Map<String, Object>> all = new ArrayList<>();
+    public List<SecretExposure> combineExposures(List<SecretExposure> base, List<SecretExposure> more) {
+        Map<String, SecretExposure> byKey = new LinkedHashMap<>();
+        List<SecretExposure> all = new ArrayList<>();
         if (base != null) all.addAll(base);
         if (more != null) all.addAll(more);
-        for (Map<String, Object> e : all) {
+        for (SecretExposure e : all) {
             if (e == null) continue;
-            String key = e.get("secretId") + "|" + e.get("revealedBy");
-            Map<String, Object> existing = byKey.get(key);
+            String key = e.secretId() + "|" + e.revealedBy();
+            SecretExposure existing = byKey.get(key);
             if (existing == null) {
-                Map<String, Object> copy = new LinkedHashMap<>(e);
-                copy.put("sources", new ArrayList<>(SecretStateStore.stringList(e.get("sources"))));
-                copy.put("present", new ArrayList<>(SecretStateStore.stringList(e.get("present"))));
-                copy.put("heardBy", new ArrayList<>(SecretStateStore.stringList(e.get("heardBy"))));
-                byKey.put(key, copy);
-                continue;
+                byKey.put(key, e);
+            } else {
+                byKey.put(key, existing.merge(e));
             }
-            for (String s : SecretStateStore.stringList(e.get("sources"))) {
-                List<String> sources = SecretStateStore.stringList(existing.get("sources"));
-                if (!sources.contains(s)) sources.add(s);
-                existing.put("sources", sources);
-            }
-            for (String field : List.of("present", "heardBy")) {
-                List<String> merged = SecretStateStore.stringList(existing.get(field));
-                for (String id : SecretStateStore.stringList(e.get(field))) if (!merged.contains(id)) merged.add(id);
-                existing.put(field, merged);
-            }
-            if (existing.get("matched") == null && e.get("matched") != null) existing.put("matched", e.get("matched"));
         }
         return new ArrayList<>(byKey.values());
     }
@@ -234,12 +215,12 @@ public class SecretExposureDetector {
     }
 
     private LinkedHashSet<String> sceneActorIds(SaveState st, JsonNode facts, JsonNode factRoot,
-                                                List<CharacterAgentService.AgentContribution> contributions) {
+                                                List<AgentContribution> contributions) {
         LinkedHashSet<String> present = new LinkedHashSet<>(presentActorIds(st, null, factRoot));
         Set<String> speakerIds = new LinkedHashSet<>();
         Map<String, Object> status = SaveStateData.of(st).npcStatus();
         if (contributions != null) {
-            for (CharacterAgentService.AgentContribution c : contributions) {
+            for (AgentContribution c : contributions) {
                 speakerIds.add(c.actorId());
                 ActorView a = actorReader.find(c.actorId()).orElse(null);
                 if (a == null || a.kind() != ActorKind.INDIVIDUAL) continue;
@@ -274,29 +255,22 @@ public class SecretExposureDetector {
         return present;
     }
 
-    private Map<String, Object> newExposureBuilder(SaveState st, Map<String, Object> secret, String revealedBy, List<String> present) {
-        Map<String, Object> e = new LinkedHashMap<>();
-        e.put("turn", SaveStateData.of(st).turnNo() + 1);
-        e.put("day", st.getDay());
-        e.put("hour", st.getHour());
-        e.put("minute", st.getMinute());
-        e.put("secretId", String.valueOf(secret.get("id")));
-        e.put("ownerId", String.valueOf(secret.get("ownerId")));
-        e.put("secretText", secret.get("text") == null ? "" : String.valueOf(secret.get("text")));
-        e.put("keywords", new ArrayList<>(SecretMatcher.keywordsOf(secret)));
-        e.put("revealedBy", revealedBy);
-        e.put("revealedByName", actorReader.find(revealedBy).map(ActorView::name).orElse(revealedBy));
-        e.put("matched", null);
-        e.put("sources", new ArrayList<String>());
-        e.put("present", new ArrayList<>(present));
-        e.put("heardBy", new ArrayList<String>());
-        return e;
-    }
-
-    @SuppressWarnings("unchecked")
-    private void addSource(Map<String, Object> builder, String source) {
-        List<String> sources = builder.get("sources") instanceof List<?> l ? (List<String>) l : new ArrayList<>();
-        if (!sources.contains(source)) sources.add(source);
-        builder.put("sources", sources);
+    private SecretExposure newExposure(SaveState st, Map<String, Object> secret, String revealedBy, List<String> present) {
+        return new SecretExposure(
+                SaveStateData.of(st).turnNo() + 1,
+                st.getDay(),
+                st.getHour(),
+                st.getMinute(),
+                String.valueOf(secret.get("id")),
+                String.valueOf(secret.get("ownerId")),
+                secret.get("text") == null ? "" : String.valueOf(secret.get("text")),
+                SecretMatcher.keywordsOf(secret),
+                revealedBy,
+                actorReader.find(revealedBy).map(ActorView::name).orElse(revealedBy),
+                null,
+                List.of(),
+                present,
+                List.of()
+        );
     }
 }

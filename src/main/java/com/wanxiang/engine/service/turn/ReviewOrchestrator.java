@@ -15,14 +15,11 @@ import com.wanxiang.engine.service.context.ContextBudgetService;
 import com.wanxiang.engine.service.context.ContextBuilder;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.read.ActorReader;
-import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.scenario.ScenarioPromptService;
 import com.wanxiang.engine.service.secret.SecretClaimService;
-import com.wanxiang.engine.support.LogRedactor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -55,7 +52,7 @@ public class ReviewOrchestrator {
     public JsonNode review(SaveState st, String input, String narration, JsonNode options,
                            JsonNode deltas, JsonNode facts) {
         String playerId = st == null ? null : st.getPlayerId();
-        String protagonist = playerId == null ? "" : actorReader.find(playerId).map(ActorView::name).orElse(playerId);
+        String protagonist = playerId == null ? "" : TurnSupport.protagonistName(st, actorReader, playerId);
         String sysKnowledge = scenarioPromptService.append("review",
                 scenarioPromptService.loadPrompt("review_knowledge.txt"), protagonist);
         String sysNarrative = scenarioPromptService.append("review",
@@ -112,7 +109,8 @@ public class ReviewOrchestrator {
             JsonNode r = om.readTree(raw);
             if (r != null && r.isObject() && r.has("pass")) return r;
             String snippet = raw == null ? "" : raw.substring(0, Math.min(200, raw.length()));
-            log.warn(PromptLabels.get("turn_pipeline.063"), raw == null ? 0 : raw.length(), redactForLog(snippet));
+            log.warn(PromptLabels.get("turn_pipeline.063"), raw == null ? 0 : raw.length(),
+                    TurnSupport.redactForLog(snippet, llmRuntimeConfig));
         } catch (Exception e) {
             log.warn(PromptLabels.get("turn_pipeline.064"), e.getMessage());
         }
@@ -151,17 +149,6 @@ public class ReviewOrchestrator {
         if (!deltaPatch.isEmpty()) merged.set("deltas_patch", deltaPatch);
         if (!factsPatch.isEmpty()) merged.set("facts_patch", factsPatch);
         return merged;
-    }
-
-    private String redactForLog(String text) {
-        String key = null;
-        try {
-            LlmRuntimeConfig.Settings settings = llmRuntimeConfig == null ? null : llmRuntimeConfig.current();
-            key = settings == null ? null : settings.getApiKey();
-        } catch (Exception ignored) {
-            // best-effort：取不到 API key 时仍使用通用脱敏规则
-        }
-        return LogRedactor.redact(text, key);
     }
 
 }

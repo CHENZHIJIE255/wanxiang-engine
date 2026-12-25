@@ -5,14 +5,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
+import com.wanxiang.engine.domain.agent.AgentContribution;
+import com.wanxiang.engine.domain.agent.AgentPrivateMessage;
+import com.wanxiang.engine.domain.agent.AgentRelation;
+import com.wanxiang.engine.domain.agent.GoalUpdate;
+import com.wanxiang.engine.domain.agent.InfluenceProposal;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /** 解析角色 Agent 的 JSON 输出为 AgentContribution（纯解析/字段白名单，不做知识判断） */
 @Slf4j
@@ -23,7 +25,7 @@ public class AgentResponseParser {
     private final ObjectMapper om;
     private final ActorReader actorReader;
 
-    public CharacterAgentService.AgentContribution parse(Actor actor, String raw) {
+    public AgentContribution parse(Actor actor, String raw) {
         JsonNode j;
         try {
             j = om.readTree(stripFence(raw));
@@ -45,105 +47,135 @@ public class AgentResponseParser {
         String intent = limit(j.path("intent").asText(""), 80);
         String emotion = limit(j.path("emotion").asText(""), 40);
         String memoryNote = limit(j.path("memoryNote").asText(""), 200);
-        List<Map<String, Object>> proposals = parseProposals(j.path("influence_proposals"));
-        List<Map<String, Object>> goalUpdates = parseGoalUpdates(j.path("goal_updates"));
-        List<Map<String, Object>> privateMessages = parsePrivateMessages(j.path("private_messages"));
+        List<InfluenceProposal> proposals = parseProposals(j.path("influence_proposals"));
+        List<GoalUpdate> goalUpdates = parseGoalUpdates(j.path("goal_updates"));
+        List<AgentPrivateMessage> privateMessages = parsePrivateMessages(j.path("private_messages"));
         if (speech.isBlank() && action.isBlank() && memoryNote.isBlank() && j.path("relations").isEmpty()
                 && proposals.isEmpty() && goalUpdates.isEmpty() && privateMessages.isEmpty()) return null;
 
-        List<Map<String, Object>> relations = new ArrayList<>();
+        List<AgentRelation> relations = new ArrayList<>();
         JsonNode rels = j.path("relations");
         if (rels.isMissingNode() && j.path("knowledgeChanges").isArray()) rels = j.path("knowledgeChanges");
         if (rels.isArray()) {
             int count = 0;
             for (JsonNode r : rels) {
                 if (!r.isObject()) continue;
-                Map<String, Object> m = new LinkedHashMap<>();
-                for (String[] pair : new String[][]{
-                        {"subjectRaw", "subject"}, {"topic", "topic"}, {"from", "from"}, {"to", "to"},
-                        {"attitude", "attitude"}, {"knownAs", "knownAs"}, {"how", "how"},
-                        {"secretId", "secretId"}, {"confidence", "confidence"}}) {
-                    String v = r.path(pair[1]).asText("").trim();
-                    if (!v.isBlank()) m.put(pair[0], v);
-                }
-                if (r.has("knowsIdentity")) m.put("knowsIdentity", r.path("knowsIdentity").asBoolean(false));
-                if (r.has("importance")) m.put("importance", r.path("importance").asDouble(0));
-                if (r.has("keyEvent")) m.put("keyEvent", r.path("keyEvent").asBoolean(false));
+                List<String> knownSecretIds = null;
                 if (r.path("knownSecretIds").isArray()) {
                     List<String> ids = new ArrayList<>();
                     for (JsonNode x : r.path("knownSecretIds")) if (!x.asText("").isBlank()) ids.add(x.asText(""));
-                    if (!ids.isEmpty()) m.put("knownSecretIds", ids);
+                    if (!ids.isEmpty()) knownSecretIds = ids;
                 }
-                relations.add(m);
+                relations.add(new AgentRelation(
+                        null,
+                        r.path("subject").asText(""),
+                        null,
+                        r.path("topic").asText(""),
+                        r.path("from").asText(""),
+                        r.path("to").asText(""),
+                        r.path("attitude").asText(""),
+                        r.path("knownAs").asText(""),
+                        r.has("knowsIdentity") ? r.path("knowsIdentity").asBoolean(false) : null,
+                        r.path("secretId").asText(""),
+                        knownSecretIds,
+                        r.path("how").asText(""),
+                        r.path("confidence").asText(""),
+                        r.has("importance") ? r.path("importance").asDouble(0) : null,
+                        r.has("keyEvent") ? r.path("keyEvent").asBoolean(false) : null
+                ));
                 if (++count >= 6) break;
             }
         }
         boolean agendaAdvance = j.path("agendaAdvance").asBoolean(false);
-        return new CharacterAgentService.AgentContribution(actor.getId(), actor.getName(),
+        return new AgentContribution(actor.getId(), actor.getName(),
                 nullIfBlank(speech), nullIfBlank(action), nullIfBlank(intent), nullIfBlank(emotion),
                 nullIfBlank(memoryNote), relations, agendaAdvance, List.of(), proposals, goalUpdates, privateMessages);
     }
 
-    private List<Map<String, Object>> parseProposals(JsonNode arr) {
-        List<Map<String, Object>> out = new ArrayList<>();
+    private List<InfluenceProposal> parseProposals(JsonNode arr) {
+        List<InfluenceProposal> out = new ArrayList<>();
         if (arr == null || !arr.isArray()) return out;
         for (JsonNode p : arr) {
             if (!p.isObject() || out.size() >= 2) continue;
-            Map<String, Object> m = new LinkedHashMap<>();
-            for (String key : new String[]{"target", "topic", "argument", "offer", "suggestedGoal", "evidence"}) {
-                String v = p.path(key).asText("").trim();
-                if (!v.isBlank()) m.put(key, key.equals("argument") ? limit(v, 300) : limit(v, 200));
-            }
+            String target = p.path("target").asText("").trim();
+            String topic = p.path("topic").asText("").trim();
+            String argument = p.path("argument").asText("").trim();
+            String offer = p.path("offer").asText("").trim();
+            String suggestedGoal = p.path("suggestedGoal").asText("").trim();
+            String evidence = p.path("evidence").asText("").trim();
+            List<String> steps = null;
             if (p.path("suggestedSteps").isArray()) {
-                List<String> steps = new ArrayList<>();
+                List<String> parsedSteps = new ArrayList<>();
                 for (JsonNode x : p.path("suggestedSteps")) {
                     String s = x.isTextual() ? x.asText("").trim() : x.path("text").asText("").trim();
-                    if (!s.isBlank() && steps.size() < 6) steps.add(limit(s, 160));
+                    if (!s.isBlank() && parsedSteps.size() < 6) parsedSteps.add(limit(s, 160));
                 }
-                if (!steps.isEmpty()) m.put("suggestedSteps", steps);
+                if (!parsedSteps.isEmpty()) steps = parsedSteps;
             }
-            if (!m.isEmpty()) out.add(m);
+            boolean hasContent = !target.isBlank() || !topic.isBlank() || !argument.isBlank()
+                    || !offer.isBlank() || !suggestedGoal.isBlank() || !evidence.isBlank()
+                    || (steps != null && !steps.isEmpty());
+            if (!hasContent) continue;
+            out.add(new InfluenceProposal(
+                    target, limitOrNull(topic, 200), limitOrNull(argument, 300),
+                    limitOrNull(offer, 200), limitOrNull(suggestedGoal, 200),
+                    steps, limitOrNull(evidence, 200)));
         }
         return out;
     }
 
-    private List<Map<String, Object>> parsePrivateMessages(JsonNode arr) {
-        List<Map<String, Object>> out = new ArrayList<>();
+    private List<AgentPrivateMessage> parsePrivateMessages(JsonNode arr) {
+        List<AgentPrivateMessage> out = new ArrayList<>();
         if (arr == null || !arr.isArray()) return out;
         for (JsonNode msg : arr) {
             if (!msg.isObject() || out.size() >= 2) continue;
-            Map<String, Object> m = new LinkedHashMap<>();
-            for (String key : new String[]{"to", "text", "purpose"}) {
-                String v = msg.path(key).asText("").trim();
-                if (!v.isBlank()) m.put(key, limit(v, "text".equals(key) ? 200 : 80));
-            }
-            if (msg.has("expectsReply")) m.put("expectsReply", msg.path("expectsReply").asBoolean(false));
-            if (!m.isEmpty()) out.add(m);
+            String to = msg.path("to").asText("").trim();
+            String text = msg.path("text").asText("").trim();
+            String purpose = msg.path("purpose").asText("").trim();
+            Boolean expectsReply = msg.has("expectsReply") ? msg.path("expectsReply").asBoolean(false) : null;
+            if (to.isBlank() && text.isBlank() && purpose.isBlank() && !msg.has("expectsReply")) continue;
+            out.add(new AgentPrivateMessage(
+                    limitOrNull(to, 80), limitOrNull(text, 200), limitOrNull(purpose, 80), expectsReply));
         }
         return out;
     }
 
-    private List<Map<String, Object>> parseGoalUpdates(JsonNode arr) {
-        List<Map<String, Object>> out = new ArrayList<>();
+    private List<GoalUpdate> parseGoalUpdates(JsonNode arr) {
+        List<GoalUpdate> out = new ArrayList<>();
         if (arr == null || !arr.isArray()) return out;
         for (JsonNode u : arr) {
             if (!u.isObject() || out.size() >= 3) continue;
-            Map<String, Object> m = new LinkedHashMap<>();
-            for (String key : new String[]{"proposalId", "decision", "goalAction", "goalId", "newGoal", "condition", "reason"}) {
-                String v = u.path(key).asText("").trim();
-                if (!v.isBlank()) m.put(key, limit(v, 200));
-            }
+            String proposalId = u.path("proposalId").asText("").trim();
+            String decision = u.path("decision").asText("").trim();
+            String goalAction = u.path("goalAction").asText("").trim();
+            String goalId = u.path("goalId").asText("").trim();
+            String newGoal = u.path("newGoal").asText("").trim();
+            String condition = u.path("condition").asText("").trim();
+            String reason = u.path("reason").asText("").trim();
+            List<String> steps = null;
             if (u.path("steps").isArray()) {
-                List<String> steps = new ArrayList<>();
+                List<String> parsedSteps = new ArrayList<>();
                 for (JsonNode x : u.path("steps")) {
                     String s = x.isTextual() ? x.asText("").trim() : x.path("text").asText("").trim();
-                    if (!s.isBlank() && steps.size() < 6) steps.add(limit(s, 160));
+                    if (!s.isBlank() && parsedSteps.size() < 6) parsedSteps.add(limit(s, 160));
                 }
-                if (!steps.isEmpty()) m.put("steps", steps);
+                if (!parsedSteps.isEmpty()) steps = parsedSteps;
             }
-            if (!m.isEmpty()) out.add(m);
+            boolean hasContent = !proposalId.isBlank() || !decision.isBlank() || !goalAction.isBlank()
+                    || !goalId.isBlank() || !newGoal.isBlank() || !condition.isBlank() || !reason.isBlank()
+                    || (steps != null && !steps.isEmpty());
+            if (!hasContent) continue;
+            out.add(new GoalUpdate(
+                    limitOrNull(proposalId, 200), limitOrNull(decision, 200), limitOrNull(goalAction, 200),
+                    limitOrNull(goalId, 200), limitOrNull(newGoal, 200), steps,
+                    limitOrNull(condition, 200), limitOrNull(reason, 200)));
         }
         return out;
+    }
+
+    private static String limitOrNull(String value, int max) {
+        if (value == null || value.isBlank()) return null;
+        return limit(value, max);
     }
 
     private static String stripFence(String raw) {

@@ -1,7 +1,9 @@
 package com.wanxiang.engine.service.secret;
 
+import com.wanxiang.engine.domain.secret.SecretClaim;
+import com.wanxiang.engine.domain.secret.SecretExposure;
+import com.wanxiang.engine.domain.secret.SecretKnowledgeEntry;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.service.StateData;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -28,74 +30,77 @@ public class SecretStateStore {
 
     // ================= secretExposures =================
 
-    public List<Map<String, Object>> exposures(SaveState st) {
-        List<Map<String, Object>> out = new ArrayList<>();
+    public List<SecretExposure> exposures(SaveState st) {
+        List<SecretExposure> out = new ArrayList<>();
         if (st == null || st.getData() == null) return out;
         if (st.getData().get(KEY_EXPOSURES) instanceof List<?> old) {
-            for (Object o : old) if (o instanceof Map<?, ?> m) out.add(copyMap(m));
+            for (Object o : old) if (o instanceof Map<?, ?> m) {
+                SecretExposure exposure = SecretExposure.fromMap(m);
+                if (exposure != null) out.add(exposure);
+            }
         }
         return out;
     }
 
     /** 合并新 exposure：同一 turn + secretId + revealedBy 覆盖旧条目，并裁剪到最近 60 条展示 */
-    public List<Map<String, Object>> mergedExposures(SaveState st, List<Map<String, Object>> fresh) {
-        List<Map<String, Object>> merged = exposures(st);
+    public List<SecretExposure> mergedExposures(SaveState st, List<SecretExposure> fresh) {
+        List<SecretExposure> merged = exposures(st);
         Set<String> freshKeys = new LinkedHashSet<>();
-        if (fresh != null) for (Map<String, Object> e : fresh) freshKeys.add(exposureKey(e));
-        merged.removeIf(e -> freshKeys.contains(exposureKey(e)));
-        if (fresh != null) for (Map<String, Object> e : fresh) merged.add(copyMap(e));
+        if (fresh != null) for (SecretExposure e : fresh) if (e != null) freshKeys.add(e.key());
+        merged.removeIf(e -> freshKeys.contains(e.key()));
+        if (fresh != null) for (SecretExposure e : fresh) if (e != null) merged.add(e);
         if (merged.size() > MAX_EXPOSURES) {
             merged = new ArrayList<>(merged.subList(merged.size() - MAX_EXPOSURES, merged.size()));
         }
         return merged;
     }
 
-    public void putMergedExposures(SaveState st, List<Map<String, Object>> fresh) {
+    public void putMergedExposures(SaveState st, List<SecretExposure> fresh) {
         if (st == null || st.getData() == null) return;
-        st.getData().put(KEY_EXPOSURES, mergedExposures(st, fresh));
+        List<Map<String, Object>> stored = new ArrayList<>();
+        for (SecretExposure e : mergedExposures(st, fresh)) stored.add(e.toMap());
+        st.getData().put(KEY_EXPOSURES, stored);
     }
 
     public Set<String> exposureHeardSecretIds(SaveState st, String actorId, int skipTurn) {
         Set<String> out = new LinkedHashSet<>();
         if (st == null || actorId == null || st.getData() == null) return out;
-        for (Map<String, Object> e : exposures(st)) {
-            if (e.get("secretId") == null) continue;
-            if (skipTurn >= 0 && StateData.num(e.get("turn"), -1) == skipTurn) continue;
-            Object heard = e.get("heardBy");
-            if (!(heard instanceof List<?> hl)) continue;
-            for (Object id : hl) {
-                if (id != null && actorId.equals(String.valueOf(id))) { out.add(String.valueOf(e.get("secretId"))); break; }
-            }
+        for (SecretExposure e : exposures(st)) {
+            if (e.secretId().isBlank()) continue;
+            if (skipTurn >= 0 && e.turn() == skipTurn) continue;
+            if (e.heardBy().contains(actorId)) out.add(e.secretId());
         }
         return out;
     }
 
     // ================= secretKnowledgeLog =================
 
-    public List<Map<String, Object>> knowledgeLog(SaveState st, String actorId) {
-        List<Map<String, Object>> out = new ArrayList<>();
+    public List<SecretKnowledgeEntry> knowledgeLog(SaveState st, String actorId) {
+        List<SecretKnowledgeEntry> out = new ArrayList<>();
         if (st == null || actorId == null || st.getData() == null) return out;
         if (!(st.getData().get(KEY_KNOWLEDGE_LOG) instanceof Map<?, ?> log)) return out;
         Object mine = log.get(actorId);
         if (!(mine instanceof List<?> l)) return out;
-        for (Object o : l) if (o instanceof Map<?, ?> m) out.add(copyMap(m));
+        for (Object o : l) if (o instanceof Map<?, ?> m) {
+            SecretKnowledgeEntry entry = SecretKnowledgeEntry.fromMap(m);
+            if (entry != null) out.add(entry);
+        }
         return out;
     }
 
     public boolean hasKnowledgeLog(SaveState st, String actorId, String secretId) {
         if (secretId == null) return false;
-        for (Map<String, Object> e : knowledgeLog(st, actorId)) {
-            if (secretId.equals(String.valueOf(e.get("secretId")))) return true;
+        for (SecretKnowledgeEntry e : knowledgeLog(st, actorId)) {
+            if (secretId.equals(e.secretId())) return true;
         }
         return false;
     }
 
     /** 追加角色知识日志 */
-    public void appendKnowledgeEntry(SaveState st, String actorId, Map<String, Object> entry) {
+    public void appendKnowledgeEntry(SaveState st, String actorId, SecretKnowledgeEntry entry) {
         if (st == null || st.getData() == null || actorId == null || actorId.isBlank() || entry == null) return;
-        Map<String, Object> log;
+        Map<String, Object> log = new LinkedHashMap<>();
         if (st.getData().get(KEY_KNOWLEDGE_LOG) instanceof Map<?, ?> m) {
-            log = new LinkedHashMap<>();
             for (Map.Entry<?, ?> e : m.entrySet()) {
                 List<Map<String, Object>> entries = new ArrayList<>();
                 if (e.getValue() instanceof List<?> l) {
@@ -103,43 +108,44 @@ public class SecretStateStore {
                 }
                 log.put(String.valueOf(e.getKey()), entries);
             }
-        } else {
-            log = new LinkedHashMap<>();
         }
         List<Map<String, Object>> entries = new ArrayList<>();
         if (log.get(actorId) instanceof List<?> l) {
             for (Object o : l) if (o instanceof Map<?, ?> em) entries.add(copyMap(em));
         }
-        entries.add(copyMap(entry));
+        entries.add(entry.toMap());
         log.put(actorId, entries);
         st.getData().put(KEY_KNOWLEDGE_LOG, log);
     }
 
     public Set<String> logSecretIds(SaveState st, String actorId) {
         Set<String> out = new LinkedHashSet<>();
-        for (Map<String, Object> e : knowledgeLog(st, actorId)) {
-            if (e.get("secretId") != null) out.add(String.valueOf(e.get("secretId")));
+        for (SecretKnowledgeEntry e : knowledgeLog(st, actorId)) {
+            if (!e.secretId().isBlank()) out.add(e.secretId());
         }
         return out;
     }
 
     // ================= secretClaims =================
 
-    public List<Map<String, Object>> claims(SaveState st) {
-        List<Map<String, Object>> out = new ArrayList<>();
+    public List<SecretClaim> claims(SaveState st) {
+        List<SecretClaim> out = new ArrayList<>();
         if (st == null || st.getData() == null) return out;
         if (st.getData().get(KEY_CLAIMS) instanceof List<?> old) {
-            for (Object o : old) if (o instanceof Map<?, ?> m) out.add(copyMap(m));
+            for (Object o : old) if (o instanceof Map<?, ?> m) {
+                SecretClaim claim = SecretClaim.fromMap(m);
+                if (claim != null) out.add(claim);
+            }
         }
         return out;
     }
 
-    public void putClaims(SaveState st, List<Map<String, Object>> claims) {
+    public void putClaims(SaveState st, List<SecretClaim> claims) {
         if (st == null || st.getData() == null) return;
         List<Map<String, Object>> out = new ArrayList<>();
         if (claims != null) {
-            for (Map<String, Object> claim : claims) {
-                if (claim != null) out.add(copyMap(claim));
+            for (SecretClaim claim : claims) {
+                if (claim != null) out.add(claim.toMap());
             }
         }
         st.getData().put(KEY_CLAIMS, out);
@@ -160,10 +166,6 @@ public class SecretStateStore {
         List<String> out = new ArrayList<>();
         if (o instanceof List<?> l) for (Object v : l) if (v != null) out.add(String.valueOf(v));
         return out;
-    }
-
-    private String exposureKey(Map<?, ?> e) {
-        return e.get("turn") + "|" + e.get("secretId") + "|" + e.get("revealedBy");
     }
 
     private static Map<String, Object> copyMap(Map<?, ?> m) {

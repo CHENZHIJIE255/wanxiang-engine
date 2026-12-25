@@ -3,6 +3,7 @@ package com.wanxiang.engine.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.domain.actor.Actor;
+import com.wanxiang.engine.domain.secret.SecretClaim;
 import com.wanxiang.engine.domain.shared.ActorKind;
 import com.wanxiang.engine.domain.shared.Control;
 import com.wanxiang.engine.domain.state.SaveState;
@@ -13,7 +14,6 @@ import com.wanxiang.engine.service.read.DefaultActorReader;
 import com.wanxiang.engine.service.secret.SecretStateStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -66,7 +66,7 @@ class SecretClaimServiceTest {
         hostile.put("attitude", "hostile");
         when(knowledge.impressionFor(friend.getId(), hero.getId())).thenReturn(trusted);
         when(knowledge.impressionFor(dealer.getId(), hero.getId())).thenReturn(hostile);
-        service = new SecretClaimService(om, new DefaultActorReader(actorRepo), knowledge, new SecretStateStore());
+        service = new SecretClaimService(new DefaultActorReader(actorRepo), knowledge, new SecretStateStore());
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("turnNo", 0);
         data.put("npcStatus", new LinkedHashMap<>());
@@ -78,24 +78,21 @@ class SecretClaimServiceTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
     void unauthorizedAccusationBecomesUnverifiedClaimWithoutGrantingKnowledge() {
-        List<Map<String, Object>> claims = service.detectPlayerClaims(st, "我指着他说：你就是那个警察卧底！", facts, null);
+        List<SecretClaim> claims = service.detectPlayerClaims(st, "我指着他说：你就是那个警察卧底！", facts, null);
         assertEquals(1, claims.size());
-        Map<String, Object> c = claims.get(0);
-        assertEquals("unverified", c.get("status"));
-        assertEquals("s_dealer_cop", c.get("targetSecretId"));
-        assertEquals(dealer.getId(), c.get("targetOwnerId"));
-        assertEquals(hero.getId(), c.get("claimantId"));
-        assertEquals("unverified", c.get("confidence"));
-        assertEquals("unverified", c.get("authenticity"));
-        assertTrue(c.get("evidence") instanceof Map<?, ?>);
-        Map<?, ?> createdEv = (Map<?, ?>) c.get("evidence");
-        assertEquals("testimony", createdEv.get("type"));
-        assertEquals(false, createdEv.get("verified"));
-        assertEquals(false, createdEv.get("verifiable"));
-        assertTrue(((List<String>) c.get("heardBy")).containsAll(List.of(dealer.getId(), friend.getId())));
-        assertFalse(((List<String>) c.get("heardBy")).contains(hero.getId()));
+        SecretClaim c = claims.get(0);
+        assertEquals("unverified", c.status());
+        assertEquals("s_dealer_cop", c.targetSecretId());
+        assertEquals(dealer.getId(), c.targetOwnerId());
+        assertEquals(hero.getId(), c.claimantId());
+        assertEquals("unverified", c.confidence());
+        assertEquals("unverified", c.authenticity());
+        assertEquals("testimony", c.evidence().type());
+        assertEquals(false, c.evidence().verified());
+        assertEquals(false, c.evidence().verifiable());
+        assertTrue(c.heardBy().containsAll(List.of(dealer.getId(), friend.getId())));
+        assertFalse(c.heardBy().contains(hero.getId()));
 
         // 未落库前 st.data 没有 claim；merge in memory 仅用于同回合视图/闸门
         assertNull(st.getData().get(SecretStateStore.KEY_CLAIMS));
@@ -141,7 +138,7 @@ class SecretClaimServiceTest {
     @Test
     void authorizedPlayerKnowledgeIsNotTreatedAsClaim() {
         when(knowledge.authorizedSecretIds(hero.getId(), st)).thenReturn(Set.of("s_dealer_cop"));
-        List<Map<String, Object>> claims = service.detectPlayerClaims(st, "我告诉大家他是警察卧底", facts, null);
+        List<SecretClaim> claims = service.detectPlayerClaims(st, "我告诉大家他是警察卧底", facts, null);
         assertTrue(claims.isEmpty(), "玩家确实知道秘密时走正式 exposition，不应记为 claim");
     }
 }

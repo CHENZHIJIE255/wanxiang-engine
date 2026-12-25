@@ -1,22 +1,21 @@
 package com.wanxiang.engine.service.secret;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.wanxiang.engine.domain.secret.SecretClaim;
+import com.wanxiang.engine.domain.secret.SecretMatcher;
 import com.wanxiang.engine.domain.shared.ActorKind;
 import com.wanxiang.engine.domain.state.SaveState;
-import com.wanxiang.engine.service.StateData;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.state.SaveStateData;
-import com.wanxiang.engine.domain.secret.SecretMatcher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -39,13 +38,12 @@ public class SecretClaimService {
     private static final int MAX_STORED_CLAIMS = 30;
     private static final int RECENT_TURNS = 3;
 
-    private final ObjectMapper om;
     private final ActorReader actorReader;
     private final KnowledgeService knowledgeService;
     private final SecretStateStore secretStateStore;
 
-    public List<Map<String, Object>> detectPlayerClaims(SaveState st, String playerInput, JsonNode facts, JsonNode factRoot) {
-        List<Map<String, Object>> out = new ArrayList<>();
+    public List<SecretClaim> detectPlayerClaims(SaveState st, String playerInput, JsonNode facts, JsonNode factRoot) {
+        List<SecretClaim> out = new ArrayList<>();
         if (st == null || st.getPlayerId() == null || st.getPlayerId().isBlank()) return out;
         String input = playerInput == null ? "" : playerInput;
         if (input.isBlank()) return out;
@@ -70,28 +68,29 @@ public class SecretClaimService {
             }
             Set<String> present = new LinkedHashSet<>(heardBy);
             present.add(playerId);
-            Map<String, Object> claim = new LinkedHashMap<>();
-            claim.put("id", "claim_" + randomSuffix());
-            claim.put("turn", turn);
-            claim.put("claimantId", playerId);
-            claim.put("claimantName", player.name());
-            claim.put("targetSecretId", sid);
-            claim.put("targetOwnerId", ownerId);
-            claim.put("targetOwnerName", ownerName);
-            claim.put("keyword", limit(hit, 80));
-            claim.put("claimText", limit(input.replaceAll("\\s+", " "), 200));
-            claim.put("status", "unverified");
-            claim.put("confidence", "unverified");
-            claim.put("present", new ArrayList<>(present));
-            claim.put("heardBy", heardBy);
-            Map<String, Object> evidence = new LinkedHashMap<>();
-            evidence.put("type", "testimony");
-            evidence.put("source", "claimant_statement");
-            evidence.put("summary", limit(input.replaceAll("\\s+", " "), 120));
-            evidence.put("verified", false);
-            evidence.put("verifiable", false);
-            claim.put("evidence", evidence);
-            claim.put("authenticity", "unverified");
+            String claimText = limit(input.replaceAll("\\s+", " "), 200);
+            SecretClaim claim = new SecretClaim(
+                    "claim_" + randomSuffix(),
+                    turn,
+                    playerId,
+                    player.name(),
+                    sid,
+                    ownerId,
+                    ownerName,
+                    limit(hit, 80),
+                    claimText,
+                    "unverified",
+                    "unverified",
+                    new ArrayList<>(present),
+                    heardBy,
+                    new SecretClaim.Evidence(
+                            "testimony",
+                            "claimant_statement",
+                            limit(input.replaceAll("\\s+", " "), 120),
+                            false,
+                            false),
+                    "unverified"
+            );
             out.add(claim);
             log.info(PromptLabels.get("secret_claim.001"),
                     player.name(), ownerName, sid);
@@ -100,17 +99,16 @@ public class SecretClaimService {
     }
 
     /** prepare 阶段先合并到当前内存快照，供同回合角色 Agent 视图/闸门看到（不落库） */
-    public void mergeClaimsInMemory(SaveState st, List<Map<String, Object>> claims) {
+    public void mergeClaimsInMemory(SaveState st, List<SecretClaim> claims) {
         if (st == null || claims == null || claims.isEmpty()) return;
-        List<Map<String, Object>> list = new ArrayList<>(secretStateStore.claims(st));
+        List<SecretClaim> list = new ArrayList<>(secretStateStore.claims(st));
+        Set<String> ids = new HashSet<>();
+        for (SecretClaim c : list) if (c != null && !c.id().isBlank()) ids.add(c.id());
         boolean changed = false;
-        for (Map<String, Object> c : claims) {
-            if (c == null) continue;
-            String id = str(c.get("id"));
-            if (id.isBlank()) continue;
-            boolean exists = list.stream().anyMatch(x -> id.equals(str(x.get("id"))));
-            if (!exists) {
-                list.add(deepCopy(c));
+        for (SecretClaim c : claims) {
+            if (c == null || c.id().isBlank()) continue;
+            if (ids.add(c.id())) {
+                list.add(c);
                 changed = true;
             }
         }
@@ -118,17 +116,16 @@ public class SecretClaimService {
     }
 
     /** 事务内落库 claims（只保留最近 30 条） */
-    public void applyClaims(SaveState st, List<Map<String, Object>> claims) {
+    public void applyClaims(SaveState st, List<SecretClaim> claims) {
         if (st == null || claims == null || claims.isEmpty()) return;
-        List<Map<String, Object>> list = new ArrayList<>(secretStateStore.claims(st));
+        List<SecretClaim> list = new ArrayList<>(secretStateStore.claims(st));
+        Set<String> ids = new HashSet<>();
+        for (SecretClaim c : list) if (c != null && !c.id().isBlank()) ids.add(c.id());
         boolean changed = false;
-        for (Map<String, Object> c : claims) {
-            if (c == null) continue;
-            String id = str(c.get("id"));
-            if (id.isBlank()) continue;
-            boolean exists = list.stream().anyMatch(x -> id.equals(str(x.get("id"))));
-            if (!exists) {
-                list.add(deepCopy(c));
+        for (SecretClaim c : claims) {
+            if (c == null || c.id().isBlank()) continue;
+            if (ids.add(c.id())) {
+                list.add(c);
                 changed = true;
             }
         }
@@ -144,17 +141,16 @@ public class SecretClaimService {
         List<Map<String, Object>> out = new ArrayList<>();
         if (st == null || actorId == null || actorId.isBlank()) return out;
         int current = SaveStateData.of(st).turnNo() + 1;
-        List<Map<String, Object>> visible = new ArrayList<>();
-        for (Map<String, Object> c : secretStateStore.claims(st)) {
-            if (!"unverified".equals(str(c.get("status")))) continue;
+        List<SecretClaim> visible = new ArrayList<>();
+        for (SecretClaim c : secretStateStore.claims(st)) {
+            if (!c.isUnverified()) continue;
             // TODO(claims): 可见性只应基于 heardBy（避免目标不在场时隔空获知被指控），
             // 并评估在 applyClaims 时为 heardBy 角色写入私有 Memory（kind=claim / unverified，不授予 secretKnowledgeLog）。
-            if (!actorId.equals(str(c.get("targetOwnerId"))) && !contains(c.get("heardBy"), actorId)) continue;
-            int turn = StateData.num(c.get("turn"), 0);
-            if (turn > 0 && current - turn > RECENT_TURNS) continue;
+            if (!actorId.equals(c.targetOwnerId()) && !c.heardBy().contains(actorId)) continue;
+            if (c.turn() > 0 && current - c.turn() > RECENT_TURNS) continue;
             visible.add(c);
         }
-        visible.sort(Comparator.comparingInt(c -> StateData.num(c.get("turn"), 0)));
+        visible.sort(Comparator.comparingInt(SecretClaim::turn));
         int from = Math.max(0, visible.size() - 5);
         for (int i = from; i < visible.size(); i++) {
             out.add(claimView(st, actorId, visible.get(i)));
@@ -162,38 +158,26 @@ public class SecretClaimService {
         return out;
     }
 
-    private Map<String, Object> claimView(SaveState st, String observerId, Map<String, Object> c) {
-        int turn = StateData.num(c.get("turn"), 0);
+    private Map<String, Object> claimView(SaveState st, String observerId, SecretClaim c) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id", c.get("id"));
-        m.put("turn", turn);
-        m.put("claimantId", c.get("claimantId"));
-        m.put("claimantName", c.get("claimantName"));
-        m.put("targetOwnerId", c.get("targetOwnerId"));
-        m.put("targetOwnerName", c.get("targetOwnerName"));
-        m.put("keyword", c.get("keyword"));
-        m.put("claimText", c.get("claimText"));
+        m.put("id", c.id());
+        m.put("turn", c.turn());
+        m.put("claimantId", c.claimantId());
+        m.put("claimantName", c.claimantName());
+        m.put("targetOwnerId", c.targetOwnerId());
+        m.put("targetOwnerName", c.targetOwnerName());
+        m.put("keyword", c.keyword());
+        m.put("claimText", c.claimText());
         m.put("status", "unverified");
         m.put("confidence", "unverified");
         m.put("authenticity", "unverified");
-        Map<String, Object> evidence = new LinkedHashMap<>();
-        if (c.get("evidence") instanceof Map<?, ?> em) {
-            for (Map.Entry<?, ?> e : em.entrySet()) evidence.put(String.valueOf(e.getKey()), e.getValue());
-        } else {
-            evidence.put("type", "testimony");
-            evidence.put("source", "claimant_statement");
-            evidence.put("summary", c.get("claimText"));
-            evidence.put("verified", false);
-            evidence.put("verifiable", false);
-        }
-        m.put("evidence", evidence);
-        String claimantId = str(c.get("claimantId"));
-        Map<String, Object> imp = knowledgeService.impressionFor(observerId, claimantId);
+        m.put("evidence", c.evidence().toMap());
+        Map<String, Object> imp = knowledgeService.impressionFor(observerId, c.claimantId());
         String attitude = imp == null ? "unknown" : str(imp.getOrDefault("attitude", "unknown"));
         if (attitude.isBlank()) attitude = "unknown";
         m.put("claimantAttitude", attitude);
         m.put("trustLevel", trustLevel(attitude));
-        m.put("isTarget", observerId.equals(str(c.get("targetOwnerId"))));
+        m.put("isTarget", observerId.equals(c.targetOwnerId()));
         return m;
     }
 
@@ -218,10 +202,10 @@ public class SecretClaimService {
     /** 某秘密是否被某个未授权指控（claimant=playerId 或任意）指控过且仍未证实；用于收紧 learned_secret 证据 */
     public boolean hasUnverifiedClaim(SaveState st, String secretId, String claimantId) {
         if (st == null || secretId == null) return false;
-        for (Map<String, Object> c : secretStateStore.claims(st)) {
-            if (!"unverified".equals(str(c.get("status")))) continue;
-            if (!secretId.equals(str(c.get("targetSecretId")))) continue;
-            if (claimantId != null && !claimantId.isBlank() && !claimantId.equals(str(c.get("claimantId")))) continue;
+        for (SecretClaim c : secretStateStore.claims(st)) {
+            if (!c.isUnverified()) continue;
+            if (!secretId.equals(c.targetSecretId())) continue;
+            if (claimantId != null && !claimantId.isBlank() && !claimantId.equals(c.claimantId())) continue;
             return true;
         }
         return false;
@@ -231,28 +215,23 @@ public class SecretClaimService {
     public String contextBlock(SaveState st) {
         if (st == null) return "";
         int current = SaveStateData.of(st).turnNo() + 1;
-        List<Map<String, Object>> claims = new ArrayList<>();
-        for (Map<String, Object> c : secretStateStore.claims(st)) {
-            if (!"unverified".equals(str(c.get("status")))) continue;
-            int turn = StateData.num(c.get("turn"), 0);
-            if (turn > 0 && current - turn > 1) continue; // 只在最近一回合上下文提醒，避免长期污染
+        List<SecretClaim> claims = new ArrayList<>();
+        for (SecretClaim c : secretStateStore.claims(st)) {
+            if (!c.isUnverified()) continue;
+            if (c.turn() > 0 && current - c.turn() > 1) continue; // 只在最近一回合上下文提醒，避免长期污染
             claims.add(c);
         }
         if (claims.isEmpty()) return "";
         StringBuilder sb = new StringBuilder(PromptLabels.get("secret_claim.002"));
-        for (Map<String, Object> c : claims) {
-            sb.append("- [").append(c.get("id")).append("] ").append(c.get("claimantName")).append(PromptLabels.get("secret_claim.003"))
-                    .append(c.get("targetOwnerName")).append(PromptLabels.get("secret_claim.004")).append(c.get("claimText"))
-                    .append(PromptLabels.get("secret_claim.005")).append(c.get("keyword")).append(PromptLabels.get("secret_claim.006"));
+        for (SecretClaim c : claims) {
+            sb.append("- [").append(c.id()).append("] ").append(c.claimantName()).append(PromptLabels.get("secret_claim.003"))
+                    .append(c.targetOwnerName()).append(PromptLabels.get("secret_claim.004")).append(c.claimText())
+                    .append(PromptLabels.get("secret_claim.005")).append(c.keyword()).append(PromptLabels.get("secret_claim.006"));
         }
         return sb.toString();
     }
 
     // ================= 内部工具 =================
-
-    private Map<String, Object> deepCopy(Map<String, Object> m) {
-        return om.convertValue(m, om.getTypeFactory().constructMapType(LinkedHashMap.class, String.class, Object.class));
-    }
 
     private List<ActorView> validIndividuals(SaveState st) {
         Map<String, Object> status = SaveStateData.of(st).npcStatus();
@@ -264,11 +243,6 @@ public class SecretClaimService {
             out.add(a);
         }
         return out;
-    }
-
-    private static boolean contains(Object raw, String id) {
-        if (raw instanceof List<?> l) for (Object o : l) if (id.equals(String.valueOf(o))) return true;
-        return false;
     }
 
     private static String randomSuffix() {

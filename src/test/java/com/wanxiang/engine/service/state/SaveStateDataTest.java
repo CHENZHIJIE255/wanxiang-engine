@@ -1,5 +1,7 @@
 package com.wanxiang.engine.service.state;
 
+import com.wanxiang.engine.domain.state.GameMode;
+import com.wanxiang.engine.domain.state.GameSessionState;
 import com.wanxiang.engine.domain.state.SaveState;
 import org.junit.jupiter.api.Test;
 
@@ -43,6 +45,7 @@ class SaveStateDataTest {
         assertTrue(none.eventReactionsFired().isEmpty());
         assertTrue(none.stallGuard().isEmpty());
         assertTrue(none.agendaProgress().isEmpty());
+        assertEquals(GameMode.STORY, none.gameMode());
         assertTrue(none.playerVisibleData().isEmpty());
 
         Map<String, Object> data = new LinkedHashMap<>();
@@ -253,6 +256,85 @@ class SaveStateDataTest {
         assertEquals("belief", data.initialBeliefs().get(0).get("text"));
         assertTrue(data.hasParty());
         assertTrue(data.hasInitialInventory());
+    }
+
+    @Test
+    void persistsGameSessionAndResetsToStory() {
+        SaveState st = SaveState.builder().slot("slot1").data(new LinkedHashMap<>()).build();
+        SaveStateData data = SaveStateData.of(st);
+        assertEquals(GameSessionState.story(), data.gameSession());
+
+        GameSessionState combat = GameSessionState.story().enterCombat("enc_1");
+        data.gameSession(combat);
+        assertEquals(GameMode.COMBAT, data.gameMode());
+        assertEquals(combat, data.gameSession());
+        assertEquals("enc_1", data.gameSession().activeLoopId());
+        assertEquals(1L, data.gameSession().modeEpoch());
+        assertEquals("COMBAT", st.getData().get("gameMode"));
+        assertEquals("enc_1", st.getData().get("activeEncounterId"));
+
+        GameSessionState chat = combat.finishCombat().enterChat("chat_1");
+        data.gameSession(chat);
+        assertEquals(GameMode.CHAT, data.gameMode());
+        assertEquals("chat_1", data.gameSession().activeLoopId());
+        assertEquals(3L, data.gameSession().modeEpoch());
+        assertFalse(st.getData().containsKey("activeEncounterId"));
+        assertEquals("chat_1", st.getData().get("activeChatId"));
+
+        assertThrows(IllegalArgumentException.class, () -> new GameSessionState(GameMode.COMBAT, null, null, 1));
+        assertThrows(IllegalArgumentException.class, () -> new GameSessionState(GameMode.STORY, "enc_1", null, 1));
+        assertThrows(IllegalStateException.class, () -> GameSessionState.story().finishChat());
+        assertThrows(IllegalStateException.class, () -> combat.enterChat("chat_x"));
+
+        data.clearRuntimeStateForReset();
+        assertEquals(GameMode.STORY, data.gameMode());
+        assertEquals(GameSessionState.story(), data.gameSession());
+        for (String key : List.of("gameMode", "modeEpoch", "activeEncounterId", "activeChatId")) {
+            assertFalse(st.getData().containsKey(key), "reset 应清理会话模式 key: " + key);
+        }
+
+        st.getData().put("gameMode", "not-a-mode");
+        assertEquals(GameMode.STORY, data.gameMode(), "非法模式值应回退为故事循环");
+    }
+
+    @Test
+    void repairsInconsistentGameSessionOnRead() {
+        Map<String, Object> raw = new LinkedHashMap<>();
+        raw.put("gameMode", "COMBAT");
+        SaveState st = SaveState.builder().slot("slot1").data(raw).build();
+        SaveStateData data = SaveStateData.of(st);
+
+        assertEquals(GameSessionState.story(), data.gameSession());
+        assertFalse(st.getData().containsKey("gameMode"));
+        assertFalse(st.getData().containsKey("activeEncounterId"));
+        assertFalse(st.getData().containsKey("activeChatId"));
+
+        raw.put("gameMode", "not-a-mode");
+        raw.put("activeChatId", "stale_chat");
+        assertEquals(GameSessionState.story(), data.gameSession());
+        assertFalse(st.getData().containsKey("activeChatId"));
+
+        raw.put("gameMode", "CHAT");
+        raw.put("activeChatId", "chat_1");
+        raw.put("activeEncounterId", "stale_enc");
+        raw.put("modeEpoch", "bad-epoch");
+        GameSessionState repairedChat = data.gameSession();
+        assertEquals(GameMode.CHAT, repairedChat.mode());
+        assertEquals("chat_1", repairedChat.activeLoopId());
+        assertEquals(0L, repairedChat.modeEpoch());
+        assertFalse(st.getData().containsKey("activeEncounterId"));
+        assertFalse(st.getData().containsKey("modeEpoch"));
+
+        raw.put("gameMode", "COMBAT");
+        raw.put("activeEncounterId", "enc_1");
+        raw.put("activeChatId", "stale_chat");
+        raw.put("modeEpoch", -5);
+        GameSessionState repairedCombat = data.gameSession();
+        assertEquals(GameMode.COMBAT, repairedCombat.mode());
+        assertEquals("enc_1", repairedCombat.activeLoopId());
+        assertEquals(0L, repairedCombat.modeEpoch());
+        assertFalse(st.getData().containsKey("activeChatId"));
+        assertFalse(st.getData().containsKey("modeEpoch"));
     }
 
     @Test

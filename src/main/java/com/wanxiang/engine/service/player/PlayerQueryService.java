@@ -27,7 +27,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
-
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -246,12 +245,8 @@ public class PlayerQueryService {
     public List<Map<String, Object>> events() {
         SaveState st = saveStateStore.find(TurnPipeline.SLOT).orElse(null);
         String playerId = st == null ? null : st.getPlayerId();
-        Set<String> visible = new HashSet<>();
-        if (playerId != null && !playerId.isBlank()) {
-            for (var ea : eventStore.findEventActorsByActorId(playerId)) visible.add(ea.getEventId());
-        }
-        return eventStore.findAllByOrderByDayDescHourDescMinuteDesc().stream()
-                .filter(e -> visible.contains(e.getId()))
+        if (playerId == null || playerId.isBlank()) return List.of();
+        return eventStore.findVisibleByActorIdOrderByTimeDesc(playerId, 0).stream()
                 .map(e -> Map.<String, Object>of("id", e.getId(), "day", e.getDay(), "hour", e.getHour(),
                         "minute", e.getMinute(), "summary", e.getSummary()))
                 .toList();

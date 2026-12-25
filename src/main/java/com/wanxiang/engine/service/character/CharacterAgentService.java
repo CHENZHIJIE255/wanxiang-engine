@@ -1,5 +1,6 @@
 package com.wanxiang.engine.service.character;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -7,6 +8,13 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.wanxiang.engine.ai.LlmRuntimeConfig;
 import com.wanxiang.engine.ai.TokenCounter;
 import com.wanxiang.engine.domain.actor.Actor;
+import com.wanxiang.engine.domain.agent.AgentContribution;
+import com.wanxiang.engine.domain.agent.AgentMemoryNote;
+import com.wanxiang.engine.domain.agent.AgentPrivateMessage;
+import com.wanxiang.engine.domain.agent.AgentRelation;
+import com.wanxiang.engine.domain.agent.GoalUpdate;
+import com.wanxiang.engine.domain.agent.InfluenceProposal;
+import com.wanxiang.engine.domain.secret.SecretAccessEntry;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.WanxiangTaskExecutor;
@@ -22,7 +30,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
-
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -70,34 +77,7 @@ public class CharacterAgentService {
     @Value("${wanxiang.context.character-max-tokens:6500}")
     private int maxCharacterContextTokens;
 
-    public record AgentContribution(String actorId, String actorName, String speech, String action,
-                                    String intent, String emotion, String memoryNote,
-                                    List<Map<String, Object>> relations, boolean agendaAdvance,
-                                    List<String> grantedSecrets,
-                                    List<Map<String, Object>> influenceProposals,
-                                    List<Map<String, Object>> goalUpdates,
-                                    List<Map<String, Object>> privateMessages) {
-        public AgentContribution(String actorId, String actorName, String speech, String action,
-                                 String intent, String emotion, String memoryNote,
-                                 List<Map<String, Object>> relations, boolean agendaAdvance,
-                                 List<String> grantedSecrets) {
-            this(actorId, actorName, speech, action, intent, emotion, memoryNote, relations, agendaAdvance,
-                    grantedSecrets, List.of(), List.of(), List.of());
-        }
-
-        public AgentContribution(String actorId, String actorName, String speech, String action,
-                                 String intent, String emotion, String memoryNote,
-                                 List<Map<String, Object>> relations, boolean agendaAdvance,
-                                 List<String> grantedSecrets,
-                                 List<Map<String, Object>> influenceProposals,
-                                 List<Map<String, Object>> goalUpdates) {
-            this(actorId, actorName, speech, action, intent, emotion, memoryNote, relations, agendaAdvance,
-                    grantedSecrets, influenceProposals, goalUpdates, List.of());
-        }
-    }
-
-    public record AgentStageResult(JsonNode facts, List<AgentContribution> contributions,
-                                   Map<String, Object> memoryNotes, List<String> selectedActors) {}
+    private volatile ObjectMapper auditMapper;
 
     public List<String> selectActors(SaveState st, JsonNode factRoot, JsonNode facts, String input) {
         return selector.selectActors(st, factRoot, facts, input);
@@ -117,15 +97,16 @@ public class CharacterAgentService {
                                       MemoryPrefetchService.PrefetchPlan prefetchPlan) {
         ArrayNode mergedFacts = om.createArrayNode();
         if (baseFacts != null && baseFacts.isArray()) for (JsonNode f : baseFacts) mergedFacts.add(f.deepCopy());
-        Map<String, Object> memoryNotes = new LinkedHashMap<>();
+        Map<String, AgentMemoryNote> memoryNotes = new LinkedHashMap<>();
         List<String> selected = selector.selectActors(st, factRoot, baseFacts, playerInput);
-        if (selected.isEmpty()) return new AgentStageResult(mergedFacts, List.of(), memoryNotes, List.of());
+        if (selected.isEmpty()) return new AgentStageResult(mergedFacts, List.of(), memoryNotes, List.of(), List.of());
         String basePrompt = new String(readPrompt(), StandardCharsets.UTF_8);
         Actor playerActor = st.getPlayerId() == null ? null : actorStore.findById(st.getPlayerId()).orElse(null);
 
         List<Actor> actors = new ArrayList<>();
         List<String> systems = new ArrayList<>();
         List<String> userInputs = new ArrayList<>();
+        List<SecretAccessEntry> accessEntries = new ArrayList<>();
         int prefetchHits = 0;
         for (String id : selected) {
             Actor a = actorStore.findById(id).orElse(null);
@@ -159,12 +140,13 @@ public class CharacterAgentService {
                 promptAuditService.recordBlocked(st, agentStage(a), system, userInput, String.join("；", promptLeaks));
                 continue;
             }
-            accessAudit.recordPromptAccess(st, a, view);
+            SecretAccessEntry accessEntry = accessAudit.capturePromptAccess(st, a, view);
+            if (accessEntry != null) accessEntries.add(accessEntry);
             actors.add(a);
             systems.add(system);
             userInputs.add(userInput);
         }
-        if (actors.isEmpty()) return new AgentStageResult(mergedFacts, List.of(), memoryNotes, List.of());
+        if (actors.isEmpty()) return new AgentStageResult(mergedFacts, List.of(), memoryNotes, List.of(), List.of());
         log.info("角色记忆切片：预取命中 {}/{} 个角色", prefetchHits, actors.size());
 
         List<String> raws = callParallel(st, actors, systems, userInputs);
@@ -186,18 +168,15 @@ public class CharacterAgentService {
                 mergedFacts.add(agentFact(st, actor, c));
             }
             if (c.memoryNote() != null && !c.memoryNote().isBlank()) {
-                Map<String, Object> note = new LinkedHashMap<>();
-                note.put("note", c.memoryNote());
-                note.put("emotion", c.emotion() == null || c.emotion().isBlank() ? "平静" : c.emotion());
-                note.put("salience", 0.65);
-                memoryNotes.put(actor.getName(), note);
+                String emotion = c.emotion() == null || c.emotion().isBlank() ? "平静" : c.emotion();
+                memoryNotes.put(actor.getName(), new AgentMemoryNote(c.memoryNote(), emotion, 0.65));
             }
         }
         if (!accepted.isEmpty()) {
             log.info("角色 Agent 完成：{} 个角色，{} 条认知变化",
                     accepted.size(), accepted.stream().mapToInt(x -> x.relations().size()).sum());
         }
-        return new AgentStageResult(mergedFacts, accepted, memoryNotes, selected);
+        return new AgentStageResult(mergedFacts, accepted, memoryNotes, selected, accessEntries);
     }
 
     public int applyRelations(SaveState st, List<AgentContribution> contributions, List<String> eventIds,
@@ -216,15 +195,15 @@ public class CharacterAgentService {
             if (c.action() != null) n.put("action", c.action());
             if (c.memoryNote() != null) n.put("memoryNote", c.memoryNote());
             if (c.agendaAdvance()) n.put("agendaAdvance", true);
-            if (!c.relations().isEmpty()) n.set("relations", om.valueToTree(c.relations()));
+            if (!c.relations().isEmpty()) n.set("relations", auditTree(c.relations()));
             if (c.influenceProposals() != null && !c.influenceProposals().isEmpty()) {
-                n.set("influenceProposals", om.valueToTree(c.influenceProposals()));
+                n.set("influenceProposals", auditTree(c.influenceProposals()));
             }
             if (c.goalUpdates() != null && !c.goalUpdates().isEmpty()) {
-                n.set("goalUpdates", om.valueToTree(c.goalUpdates()));
+                n.set("goalUpdates", auditTree(c.goalUpdates()));
             }
             if (c.privateMessages() != null && !c.privateMessages().isEmpty()) {
-                n.set("privateMessages", om.valueToTree(c.privateMessages()));
+                n.set("privateMessages", auditTree(c.privateMessages()));
             }
         }
         return arr;
@@ -255,6 +234,20 @@ public class CharacterAgentService {
         perceived.add(actor.getId());
         if (st.getPlayerId() != null && !st.getPlayerId().equals(actor.getId())) perceived.add(st.getPlayerId());
         return f;
+    }
+
+    private JsonNode auditTree(Object value) {
+        ObjectMapper mapper = auditMapper;
+        if (mapper == null) {
+            synchronized (this) {
+                mapper = auditMapper;
+                if (mapper == null) {
+                    mapper = om.copy().setSerializationInclusion(JsonInclude.Include.NON_NULL);
+                    auditMapper = mapper;
+                }
+            }
+        }
+        return mapper.valueToTree(value);
     }
 
     private byte[] readPrompt() {

@@ -7,15 +7,15 @@ import com.wanxiang.engine.domain.shared.Control;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.character.AgentOutputGate;
-import com.wanxiang.engine.service.character.CharacterAgentService;
 import com.wanxiang.engine.service.character.CharacterGoalService;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
 import com.wanxiang.engine.service.knowledge.KnowledgeValidator;
 import com.wanxiang.engine.service.read.DefaultActorReader;
 import com.wanxiang.engine.service.secret.SecretClaimService;
+import com.wanxiang.engine.domain.agent.AgentContribution;
+import com.wanxiang.engine.domain.agent.AgentRelation;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -90,13 +90,11 @@ class AgentOutputGateTest {
                 });
 
         AgentOutputGate gate = new AgentOutputGate(knowledge, validator, new DefaultActorReader(actorRepo), goals, claims, privateMessages);
-        Map<String, Object> relation = new LinkedHashMap<>();
-        relation.put("subject", "毒贩");
-        relation.put("topic", "learned_secret");
-        relation.put("secretId", "s1");
-        relation.put("how", "听沈砚说他是警察卧底");
-        relation.put("confidence", "known");
-        CharacterAgentService.AgentContribution parsed = new CharacterAgentService.AgentContribution(
+        AgentRelation relation = new AgentRelation(
+                null, "毒贩", null, "learned_secret",
+                null, null, null, null, null,
+                "s1", null, "听沈砚说他是警察卧底", "known", null, null);
+        AgentContribution parsed = new AgentContribution(
                 friend.getId(), friend.getName(), "我明白了", "点头", null, null, null,
                 List.of(relation), false, List.of());
 

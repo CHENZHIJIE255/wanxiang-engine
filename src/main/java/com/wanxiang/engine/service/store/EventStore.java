@@ -17,6 +17,9 @@ public interface EventStore {
 
     List<Event> findAllByOrderByDayDescHourDescMinuteDesc();
 
+    /** 某角色作为参与者/目击者可见的事件，按时间倒序；limit <= 0 表示不限制数量。 */
+    List<Event> findVisibleByActorIdOrderByTimeDesc(String actorId, int limit);
+
     Optional<Event> findById(String id);
 
     boolean existsById(String id);

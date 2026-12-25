@@ -7,10 +7,10 @@ import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.character.CharacterAgentService;
 import com.wanxiang.engine.service.character.CharacterGoalService;
 import com.wanxiang.engine.service.prompt.PromptLabels;
+import com.wanxiang.engine.domain.agent.AgentContribution;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-
 import java.util.List;
 import java.util.Set;
 
@@ -40,7 +40,7 @@ public class TurnSocialApplier {
     public int advanceOffscreenAgenda(SaveState st, TurnDraft d, int minutes, Set<String> engagedActorIds) {
         int agendaSteps = offscreenAgendaService.advance(st, minutes, engagedActorIds);
         if (d.agentContributions() != null) {
-            for (CharacterAgentService.AgentContribution c : d.agentContributions()) {
+            for (AgentContribution c : d.agentContributions()) {
                 if (c.agendaAdvance()) agendaSteps += offscreenAgendaService.advanceForActor(st, c.actorId());
             }
         }

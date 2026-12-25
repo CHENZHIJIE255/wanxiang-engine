@@ -1,11 +1,15 @@
 package com.wanxiang.engine.service.state;
 
+import com.wanxiang.engine.domain.state.GameMode;
+import com.wanxiang.engine.domain.state.GameSessionState;
 import com.wanxiang.engine.domain.state.SaveState;
+import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -14,6 +18,7 @@ import java.util.Map;
  * - 读取返回标量默认值或数据副本，避免外部无意修改存档 Map；
  * - 写接口在后续批次按需补齐，当前先作为只读视图。
  */
+@Slf4j
 public final class SaveStateData {
 
     private final SaveState state;
@@ -46,6 +51,109 @@ public final class SaveStateData {
     /** 将当前存档 data 校验并迁移到 SaveStateSchema.CURRENT_VERSION。 */
     public boolean normalize() {
         return snapshot != null ? SaveStateSchema.normalizeData(snapshot) : SaveStateSchema.normalize(state);
+    }
+
+    /** 当前活动循环；缺省或非法值回退为故事循环。 */
+    public GameMode gameMode() {
+        return gameSession().mode();
+    }
+
+    /**
+     * 读取完整三循环会话状态；读路径对不一致数据做归一化并记录日志，避免损坏旧字段拖垮页面读取。
+     * 提交入口仍通过 GameSessionState/TurnCommit 严格校验。
+     */
+    public GameSessionState gameSession() {
+        Map<String, Object> data = raw();
+        Object rawMode = data.get("gameMode");
+        GameMode mode = parseGameMode(rawMode);
+        boolean repaired = false;
+        if (rawMode == null) {
+            mode = GameMode.STORY;
+        } else if (mode == null) {
+            mode = GameMode.STORY;
+            repaired = true;
+        }
+        String encounterId = nonBlankString(data.get("activeEncounterId"));
+        String chatId = nonBlankString(data.get("activeChatId"));
+        Long parsedEpoch = parseEpoch(data.get("modeEpoch"));
+        long epoch = parsedEpoch == null ? 0 : parsedEpoch;
+        if (parsedEpoch == null && data.get("modeEpoch") != null) repaired = true;
+        switch (mode) {
+            case STORY -> {
+                if (encounterId != null || chatId != null) {
+                    encounterId = null;
+                    chatId = null;
+                    repaired = true;
+                }
+            }
+            case COMBAT -> {
+                if (encounterId == null) {
+                    mode = GameMode.STORY;
+                    chatId = null;
+                    repaired = true;
+                } else if (chatId != null) {
+                    chatId = null;
+                    repaired = true;
+                }
+            }
+            case CHAT -> {
+                if (chatId == null) {
+                    mode = GameMode.STORY;
+                    encounterId = null;
+                    repaired = true;
+                } else if (encounterId != null) {
+                    encounterId = null;
+                    repaired = true;
+                }
+            }
+        }
+        GameSessionState session = new GameSessionState(mode, encounterId, chatId, epoch);
+        if (repaired) {
+            log.warn("归一化不一致的游戏会话状态：rawMode={}, normalized={}", rawMode, session);
+            writeGameSession(session);
+        }
+        return session;
+    }
+
+    /** 写入完整三循环会话状态；默认 STORY 且 epoch=0 时清理冗余键。 */
+    public void gameSession(GameSessionState session) {
+        if (session == null) throw new IllegalArgumentException("Game session state is required");
+        writeGameSession(session);
+    }
+
+    private void writeGameSession(GameSessionState session) {
+        Map<String, Object> data = mutableRaw();
+        if (session.mode() == GameMode.STORY) data.remove("gameMode");
+        else data.put("gameMode", session.mode().name());
+        if (session.activeEncounterId() == null) data.remove("activeEncounterId");
+        else data.put("activeEncounterId", session.activeEncounterId());
+        if (session.activeChatId() == null) data.remove("activeChatId");
+        else data.put("activeChatId", session.activeChatId());
+        if (session.modeEpoch() == 0) data.remove("modeEpoch");
+        else data.put("modeEpoch", session.modeEpoch());
+    }
+
+    private static GameMode parseGameMode(Object value) {
+        if (value == null) return null;
+        try {
+            return GameMode.valueOf(String.valueOf(value).trim().toUpperCase(Locale.ROOT));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static Long parseEpoch(Object value) {
+        if (value == null) return 0L;
+        long parsed;
+        if (value instanceof Number n) parsed = n.longValue();
+        else {
+            try {
+                parsed = Long.parseLong(String.valueOf(value).trim());
+            } catch (Exception e) {
+                return null;
+            }
+        }
+        return parsed < 0 ? null : parsed;
     }
 
     public int turnNo() {
@@ -513,6 +621,7 @@ public final class SaveStateData {
     public void clearRuntimeStateForReset() {
         Map<String, Object> data = mutableRaw();
         for (String key : List.of(
+                "gameMode", "modeEpoch", "activeEncounterId", "activeChatId",
                 "scheduledEvents", "scheduledNotices",
                 "ending", "lastScene", "lastNarration", "lastOptions", "recentTurns", "location",
                 "npcStatus", "anchorNotices", "facts", "threatProgress", "threatNotices", "summary",
@@ -559,6 +668,12 @@ public final class SaveStateData {
 
     private static String string(Object value) {
         return value == null ? "" : String.valueOf(value);
+    }
+
+    private static String nonBlankString(Object value) {
+        if (value == null) return null;
+        String text = String.valueOf(value).trim();
+        return text.isEmpty() ? null : text;
     }
 
     private static int num(Object value, int def) {
