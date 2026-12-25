@@ -2,7 +2,6 @@
 
 ## role
 stage: characters
-required: false
 scope: characters/<dir>/public.json data
 summary_zh: 公开职业/身份描述（如记者、巡时员）。
 summary_en: Public occupation/identity (e.g. reporter, clerk).
@@ -12,7 +11,6 @@ related: fields.character.secret.trueIdentity, concepts.public_secret
 
 ## regionId
 stage: characters
-required: false
 scope: characters/<dir>/public.json data
 summary_zh: 可选公开常驻/当前地区 ID，必须存在于 world/regions/*.json。
 summary_en: Optional public base/current region id existing in world/regions/*.json.
@@ -24,7 +22,6 @@ related: fields.character.secretData.regionId, fields.world.region.id
 
 ## aliases
 stage: characters
-required: false
 scope: characters/<dir>/public.json data
 summary_zh: 可选公开别名/称呼列表，帮助叙事与角色识别。
 summary_en: Optional public aliases/names used for recognition in narration.
@@ -35,7 +32,6 @@ consequence_en: Public name variants in views; does not replace secret.trueName 
 
 ## known
 stage: characters
-required: false
 scope: characters/<dir>/public.json data
 summary_zh: 玩家是否已预先知道该角色，默认 false。
 summary_en: Whether the player already knows this character, default false.
@@ -45,7 +41,6 @@ related: pipeline.character_stage
 
 ## gender
 stage: characters
-required: false
 scope: characters/<dir>/public.json data
 summary_zh: 角色性别描述，仅角色扮演/展示用。
 summary_en: Character gender description for roleplay/display only.
@@ -54,7 +49,6 @@ consequence_en: No engine mechanics
 
 ## age
 stage: characters
-required: false
 scope: characters/<dir>/public.json data
 summary_zh: 角色年龄描述，仅角色扮演/展示用。
 summary_en: Character age description for roleplay/display only.
@@ -63,7 +57,6 @@ consequence_en: No engine mechanics
 
 ## appearance
 stage: characters
-required: false
 scope: characters/<dir>/public.json data
 summary_zh: 公开外貌描述，进入公开视图。
 summary_en: Public appearance description shown in public views.
@@ -73,7 +66,6 @@ related: fields.character.cover.appearance
 
 ## cover
 stage: characters
-required: false
 scope: characters/<dir>/public.json data
 summary_zh: 可选掩护身份对象（卧底/伪装时使用）。
 summary_en: Optional cover identity object (for undercover/disguise play).

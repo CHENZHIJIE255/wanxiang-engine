@@ -2,19 +2,17 @@
 
 ## id
 stage: characters
-required: true
 scope: characters/<dir>/secret.json data.secrets[]
 summary_zh: 秘密唯一 ID（建议 s_ 前缀），全草稿唯一。
 summary_en: Unique secret id (s_ prefix recommended), unique across the draft.
-limit_zh: 1–16 字符，仅字母/数字/下划线/连字符
-limit_en: 1-16 chars; letters/digits/underscore/hyphen
+limit_zh: 全草稿唯一；建议使用可读的短 ID（如 s_x1），不做 1–16 字符硬限制
+limit_en: Unique across the draft; readable short ids (e.g. s_x1) recommended; no 1-16 char hard limit
 consequence_zh: 作为 knownSecretIds 与运行时授权/暴露记录引用；缺失/重复阻断校验
 consequence_en: Referenced by knownSecretIds and runtime authorization/exposure logs; missing/duplicate blocks validation
 related: constraints.secret_definition, secrets.authorization
 
 ## text
 stage: characters
-required: true
 scope: characters/<dir>/secret.json data.secrets[]
 summary_zh: 秘密正文（剧情相关真实秘密），GM 知道的内容。
 summary_en: Secret text (plot-relevant truth known to the GM).
@@ -26,7 +24,6 @@ related: secrets.authorization, secrets.isolation
 
 ## keywords
 stage: characters
-required: false
 scope: characters/<dir>/secret.json data.secrets[]
 summary_zh: 泄密检测/暴露匹配关键词列表；用于发现谁在文本中说出/暗示该秘密。
 summary_en: Keywords for leak detection/exposure matching when text reveals the secret.
@@ -38,7 +35,6 @@ related: secrets.keywords, secrets.exposure, constraints.secret_definition
 
 ## knownBy
 stage: characters
-required: false
 scope: characters/<dir>/secret.json data.secrets[]
 summary_zh: 初始就知道该秘密的角色 ID 列表；至少应包括拥有者本人。
 summary_en: Character ids who know this secret initially; should include the owner.

@@ -27,57 +27,56 @@ final class ScenarioArcValidator {
             String dirName = entry.getDir().getFileName().toString();
             String arcPath = "arcs/" + dirName + "/arc.json";
             String arcId = trim(arc.getId());
-            if (arcId.isEmpty()) {
-                c.issue(ValidationCode.ARC_MISSING_ID, arcPath, "id", "arc.json is missing id: " + dirName);
+            if (!checkRequired(c, ArcDef.class, "id", arc.getId(), arcPath, "id",
+                    "arc.json is missing id: " + dirName)) {
                 continue;
             }
-            checkId(arcId, "arc", arcPath, "id", c);
+            checkId(c, ArcDef.class, "id", arcId, "arc", arcPath, "id");
             if (!arcIds.add(arcId)) c.issue(ValidationCode.DUPLICATE_ARC, arcPath, "id", "Duplicate arc ID: " + arcId);
-            checkEnum(arc.getKind(), List.of("MAIN", "SIDEQUEST", "DAILY"), "支线「" + arcId + "」kind",
-                    arcPath, "kind", c);
-            if (trim(arc.getTitle()).isEmpty()) {
-                c.issue(ValidationCode.ARC_MISSING_TITLE, arcPath, "title", "Arc \"" + arcId + "\" is missing title");
-            }
+            checkAllowed(c, ArcDef.class, "kind", arc.getKind(), "MAIN", arcPath, "kind", "支线「" + arcId + "」kind");
+            checkRequired(c, ArcDef.class, "title", arc.getTitle(), arcPath, "title",
+                    "Arc \"" + arcId + "\" is missing title");
 
             Set<String> arcNodeIds = new LinkedHashSet<>();
-            if (arc.getNodes() == null || arc.getNodes().isEmpty()) {
-                c.issue(ValidationCode.ARC_NO_NODES, arcPath, "nodes", "Arc \"" + arcId + "\" requires at least 1 node");
-            } else {
+            if (checkRequiredPresent(c, ArcDef.class, "nodes", arc.getNodes() != null && !arc.getNodes().isEmpty(),
+                    arcPath, "nodes", "Arc \"" + arcId + "\" requires at least 1 node")) {
                 Set<Integer> ords = new LinkedHashSet<>();
                 Map<String, ArcDef.NodeDef> nodeById = new LinkedHashMap<>();
                 for (int i = 0; i < arc.getNodes().size(); i++) {
                     ArcDef.NodeDef n = arc.getNodes().get(i);
                     String np = "nodes[" + i + "]";
                     String nid = trim(n.getId());
-                    if (nid.isEmpty()) {
-                        c.issue(ValidationCode.NODE_MISSING_ID, arcPath, np + ".id", "Arc \"" + arcId + "\" has a node without id");
+                    if (!checkRequired(c, ArcDef.NodeDef.class, "id", n.getId(), arcPath, np + ".id",
+                            "Arc \"" + arcId + "\" has a node without id")) {
                         continue;
                     }
-                    checkId(nid, "node", arcPath, np + ".id", c);
+                    checkId(c, ArcDef.NodeDef.class, "id", nid, "node", arcPath, np + ".id");
                     if (!arcNodeIds.add(nid) || !allNodeIds.add(nid)) {
                         c.issue(ValidationCode.DUPLICATE_NODE, arcPath, np + ".id", "Duplicate node ID: " + nid);
                     }
                     nodeById.put(nid, n);
-                    if (n.getOrd() <= 0) {
-                        c.issue(ValidationCode.NODE_INVALID_ORD, arcPath, np + ".ord", "Node \"" + nid + "\" ord must be a positive integer");
-                    } else if (!ords.add(n.getOrd())) {
-                        c.issue(ValidationCode.NODE_DUPLICATE_ORD, arcPath, np + ".ord",
-                                "Node \"" + nid + "\" has duplicate ord: " + n.getOrd());
+                    if (checkRequiredPresent(c, ArcDef.NodeDef.class, "ord", n.getOrd() > 0, arcPath, np + ".ord",
+                            "Node \"" + nid + "\" ord must be a positive integer")) {
+                        if (!ords.add(n.getOrd())) {
+                            c.issue(ValidationCode.NODE_DUPLICATE_ORD, arcPath, np + ".ord",
+                                    "Node \"" + nid + "\" has duplicate ord: " + n.getOrd());
+                        }
                     }
-                    if (trim(n.getScene()).isEmpty()) {
-                        c.issue(ValidationCode.NODE_MISSING_SCENE, arcPath, np + ".scene", "Node \"" + nid + "\" is missing scene");
-                    }
-                    if (n.getOptions() == null || n.getOptions().isEmpty()) {
-                        c.issue(ValidationCode.NODE_NO_OPTIONS, arcPath, np + ".options", "Node \"" + nid + "\" requires at least 1 option");
-                    } else {
+                    checkRequired(c, ArcDef.NodeDef.class, "scene", n.getScene(), arcPath, np + ".scene",
+                            "Node \"" + nid + "\" is missing scene");
+                    if (checkRequiredPresent(c, ArcDef.NodeDef.class, "options", n.getOptions() != null && !n.getOptions().isEmpty(),
+                            arcPath, np + ".options", "Node \"" + nid + "\" requires at least 1 option")) {
                         for (int j = 0; j < n.getOptions().size(); j++) {
                             ArcDef.OptionDef o = n.getOptions().get(j);
                             String op = np + ".options[" + j + "]";
-                            if (o == null || trim(o.getText()).isEmpty()) {
+                            if (o == null) {
                                 c.issue(ValidationCode.OPTION_MISSING_TEXT, arcPath, op + ".text",
                                         "Node \"" + nid + "\" has an option without text");
-                            } else if (!List.of("talk", "investigate", "push", "risk").contains(o.getKind())) {
-                                c.issue(ValidationCode.OPTION_INVALID_KIND, arcPath, op + ".kind",
+                            } else if (!checkRequired(c, ArcDef.OptionDef.class, "text", o.getText(), arcPath, op + ".text",
+                                    "Node \"" + nid + "\" has an option without text")) {
+                                // missing text already emitted
+                            } else {
+                                checkAllowedMessage(c, ArcDef.OptionDef.class, "kind", o.getKind(), "talk", arcPath, op + ".kind",
                                         "Node \"" + nid + "\" has invalid option kind: " + o.getKind());
                             }
                         }
@@ -115,18 +114,15 @@ final class ScenarioArcValidator {
                     ArcDef.EndingDef e = arc.getEndings().get(i);
                     String ep = "endings[" + i + "]";
                     String eid = trim(e.getId());
-                    if (eid.isEmpty()) {
-                        c.issue(ValidationCode.ENDING_MISSING_ID, arcPath, ep + ".id", "Arc \"" + arcId + "\" has an ending without id");
+                    if (!checkRequired(c, ArcDef.EndingDef.class, "id", e.getId(), arcPath, ep + ".id",
+                            "Arc \"" + arcId + "\" has an ending without id")) {
                         continue;
                     }
                     if (!endingIds.add(eid)) c.issue(ValidationCode.DUPLICATE_ENDING, arcPath, ep + ".id", "Duplicate ending ID: " + eid);
-                    if (trim(e.getText()).isEmpty()) {
-                        c.issue(ValidationCode.ENDING_MISSING_TEXT, arcPath, ep + ".text", "Ending \"" + eid + "\" is missing text");
-                    }
-                    if (e.getRules() == null || e.getRules().isEmpty()) {
-                        c.issue(ValidationCode.ENDING_RULES_MISSING, arcPath, ep + ".rules",
-                                "Ending \"" + eid + "\" requires at least 1 rule");
-                    }
+                    checkRequired(c, ArcDef.EndingDef.class, "text", e.getText(), arcPath, ep + ".text",
+                            "Ending \"" + eid + "\" is missing text");
+                    checkRequiredPresent(c, ArcDef.EndingDef.class, "rules", e.getRules() != null && !e.getRules().isEmpty(),
+                            arcPath, ep + ".rules", "Ending \"" + eid + "\" requires at least 1 rule");
                     if (e.getRules() != null) {
                         for (int j = 0; j < e.getRules().size(); j++) {
                             ArcDef.EndingRuleDef rule = e.getRules().get(j);
@@ -150,24 +146,24 @@ final class ScenarioArcValidator {
                     ArcDef.ClueDef cl = arc.getClues().get(i);
                     String cp = "clues[" + i + "]";
                     String cid = trim(cl.getId());
-                    if (cid.isEmpty()) {
-                        c.issue(ValidationCode.CLUE_MISSING_ID, arcPath, cp + ".id", "Arc \"" + arcId + "\" has a clue without id");
+                    if (!checkRequired(c, ArcDef.ClueDef.class, "id", cl.getId(), arcPath, cp + ".id",
+                            "Arc \"" + arcId + "\" has a clue without id")) {
                         continue;
                     }
-                    checkId(cid, "clue", arcPath, cp + ".id", c);
+                    checkId(c, ArcDef.ClueDef.class, "id", cid, "clue", arcPath, cp + ".id");
                     if (!allClueIds.add(cid)) c.issue(ValidationCode.DUPLICATE_CLUE, arcPath, cp + ".id", "Duplicate clue ID: " + cid);
                     String nodeId = trim(cl.getNodeId());
-                    if (!arcNodeIds.contains(nodeId)) {
+                    if (checkRequired(c, ArcDef.ClueDef.class, "nodeId", cl.getNodeId(), arcPath, cp + ".nodeId",
+                            "Clue \"" + cid + "\" references unknown node: " + nodeId)
+                            && !arcNodeIds.contains(nodeId)) {
                         c.issue(ValidationCode.CLUE_UNKNOWN_NODE, arcPath, cp + ".nodeId",
                                 "Clue \"" + cid + "\" references unknown node: " + nodeId);
                     }
                     String content = nz(cl.getContent());
-                    if (content.isBlank()) {
-                        c.issue(ValidationCode.CLUE_MISSING_CONTENT, arcPath, cp + ".content", "Clue \"" + cid + "\" is missing content");
-                    } else if (content.length() > CLUE_TEXT_MAX) {
-                        c.issue(ValidationCode.CLUE_CONTENT_TOO_LONG, arcPath, cp + ".content",
-                                "Clue \"" + cid + "\" content exceeds " + CLUE_TEXT_MAX + " characters");
-                    }
+                    checkRequired(c, ArcDef.ClueDef.class, "content", cl.getContent(), arcPath, cp + ".content",
+                            "Clue \"" + cid + "\" is missing content");
+                    checkMaxLength(c, ArcDef.ClueDef.class, "content", content, arcPath, cp + ".content",
+                            "Clue \"" + cid + "\" content");
                 }
             }
 
@@ -176,13 +172,12 @@ final class ScenarioArcValidator {
                     ArcDef.ThreatDef t = arc.getThreats().get(i);
                     String tp = "threats[" + i + "]";
                     String tn = trim(t.getName());
-                    if (tn.isEmpty()) {
-                        c.issue(ValidationCode.THREAT_MISSING_NAME, arcPath, tp + ".name", "Arc \"" + arcId + "\" has a threat without name");
+                    if (!checkRequired(c, ArcDef.ThreatDef.class, "name", t.getName(), arcPath, tp + ".name",
+                            "Arc \"" + arcId + "\" has a threat without name")) {
                         continue;
                     }
-                    if (t.getSteps() == null || t.getSteps().isEmpty()) {
-                        c.issue(ValidationCode.THREAT_MISSING_STEPS, arcPath, tp + ".steps", "Threat \"" + tn + "\" is missing steps");
-                    }
+                    checkRequiredPresent(c, ArcDef.ThreatDef.class, "steps", t.getSteps() != null && !t.getSteps().isEmpty(),
+                            arcPath, tp + ".steps", "Threat \"" + tn + "\" is missing steps");
                     if (t.getHoursPerStep() <= 0) {
                         c.issue(ValidationCode.THREAT_INVALID_HOURS, arcPath, tp + ".hoursPerStep",
                                 "Threat \"" + tn + "\" hoursPerStep must be greater than 0");

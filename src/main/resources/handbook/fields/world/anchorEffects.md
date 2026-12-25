@@ -2,7 +2,6 @@
 
 ## flags
 stage: world_skeleton
-required: false
 scope: world/world.json anchors[].effects
 summary_zh: 锚点触发时设置的 flag 集合：key=flag 名，value=布尔值，可多项。
 summary_en: Flags set when the anchor fires: key=flag name, value=boolean; multiple entries allowed.
@@ -14,7 +13,6 @@ related: fields.world.reactionEffects.flags, fields.arc.endingRule.flag, pipelin
 
 ## facts
 stage: world_skeleton
-required: false
 scope: world/world.json anchors[].effects
 summary_zh: 锚点触发时追加到本局动态设定/长期事实的文本列表。
 summary_en: Fact texts added to the game's dynamic durable facts when the anchor fires.
@@ -26,7 +24,6 @@ related: pipeline.anchors
 
 ## affinity
 stage: world_skeleton
-required: false
 scope: world/world.json anchors[].effects
 summary_zh: 锚点触发时调整的 NPC 好感映射：key=角色名或 id，value=数值增减，可多项。
 summary_en: NPC affinity adjustments when the anchor fires: key=character name/id, value=delta; multiple entries allowed.
@@ -38,7 +35,6 @@ related: fields.world.reactionEffects.affinity, pipeline.anchors
 
 ## intents
 stage: world_skeleton
-required: false
 scope: world/world.json anchors[].effects
 summary_zh: 锚点触发时启动的 NPC 意图/差事列表；每项属于 IntentDef。
 summary_en: NPC intents/tasks started when the anchor fires; each item is an IntentDef.
@@ -50,7 +46,6 @@ related: fields.world.intent.owner, fields.world.intent.goal, fields.world.inten
 
 ## items
 stage: world_skeleton
-required: false
 scope: world/world.json anchors[].effects
 summary_zh: 锚点触发时对主角物品栏的物品增减列表；每项属于 ItemEffectDef。
 summary_en: Item additions/removals for the protagonist inventory when the anchor fires; each item is an ItemEffectDef.

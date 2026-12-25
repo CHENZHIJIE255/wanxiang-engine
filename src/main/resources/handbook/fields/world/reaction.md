@@ -2,7 +2,6 @@
 
 ## id
 stage: world_skeleton
-required: false
 scope: world/world.json reactions[]
 summary_zh: 反应规则 ID（建议 rx_ 前缀），用于 once=true 时记录已触发状态。
 summary_en: Reaction rule id (rx_ prefix recommended), used to remember fired once-rules.
@@ -14,7 +13,6 @@ related: pipeline.reactions
 
 ## once
 stage: world_skeleton
-required: false
 scope: world/world.json reactions[]
 summary_zh: 是否只触发一次，默认 true。
 summary_en: Whether the reaction fires only once, default true.
@@ -24,7 +22,6 @@ related: pipeline.reactions
 
 ## when
 stage: world_skeleton
-required: false
 scope: world/world.json reactions[]
 summary_zh: 反应触发条件对象（flag/equals 与 eventContains/eventContainsAny）。
 summary_en: Reaction trigger condition object (flag/equals and eventContains/eventContainsAny).
@@ -34,7 +31,6 @@ related: fields.world.reactionWhen.flag, fields.world.reactionWhen.eventContains
 
 ## effects
 stage: world_skeleton
-required: false
 scope: world/world.json reactions[]
 summary_zh: 反应触发后由引擎应用的效果对象（含 notice 内部 GM 提示）。
 summary_en: Effects applied when the reaction fires (including notice for internal GM hints).

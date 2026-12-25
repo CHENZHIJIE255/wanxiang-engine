@@ -2,7 +2,6 @@
 
 ## orgId
 stage: world_skeleton
-required: true
 scope: world/world.json orgKnowledge[]
 summary_zh: 掌握该知识的派系 ID，必须存在。
 summary_en: Faction id holding this knowledge; must exist.
@@ -12,7 +11,6 @@ related: fields.world.orgKnowledge.minClearance
 
 ## factId
 stage: world_skeleton
-required: true
 scope: world/world.json orgKnowledge[]
 summary_zh: 指向 world.facts 的条目 ID；其正文就是成员看到的知识。
 summary_en: World fact id in world.facts whose text is shown as org knowledge.
@@ -22,7 +20,6 @@ related: fields.world.fact.id, fields.world.fact.text, pipeline.membership_knowl
 
 ## minClearance
 stage: world_skeleton
-required: false
 scope: world/world.json orgKnowledge[]
 summary_zh: 查看该知识所需的最低成员权限，默认 1。
 summary_en: Minimum clearance required to know this fact, default 1.
@@ -32,7 +29,6 @@ related: fields.world.membership.clearance, constraints.membership_knowledge
 
 ## source
 stage: world_skeleton
-required: false
 scope: world/world.json orgKnowledge[]
 summary_zh: 组织获知该事实的来源/渠道说明。
 summary_en: How the organization learned this fact.
@@ -41,7 +37,6 @@ consequence_en: Reference detail for consistent roleplay; no standalone effect
 
 ## confidence
 stage: world_skeleton
-required: false
 scope: world/world.json orgKnowledge[]
 summary_zh: 组织对该事实的确信度（0–1），默认 0.8。
 summary_en: Organization confidence in this fact (0-1), default 0.8.

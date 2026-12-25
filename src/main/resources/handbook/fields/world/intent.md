@@ -2,7 +2,6 @@
 
 ## owner
 stage: world_skeleton
-required: false
 scope: world/world.json anchors[].effects.intents[] or reactions[].effects.intents[]
 summary_zh: 执行意图的角色名或角色 id；运行时查无此角色则该项被忽略。
 summary_en: Character name or id that owns the intent; ignored at runtime if not found.
@@ -13,7 +12,6 @@ consequence_en: Intent events are attributed to the owner; owner must resolve in
 
 ## goal
 stage: world_skeleton
-required: false
 scope: world/world.json anchors[].effects.intents[] or reactions[].effects.intents[]
 summary_zh: 意图/差事的目标描述；为空会被运行时忽略。
 summary_en: Goal description for the intent; blank goals are ignored at runtime.
@@ -22,7 +20,6 @@ consequence_en: Used in context notices and intent_updates matching
 
 ## steps
 stage: world_skeleton
-required: false
 scope: world/world.json anchors[].effects.intents[] or reactions[].effects.intents[]
 summary_zh: 意图步骤描述列表；为空时运行时把 goal 作为唯一步骤。
 summary_en: Intent step descriptions; when empty runtime uses goal as the only step.
@@ -34,7 +31,6 @@ related: fields.world.intent.hoursPerStep, fields.world.intent.minutesPerStep
 
 ## hoursPerStep
 stage: world_skeleton
-required: false
 scope: world/world.json anchors[].effects.intents[] or reactions[].effects.intents[]
 summary_zh: 每步所需游戏小时数；与 minutesPerStep 二选一，默认按 1 小时/步。
 summary_en: Game hours per step; alternative to minutesPerStep, defaults to 1 hour per step.
@@ -45,7 +41,6 @@ consequence_en: Runtime converts to minutes and clamps to 5-1440 per step
 
 ## minutesPerStep
 stage: world_skeleton
-required: false
 scope: world/world.json anchors[].effects.intents[] or reactions[].effects.intents[]
 summary_zh: 每步所需游戏分钟数；优先于 hoursPerStep。
 summary_en: Game minutes per step; takes precedence over hoursPerStep.

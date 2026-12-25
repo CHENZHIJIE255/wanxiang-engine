@@ -2,7 +2,6 @@
 
 ## regions
 stage: world_skeleton
-required: false
 scope: world/world.json
 summary_zh: 旧式内联地区数组；world/world.json 中禁止出现，每个地区写 world/regions/<id>.json。
 summary_en: Legacy inline region array; forbidden in world/world.json. Write each region in world/regions/<id>.json.
@@ -14,7 +13,6 @@ related: constraints.world_split_files, fields.world.region.id
 
 ## factions
 stage: world_skeleton
-required: false
 scope: world/world.json
 summary_zh: 旧式内联派系数组；world/world.json 中禁止出现，每个派系写 world/factions/<id>.json。
 summary_en: Legacy inline faction array; forbidden in world/world.json. Write each faction in world/factions/<id>.json.
@@ -26,7 +24,6 @@ related: constraints.world_split_files, fields.world.faction.id
 
 ## memberships
 stage: world_skeleton
-required: false
 scope: world/world.json
 summary_zh: 角色与派系的成员关系数组（actorId/orgId/role/clearance/sinceDay）。
 summary_en: Character-to-faction memberships (actorId/orgId/role/clearance/sinceDay).
@@ -36,7 +33,6 @@ related: fields.world.membership.actorId, constraints.membership_knowledge, pipe
 
 ## orgKnowledge
 stage: world_skeleton
-required: false
 scope: world/world.json
 summary_zh: 组织掌握的长期事实与最低查看权限数组。
 summary_en: Facts known by organizations and the minimum clearance needed to view each.
@@ -46,7 +42,6 @@ related: fields.world.orgKnowledge.minClearance, constraints.membership_knowledg
 
 ## facts
 stage: world_skeleton
-required: false
 scope: world/world.json
 summary_zh: 长期世界真相/规则/地点知识数组；可用 lockedUntil + keywords 做剧情锁。
 summary_en: Durable world truths/rules/places; can be gated by lockedUntil + keywords.
@@ -56,7 +51,6 @@ related: fields.world.fact.lockedUntil, pipeline.locked_facts, rules.narrative_g
 
 ## anchors
 stage: world_skeleton
-required: false
 scope: world/world.json
 summary_zh: 固定时间触发的世界事件数组（day/hour/minute/event + 可选 effects/witnessedBy/visible）。
 summary_en: Timed world events fired at day/hour/minute with event text and optional effects/witnesses/visibility.
@@ -66,7 +60,6 @@ related: fields.world.anchor.event, fields.world.anchor.effects, pipeline.anchor
 
 ## reactions
 stage: world_skeleton
-required: false
 scope: world/world.json
 summary_zh: 事件反应规则数组：本回合 newEvents 匹配 when 时由引擎应用 effects。
 summary_en: Event reaction rules: engine applies effects when this turn's newEvents match when.
@@ -76,7 +69,6 @@ related: fields.world.reaction.when, fields.world.reaction.effects, pipeline.rea
 
 ## docs
 stage: world_docs
-required: false
 scope: world/world.json
 summary_zh: 世界文档索引：overview 与地区/派系/物品文档路径映射。
 summary_en: World document index: overview and region/faction/item document path maps.

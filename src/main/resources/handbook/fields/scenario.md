@@ -2,7 +2,6 @@
 
 ## schemaVersion
 stage: world_skeleton
-required: false
 scope: scenario.json
 summary_zh: 剧本包格式版本，当前只支持 1；省略时按 1 处理。
 summary_en: Scenario package schema version; only 1 is supported (defaults to 1 when omitted).
@@ -13,19 +12,15 @@ consequence_en: Other values block validation/import/publish
 
 ## language
 stage: world_skeleton
-required: false
 scope: scenario.json
 summary_zh: 剧本主语言（zh-CN 或 en），默认 zh-CN；决定运行时提示词语言。
 summary_en: Primary scenario language (zh-CN or en), default zh-CN; selects runtime prompt language.
-limit_zh: 只能是 zh-CN 或 en
-limit_en: Only zh-CN or en
 consequence_zh: 运行时事实/角色/叙事/审校提示词按该语言加载；与内容语言不一致会导致提示词错位
 consequence_en: Runtime facts/character/narrative/review prompts load by this value; mismatching content language causes drift
 related: rules.language
 
 ## scenarioId
 stage: world_skeleton
-required: false
 scope: scenario.json
 summary_zh: 可选剧本库 ID；发布时会覆盖为发布生成的新 ID。
 summary_en: Optional scenario library id; publishing overwrites it with a newly generated id.
@@ -36,7 +31,6 @@ consequence_en: Draft value is replaced on publish; never reference it from othe
 
 ## name
 stage: world_skeleton
-required: true
 scope: scenario.json
 summary_zh: 剧本展示名，出现在剧本库与界面标题。
 summary_en: Scenario display name shown in the library and UI.
@@ -47,7 +41,6 @@ consequence_en: Empty value blocks validation; used as initial published name
 
 ## version
 stage: world_skeleton
-required: false
 scope: scenario.json
 summary_zh: 作者自定义剧本版本号（如 0.1.0），仅展示/记录。
 summary_en: Author-defined scenario version string (e.g. 0.1.0), informational only.
@@ -56,7 +49,6 @@ consequence_en: Does not affect engine logic or save compatibility
 
 ## description
 stage: world_skeleton
-required: false
 scope: scenario.json
 summary_zh: 简短卖点/前提说明，展示在剧本库中；可写基调、时代与核心冲突。
 summary_en: Short pitch/premise shown in the library; may state tone, era and core conflict.
@@ -65,7 +57,6 @@ consequence_en: Not automatically injected into role-play prompts; put style gui
 
 ## entry
 stage: world_skeleton
-required: true
 scope: scenario.json
 summary_zh: 开局时钟与地点（day/hour/minute/location）。
 summary_en: Opening clock and location (day/hour/minute/location).
@@ -75,7 +66,6 @@ related: fields.scenario.entry.day, fields.scenario.entry.hour, fields.scenario.
 
 ## playerId
 stage: characters
-required: true
 scope: scenario.json
 summary_zh: 主角角色 ID，必须匹配已有角色且 control=PLAYER。
 summary_en: Protagonist character id; must match an existing character with control=PLAYER.
@@ -87,7 +77,6 @@ related: fields.character.public.control, constraints.character_readiness, const
 
 ## startArc
 stage: arcs
-required: true
 scope: scenario.json
 summary_zh: 起始支线 ID，必须存在于 arcs/*/arc.json；开局激活该支线。
 summary_en: Starting arc id existing in arcs/*/arc.json; becomes the active arc at game start.
@@ -99,7 +88,6 @@ related: constraints.arc_structure, pipeline.node_advance, pipeline.ending_resol
 
 ## party
 stage: characters
-required: false
 scope: scenario.json
 summary_zh: 可选初始 AI 同行队友角色 ID 列表。
 summary_en: Optional list of initial AI companion character ids.
@@ -111,7 +99,6 @@ related: constraints.character_ids
 
 ## promptExtras
 stage: world_docs
-required: false
 scope: scenario.json
 summary_zh: 可选各阶段专属提示词文件映射（固定 6 个字段）。
 summary_en: Optional per-stage prompt-extension file map (six fixed fields).

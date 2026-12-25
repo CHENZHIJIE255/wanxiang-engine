@@ -2,7 +2,6 @@
 
 ## text
 stage: world_skeleton
-required: false
 scope: templates/<file>.json data.worldview[]
 summary_zh: 世界观条目文本。
 summary_en: Worldview claim text.
@@ -11,7 +10,6 @@ consequence_en: Cognitive background/biases
 
 ## certainty
 stage: world_skeleton
-required: false
 scope: templates/<file>.json data.worldview[]
 summary_zh: 该世界观的确信度（建议 0–1），描述性。
 summary_en: Confidence in the worldview claim (0-1 recommended), descriptive.
@@ -22,7 +20,6 @@ consequence_en: Not range-validated
 
 ## falsifiable
 stage: world_skeleton
-required: false
 scope: templates/<file>.json data.worldview[]
 summary_zh: 该世界观是否可被证伪（描述性布尔）。
 summary_en: Whether the worldview claim is falsifiable (descriptive boolean).

@@ -2,7 +2,6 @@
 
 ## name
 stage: arcs
-required: true
 scope: arcs/<dir>/arc.json threats[]
 summary_zh: 威胁名称；与 npc_status 角色名、endingRule.threat 引用对应。
 summary_en: Threat name; matches character names in npc_status and endingRule.threat references.
@@ -13,7 +12,6 @@ consequence_en: Empty blocks validation; freezes/evaluation references need matc
 
 ## steps
 stage: arcs
-required: true
 scope: arcs/<dir>/arc.json threats[]
 summary_zh: 威胁推进步骤列表（非空）；每一步推进一步时间。
 summary_en: Threat progression steps (non-empty); each step advances with time.
@@ -25,7 +23,6 @@ related: pipeline.threat_progression
 
 ## hoursPerStep
 stage: arcs
-required: false
 scope: arcs/<dir>/arc.json threats[]
 summary_zh: 每推进一步所需游戏小时数，默认 2.0；必须 >0。
 summary_en: Game hours per threat step, default 2.0; must be >0.
@@ -37,7 +34,6 @@ related: pipeline.threat_progression
 
 ## failOutcome
 stage: arcs
-required: false
 scope: arcs/<dir>/arc.json threats[]
 summary_zh: 威胁走完所有步骤时触发的结局 ID，必须属于同一 arc。
 summary_en: Ending id triggered when all steps complete; must exist in the same arc.
@@ -49,7 +45,6 @@ related: fields.arc.ending.id, pipeline.threat_progression
 
 ## places
 stage: arcs
-required: false
 scope: arcs/<dir>/arc.json threats[]
 summary_zh: 可选各步骤发生地点列表；非空时长度必须与 steps 相同。
 summary_en: Optional place per step; when non-empty its length must equal steps length.

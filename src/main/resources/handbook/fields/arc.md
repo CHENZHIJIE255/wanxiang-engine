@@ -2,30 +2,23 @@
 
 ## id
 stage: arcs
-required: true
 scope: arcs/<dir>/arc.json
 summary_zh: 支线唯一 ID（建议 a_ 前缀），全草稿唯一。
 summary_en: Unique arc id (a_ prefix recommended), unique across the draft.
-limit_zh: 1–16 字符，仅字母/数字/下划线/连字符
-limit_en: 1-16 chars; letters/digits/underscore/hyphen
 consequence_zh: 作为 scenario.startArc 的引用目标；缺失/重复/非法阻断校验
 consequence_en: Referenced by scenario.startArc; missing/duplicate/invalid blocks validation
 related: constraints.arc_structure, constraints.unique_ids
 
 ## kind
 stage: arcs
-required: false
 scope: arcs/<dir>/arc.json
 summary_zh: 支线类型：MAIN / SIDEQUEST / DAILY，默认 SIDEQUEST。
 summary_en: Arc kind: MAIN / SIDEQUEST / DAILY, default SIDEQUEST.
-limit_zh: MAIN、SIDEQUEST、DAILY 之一
-limit_en: One of MAIN, SIDEQUEST, DAILY
 consequence_zh: 用于剧本展示/分类；其他值阻断校验
 consequence_en: Used for library display/classification; other values block validation
 
 ## title
 stage: arcs
-required: true
 scope: arcs/<dir>/arc.json
 summary_zh: 支线标题。
 summary_en: Arc title.
@@ -36,7 +29,6 @@ consequence_en: Empty blocks validation; shown in UI/records
 
 ## windowFromHour
 stage: arcs
-required: false
 scope: arcs/<dir>/arc.json
 summary_zh: 支线可发生时间窗起点（游戏小时），默认 0；当前为设定/展示字段。
 summary_en: Arc active window start hour, default 0; descriptive/config field.
@@ -47,7 +39,6 @@ consequence_en: Does not auto-expire arcs; descriptive setting
 
 ## windowToHour
 stage: arcs
-required: false
 scope: arcs/<dir>/arc.json
 summary_zh: 支线可发生时间窗终点（游戏小时），默认 48。
 summary_en: Arc active window end hour, default 48.
@@ -58,7 +49,6 @@ consequence_en: Descriptive only; does not auto-trigger endings
 
 ## status
 stage: arcs
-required: false
 scope: arcs/<dir>/arc.json
 summary_zh: 支线状态，默认 ACTIVE；发布/运行时可能变为 DONE。
 summary_en: Arc status, default ACTIVE; may become DONE after publish/runtime.
@@ -68,7 +58,6 @@ related: pipeline.ending_resolution
 
 ## cause
 stage: arcs
-required: false
 scope: arcs/<dir>/arc.json
 summary_zh: 可选起因文本；有 cause.md 文件时运行时优先使用 cause.md。
 summary_en: Optional cause text; runtime prefers cause.md when that file exists.
@@ -78,7 +67,6 @@ related: constraints.arc_notes
 
 ## truth
 stage: arcs
-required: false
 scope: arcs/<dir>/arc.json
 summary_zh: 可选 GM 真相文本；有 truth.md 文件时运行时优先使用 truth.md。
 summary_en: Optional GM truth text; runtime prefers truth.md when that file exists.
@@ -88,7 +76,6 @@ related: constraints.arc_notes, concepts.public_secret
 
 ## nodes
 stage: arcs
-required: true
 scope: arcs/<dir>/arc.json
 summary_zh: 节点列表（至少 1 个），按 ord 升序推进。
 summary_en: Node list (at least 1), advanced in ascending ord order.
@@ -98,7 +85,6 @@ related: fields.arc.node.ord, pipeline.node_advance, constraints.arc_structure
 
 ## endings
 stage: arcs
-required: false
 scope: arcs/<dir>/arc.json
 summary_zh: 结局列表；按数组顺序检查，首个匹配生效（空给出警告）。
 summary_en: Ending list checked in order, first match wins (empty warns).
@@ -108,7 +94,6 @@ related: fields.arc.ending.rules, pipeline.ending_resolution, rules.ending_rules
 
 ## clues
 stage: arcs
-required: false
 scope: arcs/<dir>/arc.json
 summary_zh: 线索列表；玩家到达 clue.nodeId 所在节点时解锁。
 summary_en: Clue list; unlocked when the player reaches clue.nodeId.
@@ -118,7 +103,6 @@ related: fields.arc.clue.nodeId, pipeline.clue_unlock
 
 ## threats
 stage: arcs
-required: false
 scope: arcs/<dir>/arc.json
 summary_zh: 威胁列表；随时间推进制造压力（空给出警告）。
 summary_en: Threat list creating time pressure (empty warns).

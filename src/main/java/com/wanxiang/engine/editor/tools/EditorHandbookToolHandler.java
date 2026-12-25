@@ -119,7 +119,7 @@ final class EditorHandbookToolHandler {
                         .append(" | scope: ").append(nullToDash(entry.scope()))
                         .append(" | stage: ").append(nullToDash(entry.writeStage()))
                         .append(" | type: ").append(nullToDash(entry.type()))
-                        .append(" | required: ").append(entry.required() == null ? "-" : (entry.required() ? "yes" : "no"))
+                        .append(" | required: ").append(entry.requirement() == null ? "-" : entry.requirement().name().toLowerCase(Locale.ROOT))
                         .append("\n");
             } else if (entry.severity() != null && !entry.severity().isBlank()) {
                 sb.append("  severity: ").append(entry.severity()).append("\n");
@@ -212,7 +212,7 @@ final class EditorHandbookToolHandler {
         HandbookEntry entry = matches.get(0);
         StringBuilder out = new StringBuilder(formatEntry(entry, locale));
         out.append("\nField summary: ").append(entry.fieldPath())
-                .append(" | required=").append(entry.required() == null ? "-" : (entry.required() ? "yes" : "no"))
+                .append(" | required=").append(entry.requirement() == null ? "-" : entry.requirement().name().toLowerCase(Locale.ROOT))
                 .append(" | type=").append(nullToDash(entry.type()))
                 .append(" | stage=").append(nullToDash(entry.writeStage()));
         return ToolOutcome.ok(EditorArgUtils.truncate(out.toString(), 16000));
@@ -236,7 +236,7 @@ final class EditorHandbookToolHandler {
             sb.append("scope: ").append(nullToDash(entry.scope()))
                     .append(" | stage: ").append(nullToDash(entry.writeStage()))
                     .append(" | type: ").append(nullToDash(entry.type()))
-                    .append(" | required: ").append(entry.required() == null ? "-" : (entry.required() ? "yes" : "no"))
+                    .append(" | required: ").append(entry.requirement() == null ? "-" : entry.requirement().name().toLowerCase(Locale.ROOT))
                     .append("\n");
         } else {
             if (entry.scope() != null && !entry.scope().isBlank()) sb.append("scope: ").append(entry.scope()).append("\n");

@@ -1,11 +1,14 @@
 package com.wanxiang.engine.handbook;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.wanxiang.engine.scenario.FieldRule;
 import com.wanxiang.engine.scenario.HandbookDoc;
 import com.wanxiang.engine.scenario.ValidationCode;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.lang.reflect.Field;
+import java.util.Arrays;
 import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
@@ -37,7 +40,7 @@ public final class EngineHandbook {
             "limit_zh", "limit_en", "consequence_zh", "consequence_en",
             "related", "aliases", "audience");
     private static final List<String> FIELD_KEYS = List.of(
-            "stage", "required", "scope", "summary_zh", "summary_en", "body_zh", "body_en",
+            "stage", "scope", "summary_zh", "summary_en", "body_zh", "body_en",
             "limit_zh", "limit_en", "consequence_zh", "consequence_en",
             "related", "aliases", "audience");
     private static final List<String> ERROR_KEYS = List.of(
@@ -135,7 +138,7 @@ public final class EngineHandbook {
             if (audience.isEmpty()) throw new IllegalStateException(location + " has empty audience");
             out.add(new HandbookEntry(
                     id, category, title, summary, body,
-                    null, null, null, null, null, null, null,
+                    null, null, null, null, null, Requirement.OPTIONAL, null,
                     localizedLists(sec, "limit", file, id),
                     localizedLists(sec, "consequence", file, id),
                     splitCsv(sec.first("related")),
@@ -175,7 +178,9 @@ public final class EngineHandbook {
                     throw new IllegalStateException("Missing handbook section for field " + owner + "." + jsonName
                             + " (" + cls.getSimpleName() + ") in " + resource);
                 }
-                boolean required = parseRequired(sec, path, jsonName);
+                FieldRule rule = field.getAnnotation(FieldRule.class);
+                validateFieldRule(rule, owner, jsonName);
+                Requirement requirement = requirementOf(rule);
                 String stage = requireText(sec, "stage", path, jsonName);
                 String scope = requireText(sec, "scope", path, jsonName);
                 String audienceRaw = sec.first("audience");
@@ -193,9 +198,9 @@ public final class EngineHandbook {
                         scope,
                         stage,
                         describeType(field.getGenericType()),
-                        required,
+                        requirement,
                         null,
-                        localizedLists(sec, "limit", path, jsonName),
+                        fieldLimits(sec, path, jsonName, rule),
                         localizedLists(sec, "consequence", path, jsonName),
                         splitCsv(sec.first("related")),
                         errorCodesFor(fieldId),
@@ -234,7 +239,7 @@ public final class EngineHandbook {
                     Map.of("zh-CN", code.code(), "en", code.code()),
                     localizedText(sec, "summary", true, ERRORS_FILE, code.code()),
                     localizedText(sec, "body", false, ERRORS_FILE, code.code()),
-                    null, null, null, null, null, null,
+                    null, null, null, null, null, Requirement.OPTIONAL,
                     code.isWarning() ? "warning" : "error",
                     Map.of(), Map.of(),
                     code.relatedDocs(),
@@ -253,18 +258,58 @@ public final class EngineHandbook {
         return out;
     }
 
+    private static Requirement requirementOf(FieldRule rule) {
+        if (rule == null || rule.required() == ValidationCode.NONE) return Requirement.OPTIONAL;
+        return rule.required().isWarning() ? Requirement.WARNING : Requirement.ERROR;
+    }
+
+    private static void validateFieldRule(FieldRule rule, String owner, String fieldName) {
+        if (rule == null) return;
+        String where = owner + "." + fieldName;
+        if (rule.maxLength() > 0 && rule.maxLengthCode() == ValidationCode.NONE) {
+            throw new IllegalStateException("FieldRule maxLength requires maxLengthCode on " + where);
+        }
+        if (rule.allowedValues().length > 0 && rule.allowedValuesCode() == ValidationCode.NONE) {
+            throw new IllegalStateException("FieldRule allowedValues requires allowedValuesCode on " + where);
+        }
+        if (rule.required() != ValidationCode.NONE) {
+            String fieldId = "fields." + owner + "." + fieldName;
+            if (!rule.required().relatedDocs().contains(fieldId)) {
+                throw new IllegalStateException("ValidationCode " + rule.required().name()
+                        + " does not map to field " + fieldId + " in relatedDocs");
+            }
+        }
+    }
+
+    private static Map<String, List<String>> fieldLimits(HandbookTextParser.Section sec, String path, String fieldName, FieldRule rule) {
+        Map<String, List<String>> base = localizedLists(sec, "limit", path, fieldName);
+        List<String> zh = new ArrayList<>(base.getOrDefault("zh-CN", List.of()));
+        List<String> en = new ArrayList<>(base.getOrDefault("en", List.of()));
+        if (rule != null) {
+            if (rule.idFormat()) {
+                zh.add("ID：1–16 字符，仅字母/数字/下划线/连字符");
+                en.add("ID: 1-16 chars, letters/digits/underscore/hyphen");
+            }
+            if (rule.maxLength() > 0) {
+                zh.add("最大长度：" + rule.maxLength() + " 字符");
+                en.add("maxLength: " + rule.maxLength() + " chars");
+            }
+            if (rule.allowedValues().length > 0) {
+                zh.add("允许值：" + String.join("、", rule.allowedValues()));
+                en.add("allowedValues: " + String.join(", ", rule.allowedValues()));
+            }
+        }
+        if (zh.isEmpty() && en.isEmpty()) return Map.of();
+        Map<String, List<String>> out = new LinkedHashMap<>();
+        out.put("zh-CN", List.copyOf(zh));
+        out.put("en", List.copyOf(en));
+        return Collections.unmodifiableMap(out);
+    }
+
     private static String jsonName(Field field) {
         JsonProperty prop = field.getAnnotation(JsonProperty.class);
         if (prop != null && !prop.value().isBlank()) return prop.value().trim();
         return field.getName();
-    }
-
-    private static boolean parseRequired(HandbookTextParser.Section sec, String file, String section) {
-        String raw = requireText(sec, "required", file, section).toLowerCase(Locale.ROOT);
-        if (!raw.equals("true") && !raw.equals("false")) {
-            throw new IllegalStateException(file + "#" + section + " required must be true or false: " + raw);
-        }
-        return Boolean.parseBoolean(raw);
     }
 
     private static String requireText(HandbookTextParser.Section sec, String key, String file, String section) {

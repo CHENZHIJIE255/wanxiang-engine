@@ -2,7 +2,6 @@
 
 ## transientBase
 stage: world_skeleton
-required: false
 scope: templates/<file>.json data
 summary_zh: 是否可作为临时路人/NPC 基类模板；默认 false，可用的路人模板需写 true。
 summary_en: Whether this template can serve as a transient passerby/NPC base; default false, authorable transient templates set true.
@@ -12,7 +11,6 @@ related: constraints.template_usage, pipeline.turn
 
 ## default
 stage: world_skeleton
-required: false
 scope: templates/<file>.json data
 summary_zh: 是否为临时角色默认模板（tags/name 未匹配时的兜底），默认 false。
 summary_en: Whether this is the default transient template fallback, default false.
@@ -22,7 +20,6 @@ related: fields.template.data.transientBase, fields.template.data.tags
 
 ## description
 stage: world_skeleton
-required: false
 scope: templates/<file>.json data
 summary_zh: 模板简述，展示在临时模板目录中帮助模型选择。
 summary_en: Short template description shown in the transient catalog to guide selection.
@@ -31,7 +28,6 @@ consequence_en: Catalog text; keep concise about identity/setting
 
 ## summary
 stage: world_skeleton
-required: false
 scope: templates/<file>.json data
 summary_zh: 模板摘要（较长说明/背景）。
 summary_en: Template summary (longer description/background).
@@ -40,7 +36,6 @@ consequence_en: Template background reference
 
 ## tags
 stage: world_skeleton
-required: false
 scope: templates/<file>.json data
 summary_zh: 模板匹配标签列表（地域/职业/文化等），用于按 name/role 文本匹配临时模板。
 summary_en: Tags (region/occupation/culture etc.) used to match transient templates from name/role text.
@@ -52,7 +47,6 @@ related: fields.template.data.default
 
 ## commonKnowledge
 stage: world_skeleton
-required: false
 scope: templates/<file>.json data
 summary_zh: 模板提供的时代/文化/地域常识条目。
 summary_en: Common era/culture/region knowledge provided by the template.
@@ -64,7 +58,6 @@ related: constraints.common_knowledge
 
 ## worldview
 stage: world_skeleton
-required: false
 scope: templates/<file>.json data
 summary_zh: 模板世界观条目列表（文本/确信度/可证伪）。
 summary_en: Template worldview entries (text/certainty/falsifiable).
@@ -74,7 +67,6 @@ related: fields.template.worldview.text
 
 ## values
 stage: world_skeleton
-required: false
 scope: templates/<file>.json data
 summary_zh: 自由倾向值表（如 security/family/money/trustOutsiders），仅角色扮演参考，引擎不做计算。
 summary_en: Free-form values map (e.g. security/family/money/trustOutsiders) for roleplay reference; no engine calculation.
@@ -86,7 +78,6 @@ related: rules.dynamic_maps
 
 ## constraints
 stage: world_skeleton
-required: false
 scope: templates/<file>.json data
 summary_zh: 模板行为约束/语言边界列表。
 summary_en: Template behavior/voice constraints.
@@ -97,7 +88,6 @@ consequence_en: Constraints transient character speech/behavior
 
 ## speech
 stage: world_skeleton
-required: false
 scope: templates/<file>.json data
 summary_zh: 模板说话风格/口吻说明。
 summary_en: Template speech style/voice description.

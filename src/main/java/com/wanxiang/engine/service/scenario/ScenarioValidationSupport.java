@@ -1,12 +1,14 @@
 package com.wanxiang.engine.service.scenario;
 
 import com.wanxiang.engine.scenario.Extensible;
+import com.wanxiang.engine.scenario.FieldRule;
 import com.wanxiang.engine.scenario.ValidationCode;
 import com.wanxiang.engine.scenario.ScenarioFileLimits;
 import com.wanxiang.engine.scenario.ValidationIssue;
 import com.wanxiang.engine.scenario.ValidationResult;
 import com.wanxiang.engine.service.store.FileStore;
 
+import java.lang.reflect.Field;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -15,6 +17,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 
@@ -27,6 +30,7 @@ final class ScenarioValidationSupport {
     static final int FACT_TEXT_MAX = 1024;
     static final int CLUE_TEXT_MAX = 512;
     private static final Pattern ID_PATTERN = Pattern.compile("^[A-Za-z0-9_-]{1,16}$");
+    private static final Map<String, FieldRule> RULE_CACHE = new ConcurrentHashMap<>();
 
     private ScenarioValidationSupport() {}
 
@@ -65,19 +69,97 @@ final class ScenarioValidationSupport {
         map.forEach((k, rel) -> checkRelativeFile(fileStore, root, rel, label + "." + k, "world/world.json", label + "." + k, c));
     }
 
-    static void checkId(String id, String label, String path, String field, Collector c) {
-        if (id == null) return;
-        if (id.length() > ID_MAX) {
-            c.issue(ValidationCode.ID_TOO_LONG, path, field, label + " ID exceeds " + ID_MAX + " characters: " + id);
-        } else if (!ID_PATTERN.matcher(id).matches()) {
-            c.issue(ValidationCode.INVALID_ID, path, field,
-                    label + " ID must contain only letters, digits, '_' or '-' (max " + ID_MAX + " chars): " + id);
+    /** 读取字段上的机器契约；字段不存在或缺少注解时抛错，避免静默退回手写规则。 */
+    static FieldRule fieldRule(Class<?> owner, String fieldName) {
+        String key = owner.getName() + "." + fieldName;
+        return RULE_CACHE.computeIfAbsent(key, k -> {
+            Class<?> current = owner;
+            while (current != null) {
+                try {
+                    Field field = current.getDeclaredField(fieldName);
+                    FieldRule rule = field.getAnnotation(FieldRule.class);
+                    if (rule == null) {
+                        throw new IllegalStateException("Missing @FieldRule on " + owner.getSimpleName() + "." + fieldName);
+                    }
+                    validateRuleShape(owner, fieldName, rule);
+                    return rule;
+                } catch (NoSuchFieldException e) {
+                    current = current.getSuperclass();
+                }
+            }
+            throw new IllegalArgumentException("Unknown field " + owner.getSimpleName() + "." + fieldName);
+        });
+    }
+
+    private static void validateRuleShape(Class<?> owner, String fieldName, FieldRule rule) {
+        String where = owner.getSimpleName() + "." + fieldName;
+        if (rule.maxLength() > 0 && rule.maxLengthCode() == ValidationCode.NONE) {
+            throw new IllegalStateException("@FieldRule maxLength requires maxLengthCode on " + where);
+        }
+        if (rule.allowedValues().length > 0 && rule.allowedValuesCode() == ValidationCode.NONE) {
+            throw new IllegalStateException("@FieldRule allowedValues requires allowedValuesCode on " + where);
         }
     }
 
-    static void checkEnum(String value, List<String> allowed, String label, String path, String field, Collector c) {
-        String v = value == null || value.isBlank() ? allowed.get(0) : value;
-        if (!allowed.contains(v)) c.issue(ValidationCode.INVALID_ENUM, path, field, label + " is invalid: " + value);
+    static boolean checkRequired(Collector c, Class<?> owner, String fieldName, String value,
+                                 String path, String fieldPath, String message) {
+        boolean present = value != null && !value.trim().isEmpty();
+        return checkRequiredPresent(c, owner, fieldName, present, path, fieldPath, message);
+    }
+
+    static boolean checkRequiredPresent(Collector c, Class<?> owner, String fieldName, boolean present,
+                                        String path, String fieldPath, String message) {
+        FieldRule rule = fieldRule(owner, fieldName);
+        if (rule.required() == ValidationCode.NONE) {
+            throw new IllegalStateException("No required @FieldRule declared on " + owner.getSimpleName() + "." + fieldName);
+        }
+        if (!present) {
+            c.issue(rule.required(), path, fieldPath, message);
+        }
+        return present;
+    }
+
+    static boolean checkMaxLength(Collector c, Class<?> owner, String fieldName, String value,
+                                  String path, String fieldPath, String label) {
+        FieldRule rule = fieldRule(owner, fieldName);
+        if (rule.maxLength() <= 0) return true;
+        String text = nz(value);
+        if (text.length() <= rule.maxLength()) return true;
+        c.issue(rule.maxLengthCode(), path, fieldPath,
+                label + " exceeds " + rule.maxLength() + " characters");
+        return false;
+    }
+
+    static boolean checkAllowed(Collector c, Class<?> owner, String fieldName, String value, String emptyDefault,
+                                String path, String fieldPath, String label) {
+        return checkAllowedMessage(c, owner, fieldName, value, emptyDefault, path, fieldPath,
+                label + " is invalid: " + value);
+    }
+
+    static boolean checkAllowedMessage(Collector c, Class<?> owner, String fieldName, String value, String emptyDefault,
+                                       String path, String fieldPath, String invalidMessage) {
+        FieldRule rule = fieldRule(owner, fieldName);
+        String v = value == null || value.isBlank() ? emptyDefault : value;
+        for (String allowed : rule.allowedValues()) {
+            if (allowed.equals(v)) return true;
+        }
+        c.issue(rule.allowedValuesCode(), path, fieldPath, invalidMessage);
+        return false;
+    }
+
+    static void checkId(Collector c, Class<?> owner, String fieldName, String value,
+                        String label, String path, String fieldPath) {
+        FieldRule rule = fieldRule(owner, fieldName);
+        if (!rule.idFormat()) {
+            throw new IllegalStateException("Field is not declared idFormat: " + owner.getSimpleName() + "." + fieldName);
+        }
+        if (value == null) return;
+        if (value.length() > ID_MAX) {
+            c.issue(ValidationCode.ID_TOO_LONG, path, fieldPath, label + " ID exceeds " + ID_MAX + " characters: " + value);
+        } else if (!ID_PATTERN.matcher(value).matches()) {
+            c.issue(ValidationCode.INVALID_ID, path, fieldPath,
+                    label + " ID must contain only letters, digits, '_' or '-' (max " + ID_MAX + " chars): " + value);
+        }
     }
 
     static String trim(String s) { return s == null ? "" : s.trim(); }

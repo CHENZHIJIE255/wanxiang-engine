@@ -2,7 +2,6 @@
 
 ## flag
 stage: arcs
-required: false
 scope: arcs/<dir>/arc.json endings[].rules[]
 summary_zh: flag 原语：判定存档 flags 中该 flag 的值。
 summary_en: Flag primitive: evaluate a flag in save flags.
@@ -14,7 +13,6 @@ related: fields.arc.endingRule.equals, fields.arc.endingRule.evidenceAll, rules.
 
 ## equals
 stage: arcs
-required: false
 scope: arcs/<dir>/arc.json endings[].rules[]
 summary_zh: flag 期望值；省略时要求 flag 为 true。
 summary_en: Expected flag value; defaults to requiring flag true when omitted.
@@ -24,7 +22,6 @@ related: fields.arc.endingRule.flag
 
 ## evidenceAll
 stage: arcs
-required: false
 scope: arcs/<dir>/arc.json endings[].rules[]
 summary_zh: 证据词组数组：每个词组至少命中一个关键词，flag 才被信任。
 summary_en: Evidence keyword groups: at least one keyword in each group must match for the flag to count.
@@ -36,7 +33,6 @@ related: fields.arc.endingRule.evidenceAny, rules.evidence_rules
 
 ## evidenceAny
 stage: arcs
-required: false
 scope: arcs/<dir>/arc.json endings[].rules[]
 summary_zh: 证据关键词数组：任一关键词命中即满足 flag 证据。
 summary_en: Evidence keyword list: any matched keyword satisfies flag evidence.
@@ -48,7 +44,6 @@ related: fields.arc.endingRule.evidenceAll, rules.evidence_rules
 
 ## npc
 stage: arcs
-required: false
 scope: arcs/<dir>/arc.json endings[].rules[]
 summary_zh: npc 原语：按角色名检查其运行时状态。
 summary_en: NPC primitive: checks a character's runtime status by name.
@@ -60,7 +55,6 @@ related: fields.arc.endingRule.in
 
 ## in
 stage: arcs
-required: false
 scope: arcs/<dir>/arc.json endings[].rules[]
 summary_zh: npc 原语允许的状态列表（captured/dead/left/free）。
 summary_en: Allowed statuses for the npc primitive (captured/dead/left/free).
@@ -72,7 +66,6 @@ related: fields.arc.endingRule.npc
 
 ## threat
 stage: arcs
-required: false
 scope: arcs/<dir>/arc.json endings[].rules[]
 summary_zh: threat 原语：检查某威胁是否已完成（走完所有 steps）。
 summary_en: Threat primitive: checks whether a threat completed all steps.
@@ -84,7 +77,6 @@ related: fields.arc.endingRule.completed, fields.arc.threat.name
 
 ## completed
 stage: arcs
-required: false
 scope: arcs/<dir>/arc.json endings[].rules[]
 summary_zh: threat 原语期望的完成状态，默认 true。
 summary_en: Expected completion state for the threat primitive, default true.
@@ -93,7 +85,6 @@ consequence_en: false can express "threat not yet completed"
 
 ## hint
 stage: arcs
-required: false
 scope: arcs/<dir>/arc.json endings[].rules[]
 summary_zh: 给作者/模型的判定提示（说明何时该 flag/状态成立）。
 summary_en: Author/model hint explaining when this rule should hold.

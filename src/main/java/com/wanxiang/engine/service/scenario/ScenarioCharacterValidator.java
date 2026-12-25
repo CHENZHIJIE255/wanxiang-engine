@@ -35,33 +35,32 @@ final class ScenarioCharacterValidator {
             String secPath = "characters/" + dirName + "/secret.json";
             String id = trim(pub.getId());
             String secId = trim(sec.getId());
-            if (id.isEmpty()) {
-                c.issue(ValidationCode.CHARACTER_MISSING_ID, pubPath, "id",
-                        "Character directory " + dirName + " public.json is missing id");
+            if (!checkRequired(c, CharacterDef.PublicFile.class, "id", pub.getId(), pubPath, "id",
+                    "Character directory " + dirName + " public.json is missing id")) {
                 continue;
             }
-            checkId(id, "character", pubPath, "id", c);
+            checkId(c, CharacterDef.PublicFile.class, "id", id, "character", pubPath, "id");
             if (!id.equals(secId)) {
                 c.issue(ValidationCode.CHARACTER_ID_MISMATCH, secPath, "id",
                         "Character \"" + id + "\" has mismatched ids in public.json and secret.json");
             }
             if (!info.ids.add(id)) c.issue(ValidationCode.DUPLICATE_CHARACTER, pubPath, "id", "Duplicate character ID: " + id);
             String name = trim(pub.getName());
-            if (name.isEmpty()) c.issue(ValidationCode.CHARACTER_MISSING_NAME, pubPath, "name", "Character \"" + id + "\" is missing name");
-            else if (name.length() > NAME_MAX) {
-                c.issue(ValidationCode.CHARACTER_NAME_TOO_LONG, pubPath, "name",
-                        "Character \"" + id + "\" name exceeds " + NAME_MAX + " characters");
+            if (checkRequired(c, CharacterDef.PublicFile.class, "name", pub.getName(), pubPath, "name",
+                    "Character \"" + id + "\" is missing name")) {
+                checkMaxLength(c, CharacterDef.PublicFile.class, "name", name, pubPath, "name",
+                        "Character \"" + id + "\" name");
             }
-            checkEnum(pub.getKind(), List.of("INDIVIDUAL", "FACTION", "REGION"), "角色「" + id + "」kind",
-                    pubPath, "kind", c);
-            String control = trim(pub.getControl());
-            if (control.isEmpty()) {
-                c.issue(ValidationCode.CHARACTER_MISSING_CONTROL, pubPath, "control",
-                        "Character \"" + id + "\" is missing control (PLAYER/AI)");
-            } else if (!List.of("PLAYER", "AI").contains(control)) {
-                c.issue(ValidationCode.CHARACTER_INVALID_CONTROL, pubPath, "control",
-                        "Character \"" + id + "\" has invalid control: " + control);
-            } else info.controls.put(id, control);
+            checkAllowed(c, CharacterDef.PublicFile.class, "kind", pub.getKind(), "INDIVIDUAL",
+                    pubPath, "kind", "角色「" + id + "」kind");
+            String rawControl = pub.getControl();
+            String control = trim(rawControl);
+            boolean hasControl = checkRequired(c, CharacterDef.PublicFile.class, "control", rawControl, pubPath, "control",
+                    "Character \"" + id + "\" is missing control (PLAYER/AI)");
+            if (hasControl && checkAllowedMessage(c, CharacterDef.PublicFile.class, "control", control, "PLAYER",
+                    pubPath, "control", "Character \"" + id + "\" has invalid control: " + control)) {
+                info.controls.put(id, control);
+            }
             if (pub.getData() != null && pub.getData().getRegionId() != null
                     && !pub.getData().getRegionId().isBlank() && !regionIds.contains(pub.getData().getRegionId().trim())) {
                 c.issue(ValidationCode.UNKNOWN_CHARACTER_REGION, pubPath, "data.regionId",
@@ -81,18 +80,16 @@ final class ScenarioCharacterValidator {
                 for (int i = 0; i < sec.getData().getSecrets().size(); i++) {
                     CharacterDef.SecretDef s = sec.getData().getSecrets().get(i);
                     String sid = trim(s.getId());
-                    if (sid.isEmpty()) {
-                        c.issue(ValidationCode.SECRET_MISSING_ID, secPath, "data.secrets[" + i + "].id",
-                                "Character \"" + id + "\" has a secret without id");
+                    String sp = "data.secrets[" + i + "]";
+                    if (!checkRequired(c, CharacterDef.SecretDef.class, "id", s.getId(), secPath, sp + ".id",
+                            "Character \"" + id + "\" has a secret without id")) {
                         continue;
                     }
                     if (!secretIds.add(sid)) {
-                        c.issue(ValidationCode.DUPLICATE_SECRET, secPath, "data.secrets[" + i + "].id", "Duplicate secret ID: " + sid);
+                        c.issue(ValidationCode.DUPLICATE_SECRET, secPath, sp + ".id", "Duplicate secret ID: " + sid);
                     }
-                    if (trim(s.getText()).isEmpty()) {
-                        c.issue(ValidationCode.SECRET_MISSING_TEXT, secPath, "data.secrets[" + i + "].text",
-                                "Secret \"" + sid + "\" is missing text");
-                    }
+                    checkRequired(c, CharacterDef.SecretDef.class, "text", s.getText(), secPath, sp + ".text",
+                            "Secret \"" + sid + "\" is missing text");
                     Set<String> kb = new LinkedHashSet<>();
                     if (s.getKnownBy() != null) for (String k : s.getKnownBy()) if (k != null && !k.isBlank()) kb.add(k.trim());
                     info.knownBy.put(sid, kb);
@@ -104,10 +101,8 @@ final class ScenarioCharacterValidator {
                         CharacterDef.ItemDef item = sec.getData().getItems().get(i);
                         if (item == null) continue;
                         String ip = "data.items[" + i + "]";
-                        if (trim(item.getName()).isEmpty()) {
-                            c.issue(ValidationCode.CHARACTER_ITEM_MISSING_NAME, secPath, ip + ".name",
-                                    "Character \"" + id + "\" has an item without name");
-                        }
+                        checkRequired(c, CharacterDef.ItemDef.class, "name", item.getName(), secPath, ip + ".name",
+                                "Character \"" + id + "\" has an item without name");
                         String worldItem = trim(item.getWorldItem());
                         if (!worldItem.isEmpty() && !itemDocKeys.contains(worldItem)) {
                             c.issue(ValidationCode.UNKNOWN_WORLD_ITEM, secPath, ip + ".worldItem",
@@ -120,10 +115,9 @@ final class ScenarioCharacterValidator {
                     c.issue(ValidationCode.INVALID_AGENDA_HOURS, secPath, "data.agenda.hoursPerStep",
                             "Character \"" + id + "\" agenda.hoursPerStep must be greater than 0");
                 }
-                if (sec.getData().getSecrets() == null || sec.getData().getSecrets().isEmpty()) {
-                    c.issue(ValidationCode.CHARACTER_SECRETS_MISSING, secPath, "data.secrets",
-                            "Character \"" + id + "\" has no secrets");
-                }
+                boolean hasSecrets = sec.getData().getSecrets() != null && !sec.getData().getSecrets().isEmpty();
+                checkRequiredPresent(c, CharacterDef.SecretData.class, "secrets", hasSecrets, secPath, "data.secrets",
+                        "Character \"" + id + "\" has no secrets");
                 boolean noAgenda = agenda == null || agenda.getSteps() == null || agenda.getSteps().isEmpty();
                 if (noAgenda) {
                     String hint = "AI".equals(control)
@@ -151,15 +145,11 @@ final class ScenarioCharacterValidator {
                     if (b == null) continue;
                     String bp = "beliefs[" + i + "]";
                     String layer = trim(b.getLayer());
-                    if (!List.of("CORE_WORLDVIEW", "CURRENT", "COMMON").contains(layer)) {
-                        c.issue(ValidationCode.INVALID_BELIEF_LAYER, secPath, bp + ".layer",
-                                "Character \"" + id + "\" has invalid beliefs.layer: " + layer);
-                    }
+                    checkAllowedMessage(c, CharacterDef.BeliefDef.class, "layer", layer, "",
+                            secPath, bp + ".layer", "Character \"" + id + "\" has invalid beliefs.layer: " + layer);
                     String tv = trim(b.getTruthValue());
-                    if (!List.of("TRUE", "FALSE", "UNKNOWN").contains(tv)) {
-                        c.issue(ValidationCode.INVALID_BELIEF_TRUTH, secPath, bp + ".truthValue",
-                                "Character \"" + id + "\" has invalid beliefs.truthValue: " + tv);
-                    }
+                    checkAllowedMessage(c, CharacterDef.BeliefDef.class, "truthValue", tv, "",
+                            secPath, bp + ".truthValue", "Character \"" + id + "\" has invalid beliefs.truthValue: " + tv);
                     if (b.getCertainty() < 0 || b.getCertainty() > 1) {
                         c.issue(ValidationCode.INVALID_BELIEF_CERTAINTY, secPath, bp + ".certainty",
                                 "Character \"" + id + "\" beliefs.certainty must be between 0 and 1");

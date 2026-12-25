@@ -29,10 +29,7 @@ final class ScenarioWorldValidator {
         Set<String> ids = new LinkedHashSet<>();
         if (actors == null) return ids;
         boolean region = "region".equals(label);
-        ValidationCode missingId = region ? ValidationCode.REGION_MISSING_ID : ValidationCode.FACTION_MISSING_ID;
         ValidationCode duplicate = region ? ValidationCode.DUPLICATE_REGION : ValidationCode.DUPLICATE_FACTION;
-        ValidationCode missingName = region ? ValidationCode.REGION_MISSING_NAME : ValidationCode.FACTION_MISSING_NAME;
-        ValidationCode nameTooLong = region ? ValidationCode.REGION_NAME_TOO_LONG : ValidationCode.FACTION_NAME_TOO_LONG;
         ValidationCode commonKnowledgeMissing = region
                 ? ValidationCode.REGION_COMMON_KNOWLEDGE_MISSING : ValidationCode.FACTION_COMMON_KNOWLEDGE_MISSING;
         String listKey = region ? "regions" : "factions";
@@ -40,28 +37,30 @@ final class ScenarioWorldValidator {
             Object o = actors.get(i);
             String id, name, currency = "";
             List<String> commonKnowledge;
+            Class<?> owner;
             if (o instanceof WorldDef.RegionDef r) {
+                owner = WorldDef.RegionDef.class;
                 id = trim(r.getId()); name = trim(r.getName()); commonKnowledge = r.getCommonKnowledge();
                 currency = trim(r.getCurrency());
             } else if (o instanceof WorldDef.FactionDef f) {
+                owner = WorldDef.FactionDef.class;
                 id = trim(f.getId()); name = trim(f.getName()); commonKnowledge = f.getCommonKnowledge();
             } else continue;
             String fp = listKey + "[" + i + "]";
-            if (id.isEmpty()) {
-                c.issue(missingId, "world/world.json", fp + ".id", label + " contains an entry without id");
+            if (!checkRequired(c, owner, "id", id, "world/world.json", fp + ".id",
+                    label + " contains an entry without id")) {
                 continue;
             }
-            checkId(id, label, "world/world.json", fp + ".id", c);
+            checkId(c, owner, "id", id, label, "world/world.json", fp + ".id");
             if (!ids.add(id)) c.issue(duplicate, "world/world.json", fp + ".id", label + " ID is duplicated: " + id);
-            if (name.isEmpty()) {
-                c.issue(missingName, "world/world.json", fp + ".name", label + " \"" + id + "\" is missing name");
-            } else if (name.length() > NAME_MAX) {
-                c.issue(nameTooLong, "world/world.json", fp + ".name",
-                        label + " \"" + id + "\" name exceeds " + NAME_MAX + " characters");
+            if (checkRequired(c, owner, "name", name, "world/world.json", fp + ".name",
+                    label + " \"" + id + "\" is missing name")) {
+                checkMaxLength(c, owner, "name", name, "world/world.json", fp + ".name",
+                        label + " \"" + id + "\" name");
             }
-            if (region && currency.length() > 30) {
-                c.issue(ValidationCode.REGION_CURRENCY_TOO_LONG, "world/world.json", fp + ".currency",
-                        "region \"" + id + "\" currency exceeds 30 characters");
+            if (region) {
+                checkMaxLength(c, WorldDef.RegionDef.class, "currency", currency, "world/world.json", fp + ".currency",
+                        "region \"" + id + "\" currency");
             }
             boolean hasCommon = commonKnowledge != null && commonKnowledge.stream().anyMatch(s -> s != null && !s.isBlank());
             if (!hasCommon) {
@@ -144,17 +143,17 @@ final class ScenarioWorldValidator {
             TemplateDef t = entry.getTemplate();
             String base = "templates/" + entry.getFile().getFileName();
             String id = trim(t.getId());
-            if (id.isEmpty()) {
-                c.issue(ValidationCode.TEMPLATE_MISSING_ID, base, "id", "Template is missing id: " + entry.getFile().getFileName());
+            if (!checkRequired(c, TemplateDef.class, "id", t.getId(), base, "id",
+                    "Template is missing id: " + entry.getFile().getFileName())) {
                 continue;
             }
-            checkId(id, "template", base, "id", c);
+            checkId(c, TemplateDef.class, "id", id, "template", base, "id");
             ids.add(id);
             String name = trim(t.getName());
-            if (name.isEmpty()) c.issue(ValidationCode.TEMPLATE_MISSING_NAME, base, "name", "Template \"" + id + "\" is missing name");
-            else if (name.length() > NAME_MAX) {
-                c.issue(ValidationCode.TEMPLATE_NAME_TOO_LONG, base, "name",
-                        "Template \"" + id + "\" name exceeds " + NAME_MAX + " characters");
+            if (checkRequired(c, TemplateDef.class, "name", t.getName(), base, "name",
+                    "Template \"" + id + "\" is missing name")) {
+                checkMaxLength(c, TemplateDef.class, "name", name, base, "name",
+                        "Template \"" + id + "\" name");
             }
         }
         return ids;

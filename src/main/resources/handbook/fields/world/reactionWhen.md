@@ -2,7 +2,6 @@
 
 ## flag
 stage: world_skeleton
-required: false
 scope: world/world.json reactions[].when
 summary_zh: 条件 flag 名称；与 equals 一起判断当前存档 flags 值。
 summary_en: Condition flag name; paired with equals to check current save flags.
@@ -14,7 +13,6 @@ related: fields.world.reactionWhen.equals, pipeline.reactions
 
 ## equals
 stage: world_skeleton
-required: false
 scope: world/world.json reactions[].when
 summary_zh: flag 期望值，默认 true；只有写了 flag 时生效。
 summary_en: Expected flag value, default true; only used when flag is present.
@@ -24,7 +22,6 @@ related: fields.world.reactionWhen.flag
 
 ## eventContains
 stage: world_skeleton
-required: false
 scope: world/world.json reactions[].when
 summary_zh: 单个事件摘要关键词；本回合任一 newEvents.summary 包含它即满足文本条件。
 summary_en: Single event-summary keyword; matches when any newEvents.summary this turn contains it.
@@ -35,7 +32,6 @@ consequence_en: Plain substring match against event summaries (case-sensitive vi
 
 ## eventContainsAny
 stage: world_skeleton
-required: false
 scope: world/world.json reactions[].when
 summary_zh: 事件摘要关键词列表；任一命中即满足文本条件。
 summary_en: Event-summary keyword list; any needle matching satisfies the text condition.

@@ -2,7 +2,6 @@
 
 ## name
 stage: characters
-required: false
 scope: characters/<dir>/public.json data.cover
 summary_zh: 掩护姓名。
 summary_en: Cover name.
@@ -11,7 +10,6 @@ consequence_en: Used as public cover name; does not replace true name
 
 ## job
 stage: characters
-required: false
 scope: characters/<dir>/public.json data.cover
 summary_zh: 掩护职业/身份。
 summary_en: Cover occupation/identity.
@@ -20,7 +18,6 @@ consequence_en: Public profile only
 
 ## language
 stage: characters
-required: false
 scope: characters/<dir>/public.json data.cover
 summary_zh: 掩护身份使用的语言/口音说明。
 summary_en: Cover language/accent description.
@@ -29,7 +26,6 @@ consequence_en: Helps roleplay language consistency
 
 ## appearance
 stage: characters
-required: false
 scope: characters/<dir>/public.json data.cover
 summary_zh: 掩护外貌描述。
 summary_en: Cover appearance description.
@@ -38,7 +34,6 @@ consequence_en: Disguise details distinct from public appearance
 
 ## documents
 stage: characters
-required: false
 scope: characters/<dir>/public.json data.cover
 summary_zh: 掩护证件/文件描述列表。
 summary_en: List of cover documents/details.

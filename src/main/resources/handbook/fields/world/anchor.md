@@ -2,19 +2,15 @@
 
 ## id
 stage: world_skeleton
-required: true
 scope: world/world.json anchors[]
 summary_zh: 时间锚点唯一 ID（建议 an_ 前缀）。
 summary_en: Unique anchor id (an_ prefix recommended).
-limit_zh: 1–16 字符，仅字母/数字/下划线/连字符
-limit_en: 1-16 chars; letters/digits/underscore/hyphen
 consequence_zh: 运行时写入 anchorsFired 防止重复触发；缺失/重复阻断校验
 consequence_en: Recorded in runtime anchorsFired to prevent re-firing; missing/duplicate blocks validation
 related: pipeline.anchors, constraints.anchors_structure
 
 ## day
 stage: world_skeleton
-required: false
 scope: world/world.json anchors[]
 summary_zh: 锚点触发日（世界日），默认 1。
 summary_en: Day the anchor fires (world day), default 1.
@@ -25,7 +21,6 @@ consequence_en: Together with hour/minute sets due time; fires once when runtime
 
 ## hour
 stage: world_skeleton
-required: false
 scope: world/world.json anchors[]
 summary_zh: 锚点触发小时（0–23），默认 0。
 summary_en: Hour the anchor fires (0-23), default 0.
@@ -36,7 +31,6 @@ consequence_en: With day/minute defines the due time
 
 ## minute
 stage: world_skeleton
-required: false
 scope: world/world.json anchors[]
 summary_zh: 锚点触发分钟（0–59），默认 0。
 summary_en: Minute the anchor fires (0-59), default 0.
@@ -47,19 +41,15 @@ consequence_en: Precisely aligns the due time
 
 ## event
 stage: world_skeleton
-required: true
 scope: world/world.json anchors[]
 summary_zh: 到点时写入世界事件并注入下一回合事实上下文的事件描述。
 summary_en: Event description recorded and injected into the next turn fact context when due.
-limit_zh: 非空，≤200 字符
-limit_en: Non-empty, ≤200 chars
 consequence_zh: 受 visible/witnessedBy 约束进入目击记录；缺失/超长阻断校验
 consequence_en: Visible per visible/witnessedBy; missing/overlong blocks validation
 related: fields.world.anchor.visible, fields.world.anchor.witnessedBy, pipeline.anchors
 
 ## missEffect
 stage: world_skeleton
-required: false
 scope: world/world.json anchors[]
 summary_zh: 错过/失败后果提示文本，附加到锚点通知里告知 GM 如何表现后果。
 summary_en: Missed/failure hint appended to the anchor notice for the GM.
@@ -69,7 +59,6 @@ related: fields.world.anchor.effects
 
 ## visible
 stage: world_skeleton
-required: false
 scope: world/world.json anchors[]
 summary_zh: 是否对玩家可见，默认 true；false 时事件不推送给玩家但仍应用 effects。
 summary_en: Whether the event is visible to the player, default true; false hides player push but still applies effects.
@@ -79,7 +68,6 @@ related: fields.world.anchor.witnessedBy, pipeline.anchors
 
 ## witnessedBy
 stage: world_skeleton
-required: false
 scope: world/world.json anchors[]
 summary_zh: 真正目击/知情者的角色名或角色 ID 列表；visible=true 时默认包含主角。
 summary_en: Character names or ids who witness the event; protagonist included by default when visible=true.
@@ -91,7 +79,6 @@ related: fields.world.anchor.visible, pipeline.anchors
 
 ## notice
 stage: world_skeleton
-required: false
 scope: world/world.json anchors[]
 summary_zh: 可选额外提醒文本，追加到锚点通知中供 GM 参考。
 summary_en: Optional extra reminder appended to the anchor notice for the GM.
@@ -100,7 +87,6 @@ consequence_en: GM/fact-context hint only; not the player-facing event text
 
 ## effects
 stage: world_skeleton
-required: false
 scope: world/world.json anchors[]
 summary_zh: 锚点触发后由引擎自动应用的效果对象。
 summary_en: Effects applied automatically by the engine when the anchor fires.

@@ -2,7 +2,6 @@
 
 ## id
 stage: characters
-required: false
 scope: characters/<dir>/secret.json data.items[]
 summary_zh: 物品条目标识（建议 it_ 前缀）；同一角色内建议唯一。
 summary_en: Item identifier (it_ prefix recommended); keep unique within the character.
@@ -14,7 +13,6 @@ related: fields.character.item.name
 
 ## name
 stage: characters
-required: true
 scope: characters/<dir>/secret.json data.items[]
 summary_zh: 物品名称；主角物品栏按名称堆叠与增减。
 summary_en: Item name; protagonist inventory stacks and adjusts by this name.
@@ -26,7 +24,6 @@ related: rules.currency_items, fields.character.secretData.items
 
 ## worldItem
 stage: characters
-required: false
 scope: characters/<dir>/secret.json data.items[]
 summary_zh: 可选：关联 world.docs.items 的 key，供主角物品栏图鉴显示说明。
 summary_en: Optional world.docs.items key for protagonist inventory codex description.
@@ -38,7 +35,6 @@ related: fields.world.docs.items, rules.items_inventory
 
 ## count
 stage: characters
-required: false
 scope: characters/<dir>/secret.json data.items[]
 summary_zh: 物品数量，默认 1；主角开局/重置时 count<=0 的物品会被忽略。
 summary_en: Item count, default 1; protagonist items with count<=0 are skipped on start/reset.

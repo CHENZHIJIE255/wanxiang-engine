@@ -2,7 +2,6 @@
 
 ## title
 stage: characters
-required: false
 scope: characters/<dir>/secret.json data.agenda
 summary_zh: 长期幕后目标标题。
 summary_en: Long-term off-screen goal title.
@@ -11,7 +10,6 @@ consequence_en: Shown in the character's agenda/self view; summarizes the theme
 
 ## hoursPerStep
 stage: characters
-required: false
 scope: characters/<dir>/secret.json data.agenda
 summary_zh: 每步所需游戏小时数；未写时运行时默认 2 小时/步。
 summary_en: Game hours per agenda step; defaults to 2 hours/step at runtime when omitted.
@@ -23,7 +21,6 @@ related: fields.character.agenda.steps, pipeline.agenda_offscreen
 
 ## steps
 stage: characters
-required: false
 scope: characters/<dir>/secret.json data.agenda
 summary_zh: agenda 步骤列表（建议 2–5 步）；空会触发 character_agenda_missing 警告。
 summary_en: Agenda steps (2-5 recommended); empty triggers character_agenda_missing warning.

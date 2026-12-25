@@ -2,7 +2,6 @@
 
 ## world
 stage: world_docs
-required: false
 scope: world/world.json docs
 summary_zh: 世界总览 Markdown 路径（如 world/overview.md）。
 summary_en: World overview Markdown path (e.g. world/overview.md).
@@ -14,7 +13,6 @@ related: constraints.world_docs
 
 ## regions
 stage: world_docs
-required: false
 scope: world/world.json docs
 summary_zh: 地区 ID → 地区文档相对路径的映射。
 summary_en: Map of region id → relative region document path.
@@ -24,7 +22,6 @@ related: fields.world.region.id, constraints.world_docs
 
 ## factions
 stage: world_docs
-required: false
 scope: world/world.json docs
 summary_zh: 派系 ID → 派系文档相对路径的映射。
 summary_en: Map of faction id → relative faction document path.
@@ -34,7 +31,6 @@ related: fields.world.faction.id, constraints.world_docs
 
 ## items
 stage: world_docs
-required: false
 scope: world/world.json docs
 summary_zh: 物品 key → 物品文档相对路径的映射；角色物品可用 worldItem 引用这里的 key。
 summary_en: Map of item key → relative item document path; character items reference keys via worldItem.

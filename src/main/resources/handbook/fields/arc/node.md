@@ -2,19 +2,15 @@
 
 ## id
 stage: arcs
-required: true
 scope: arcs/<dir>/arc.json nodes[]
 summary_zh: 节点唯一 ID（建议 n1 等短 ID），全草稿唯一。
 summary_en: Unique node id (short ids like n1 recommended), unique across the draft.
-limit_zh: 1–16 字符，仅字母/数字/下划线/连字符
-limit_en: 1-16 chars; letters/digits/underscore/hyphen
 consequence_zh: 作为 clue.nodeId 与事实 lockedUntil 的引用目标；重复/非法阻断校验
 consequence_en: Referenced by clue.nodeId and fact.lockedUntil; duplicates/invalid ids block validation
 related: constraints.unique_ids, fields.arc.clue.nodeId, fields.world.fact.lockedUntil
 
 ## ord
 stage: arcs
-required: true
 scope: arcs/<dir>/arc.json nodes[]
 summary_zh: 节点顺序号，必须为正整数且本 arc 内唯一；运行时按 ord 升序推进。
 summary_en: Node order number; positive and unique within the arc; runtime advances by ascending ord.
@@ -26,7 +22,6 @@ related: pipeline.node_advance
 
 ## scene
 stage: arcs
-required: true
 scope: arcs/<dir>/arc.json nodes[]
 summary_zh: 节点场景描述，注入叙事上下文提示当前场面。
 summary_en: Node scene description injected into narrative context for the current scene.
@@ -37,7 +32,6 @@ consequence_en: Empty blocks validation; shapes model understanding of the curre
 
 ## options
 stage: arcs
-required: true
 scope: arcs/<dir>/arc.json nodes[]
 summary_zh: 当前节点的行动选项列表（至少 1 条，推荐 4 条 talk/investigate/push/risk）。
 summary_en: Action options for this node (at least 1; 4 talk/investigate/push/risk recommended).
@@ -49,7 +43,6 @@ related: fields.arc.option.kind, fields.arc.option.text
 
 ## goal
 stage: arcs
-required: false
 scope: arcs/<dir>/arc.json nodes[]
 summary_zh: 节点目标描述，帮助角色/叙事围绕当前目标推进。
 summary_en: Node goal description guiding characters/narration.
@@ -58,7 +51,6 @@ consequence_en: Injected into narrative context; does not trigger advance itself
 
 ## advanceAnyFlags
 stage: arcs
-required: false
 scope: arcs/<dir>/arc.json nodes[]
 summary_zh: 推进条件：任一列出的 flag 为 true 时本节点自动推进。
 summary_en: Advance condition: node auto-advances when any listed flag is true.
@@ -70,7 +62,6 @@ related: pipeline.node_advance, fields.world.reactionEffects.flags
 
 ## advanceOnLocation
 stage: arcs
-required: false
 scope: arcs/<dir>/arc.json nodes[]
 summary_zh: 推进条件：当前地点文本/地区 id 命中所列 token（或位于其子地区）时自动推进。
 summary_en: Advance condition: auto-advances when current location text/id matches a token (or descendant region).
@@ -82,7 +73,6 @@ related: pipeline.node_advance, constraints.region_hierarchy
 
 ## advanceAnyKeywords
 stage: arcs
-required: false
 scope: arcs/<dir>/arc.json nodes[]
 summary_zh: 推进条件：本回合证据文本（叙事/facts/事件）出现任一关键词时自动推进。
 summary_en: Advance condition: auto-advances when this turn's evidence (narration/facts/events) contains any keyword.

@@ -2,7 +2,6 @@
 
 ## flags
 stage: world_skeleton
-required: false
 scope: world/world.json reactions[].effects
 summary_zh: 设置 flag 映射：key=flag 名，value=布尔值，可多项。
 summary_en: Flags to set: key=flag name, value=boolean; multiple entries allowed.
@@ -14,7 +13,6 @@ related: fields.world.anchorEffects.flags, fields.world.reactionEffects.notice
 
 ## facts
 stage: world_skeleton
-required: false
 scope: world/world.json reactions[].effects
 summary_zh: 追加到本局动态事实的文本列表。
 summary_en: Fact texts appended to session dynamic facts.
@@ -25,7 +23,6 @@ consequence_en: Subject to dynamic fact dedupe/cap rules
 
 ## affinity
 stage: world_skeleton
-required: false
 scope: world/world.json reactions[].effects
 summary_zh: NPC 好感调整映射：key=角色名或 id，value=数值增减，可多项。
 summary_en: NPC affinity adjustments: key=character name/id, value=delta; multiple entries allowed.
@@ -37,7 +34,6 @@ related: fields.world.anchorEffects.affinity
 
 ## intents
 stage: world_skeleton
-required: false
 scope: world/world.json reactions[].effects
 summary_zh: 触发时启动的 NPC 意图/差事列表。
 summary_en: NPC intents/tasks started when triggered.
@@ -49,7 +45,6 @@ related: fields.world.intent.owner, fields.world.intent.goal
 
 ## items
 stage: world_skeleton
-required: false
 scope: world/world.json reactions[].effects
 summary_zh: 触发时对主角物品栏的增减列表。
 summary_en: Protagonist inventory deltas applied when triggered.
@@ -61,7 +56,6 @@ related: fields.world.itemEffect.name, pipeline.items_inventory
 
 ## notice
 stage: world_skeleton
-required: false
 scope: world/world.json reactions[].effects
 summary_zh: 内部 GM 提示文本，反应触发时追加到 reactionNotices。
 summary_en: Internal GM notice appended to reactionNotices when triggered.

@@ -2,7 +2,6 @@
 
 ## day
 stage: world_skeleton
-required: false
 scope: scenario.json entry
 summary_zh: 开局日期，默认 1；运行时时钟从此开始随回合推进。
 summary_en: Opening day, default 1; runtime clock advances from here.
@@ -13,7 +12,6 @@ consequence_en: Affects anchors due at a day/hour/minute and event dates
 
 ## hour
 stage: world_skeleton
-required: false
 scope: scenario.json entry
 summary_zh: 开局小时（0–23），默认 8。
 summary_en: Opening hour (0–23), default 8.
@@ -24,7 +22,6 @@ consequence_en: With day/minute determines whether an anchor is immediately due
 
 ## minute
 stage: world_skeleton
-required: false
 scope: scenario.json entry
 summary_zh: 开局分钟（0–59），默认 0。
 summary_en: Opening minute (0–59), default 0.
@@ -35,7 +32,6 @@ consequence_en: Used to align timed anchors precisely
 
 ## location
 stage: world_skeleton
-required: true
 scope: scenario.json entry
 summary_zh: 开局地区 ID，必须存在于 world/regions/*.json；决定主角初始位置。
 summary_en: Opening region id existing in world/regions/*.json; sets the protagonist's initial location.

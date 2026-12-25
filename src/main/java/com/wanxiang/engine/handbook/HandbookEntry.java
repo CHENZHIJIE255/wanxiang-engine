@@ -23,7 +23,7 @@ public record HandbookEntry(
         String scope,
         String writeStage,
         String type,
-        Boolean required,
+        Requirement requirement,
         String severity,
         Map<String, List<String>> limits,
         Map<String, List<String>> consequences,

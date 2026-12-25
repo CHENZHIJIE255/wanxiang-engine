@@ -2,31 +2,24 @@
 
 ## id
 stage: world_skeleton
-required: true
 scope: world/world.json facts[]
 summary_zh: 世界事实唯一 ID（建议 fct_ 前缀）。
 summary_en: Unique world fact id (fct_ prefix recommended).
-limit_zh: 1–16 字符，仅字母/数字/下划线/连字符
-limit_en: 1-16 chars; letters/digits/underscore/hyphen
 consequence_zh: 作为 orgKnowledge.factId 引用目标；缺失/重复/非法阻断校验
 consequence_en: Referenced by orgKnowledge.factId; missing/duplicate/invalid ids block validation
 related: fields.world.fact.text, constraints.unique_ids
 
 ## text
 stage: world_skeleton
-required: true
 scope: world/world.json facts[]
 summary_zh: 世界事实正文（长期真相/规则/地点说明），会进入世界/角色知识上下文。
 summary_en: World fact text (durable truth/rule/place) injected into world/character knowledge context.
-limit_zh: 非空，≤1024 字符
-limit_en: Non-empty, ≤1024 chars
 consequence_zh: 作为长期事实影响 GM 与知道它的角色；锁定事实若未写 keywords，其全文也会被关键词守卫匹配
 consequence_en: Informs the GM and characters who know it; if keywords are absent on a locked fact, the full text is used by the reveal guard
 related: fields.world.fact.keywords, rules.narrative_guard
 
 ## lockedUntil
 stage: world_skeleton
-required: false
 scope: world/world.json facts[]
 summary_zh: 可选剧情锁：到达该节点所在进度前，这条事实被视为未解锁。
 summary_en: Optional story lock: the fact stays locked until that node's progression is reached.
@@ -38,7 +31,6 @@ related: fields.world.fact.keywords, pipeline.locked_facts, rules.narrative_guar
 
 ## keywords
 stage: world_skeleton
-required: false
 scope: world/world.json facts[]
 summary_zh: 事实关键词；对 lockedUntil 事实是叙事防提前泄露的匹配词，也帮助检索与主题关联。
 summary_en: Fact keywords; for lockedUntil facts these terms drive the narrative reveal guard, and they help search and indexing.

@@ -1,13 +1,19 @@
 package com.wanxiang.engine.handbook;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.wanxiang.engine.scenario.Extensible;
+import com.wanxiang.engine.scenario.FieldRule;
 import com.wanxiang.engine.scenario.HandbookDoc;
 import com.wanxiang.engine.scenario.ValidationCode;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -43,7 +49,7 @@ class EngineHandbookTest {
             assertFalse(entry.scope().isBlank(), entry.id() + " missing scope");
             assertFalse(entry.writeStage().isBlank(), entry.id() + " missing stage");
             assertFalse(entry.type().isBlank(), entry.id() + " missing type");
-            assertNotNull(entry.required(), entry.id() + " missing required");
+            assertNotNull(entry.requirement(), entry.id() + " missing requirement");
             assertEquals("fields." + entry.owner() + "." + entry.field(), entry.id());
         }
     }
@@ -62,6 +68,59 @@ class EngineHandbookTest {
         assertTrue(handbook.byId("fields.extensible.unknownFields").isEmpty(), "JsonIgnore unknownFields must not become a field entry");
         assertTrue(handbook.findFields("lockedUntil").stream().anyMatch(e -> e.id().equals("fields.world.fact.lockedUntil")));
         assertTrue(handbook.findFields("world.fact.lockedUntil").stream().anyMatch(e -> e.id().equals("fields.world.fact.lockedUntil")));
+    }
+
+    @Test
+    void fieldRulesDriveRequirementLimitsAndAllowedValues() throws Exception {
+        // 已知不一致修复：secrets 是校验 warning，不再是 required error
+        HandbookEntry secrets = handbook.byId("fields.character.secretData.secrets").orElseThrow();
+        assertEquals(Requirement.WARNING, secrets.requirement());
+        assertTrue(secrets.errorCodes().contains("character_secrets_missing"));
+        assertEquals(Requirement.ERROR, handbook.byId("fields.scenario.name").orElseThrow().requirement());
+        assertTrue(handbook.byId("fields.world.region.id").orElseThrow().limits("en").stream()
+                .anyMatch(l -> l.startsWith("ID:")));
+        assertTrue(handbook.byId("fields.world.region.name").orElseThrow().limits("en").stream()
+                .anyMatch(l -> l.contains("maxLength: 64")));
+        assertTrue(handbook.byId("fields.character.public.control").orElseThrow().limits("en").stream()
+                .anyMatch(l -> l.contains("allowedValues:") && l.contains("PLAYER") && l.contains("AI")));
+
+        for (Class<?> cls : HandbookModels.CLASSES) {
+            HandbookDoc doc = cls.getAnnotation(HandbookDoc.class);
+            if (doc == null) continue;
+            String owner = doc.value().substring("fields/".length()).replace('/', '.');
+            for (Field field : cls.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers()) || field.isSynthetic()) continue;
+                if (field.isAnnotationPresent(JsonIgnore.class)) continue;
+                JsonProperty jp = field.getAnnotation(JsonProperty.class);
+                String jsonName = jp != null && !jp.value().isBlank() ? jp.value() : field.getName();
+                HandbookEntry entry = handbook.byId("fields." + owner + "." + jsonName).orElseThrow();
+                FieldRule rule = field.getAnnotation(FieldRule.class);
+                if (rule == null) {
+                    assertEquals(Requirement.OPTIONAL, entry.requirement(), entry.id());
+                    continue;
+                }
+                if (rule.required() == ValidationCode.NONE) {
+                    assertEquals(Requirement.OPTIONAL, entry.requirement(), entry.id());
+                } else {
+                    Requirement expected = rule.required().isWarning() ? Requirement.WARNING : Requirement.ERROR;
+                    assertEquals(expected, entry.requirement(), entry.id());
+                    assertTrue(entry.errorCodes().contains(rule.required().code()),
+                            entry.id() + " errorCodes must include required code " + rule.required().code());
+                }
+                if (rule.idFormat()) {
+                    assertTrue(entry.limits("zh-CN").stream().anyMatch(l -> l.startsWith("ID：")), entry.id());
+                    assertTrue(entry.limits("en").stream().anyMatch(l -> l.startsWith("ID:")), entry.id());
+                }
+                if (rule.maxLength() > 0) {
+                    assertTrue(entry.limits("en").stream().anyMatch(l -> l.contains("maxLength: " + rule.maxLength())), entry.id());
+                    assertTrue(entry.errorCodes().contains(rule.maxLengthCode().code()), entry.id());
+                }
+                if (rule.allowedValues().length > 0) {
+                    assertTrue(entry.limits("en").stream().anyMatch(l -> Arrays.stream(rule.allowedValues()).allMatch(l::contains)), entry.id());
+                    assertTrue(entry.errorCodes().contains(rule.allowedValuesCode().code()), entry.id());
+                }
+            }
+        }
     }
 
     @Test

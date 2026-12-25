@@ -2,7 +2,6 @@
 
 ## id
 stage: characters
-required: true
 scope: characters/<dir>/secret.json
 summary_zh: 角色 ID，必须与 public.json.id 完全一致。
 summary_en: Character id; must exactly equal public.json.id.
@@ -14,7 +13,6 @@ related: fields.character.public.id, constraints.character_ids
 
 ## trueName
 stage: characters
-required: false
 scope: characters/<dir>/secret.json
 summary_zh: 真实姓名（GM 专用）；省略时运行时回退为 public.name。
 summary_en: True name (GM-only); falls back to public.name at runtime when omitted.
@@ -24,7 +22,6 @@ related: fields.character.public.publicName, concepts.public_secret
 
 ## trueIdentity
 stage: characters
-required: false
 scope: characters/<dir>/secret.json
 summary_zh: 真实身份描述（GM 专用）；可写卧底真实职责/背景。
 summary_en: True identity description (GM-only), e.g. undercover role/background.
@@ -34,7 +31,6 @@ related: fields.character.publicData.role, concepts.public_secret
 
 ## data
 stage: characters
-required: false
 scope: characters/<dir>/secret.json
 summary_zh: 角色私密资料对象（persona/examples/secrets/stats/items/abilities/motives/constraints/agenda/regionId）。
 summary_en: Private character profile (persona/examples/secrets/stats/items/abilities/motives/constraints/agenda/regionId).
@@ -44,7 +40,6 @@ related: fields.character.secretData.persona, fields.character.secretData.secret
 
 ## beliefs
 stage: characters
-required: false
 scope: characters/<dir>/secret.json
 summary_zh: 角色信念列表（2+ 条建议；空会触发校验警告）。
 summary_en: Character beliefs (2+ recommended; empty triggers a validation warning).

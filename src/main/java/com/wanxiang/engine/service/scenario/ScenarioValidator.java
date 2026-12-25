@@ -73,23 +73,17 @@ public final class ScenarioValidator {
                     "scenario.json schemaVersion is not supported: " + schemaVersion);
         }
         String language = trim(manifest.getLanguage());
-        if (!language.isEmpty() && !List.of("zh-CN", "en").contains(language)) {
-            c.issue(ValidationCode.INVALID_LANGUAGE, "scenario.json", "language",
-                    "scenario.json language is invalid (expected zh-CN or en): " + language);
-        }
-        if (trim(manifest.getName()).isEmpty()) {
-            c.issue(ValidationCode.MISSING_NAME, "scenario.json", "name", "scenario.json is missing name");
-        }
-        if (playerId.isEmpty()) {
-            c.issue(ValidationCode.MISSING_PLAYER_ID, "scenario.json", "playerId", "scenario.json is missing playerId");
-        }
-        if (startArc.isEmpty()) {
-            c.issue(ValidationCode.MISSING_START_ARC, "scenario.json", "startArc", "scenario.json is missing startArc");
-        }
-        if (entryLocation.isEmpty()) {
-            c.issue(ValidationCode.MISSING_ENTRY_LOCATION, "scenario.json", "entry.location",
-                    "scenario.json is missing entry.location");
-        }
+        checkAllowedMessage(c, ScenarioManifest.class, "language", language, "zh-CN",
+                "scenario.json", "language", "scenario.json language is invalid (expected zh-CN or en): " + language);
+        checkRequired(c, ScenarioManifest.class, "name", manifest.getName(),
+                "scenario.json", "name", "scenario.json is missing name");
+        checkRequired(c, ScenarioManifest.class, "playerId", manifest.getPlayerId(),
+                "scenario.json", "playerId", "scenario.json is missing playerId");
+        checkRequired(c, ScenarioManifest.class, "startArc", manifest.getStartArc(),
+                "scenario.json", "startArc", "scenario.json is missing startArc");
+        checkRequired(c, ScenarioManifest.Entry.class, "location",
+                manifest.getEntry() == null ? null : manifest.getEntry().getLocation(),
+                "scenario.json", "entry.location", "scenario.json is missing entry.location");
 
         Set<String> regionIds = validateWorldActors(world.getRegions(), "region", c);
         Set<String> factionIds = validateWorldActors(world.getFactions(), "faction", c);
@@ -104,18 +98,16 @@ public final class ScenarioValidator {
                 String p = "world/world.json";
                 String fp = "facts[" + i + "]";
                 String id = trim(f.getId());
-                if (id.isEmpty()) {
-                    c.issue(ValidationCode.WORLD_FACT_MISSING_ID, p, fp + ".id", "world.facts contains an entry without id");
+                if (!checkRequired(c, WorldDef.FactDef.class, "id", f.getId(), p, fp + ".id",
+                        "world.facts contains an entry without id")) {
                     continue;
                 }
-                checkId(id, "world fact", p, fp + ".id", c);
+                checkId(c, WorldDef.FactDef.class, "id", id, "world fact", p, fp + ".id");
                 if (!factIds.add(id)) c.issue(ValidationCode.DUPLICATE_WORLD_FACT, p, fp + ".id", "Duplicate world fact ID: " + id);
-                String text = nz(f.getText());
-                if (text.isBlank()) c.issue(ValidationCode.WORLD_FACT_MISSING_TEXT, p, fp + ".text", "World fact \"" + id + "\" is missing text");
-                else if (text.length() > FACT_TEXT_MAX) {
-                    c.issue(ValidationCode.WORLD_FACT_TEXT_TOO_LONG, p, fp + ".text",
-                            "World fact \"" + id + "\" text exceeds " + FACT_TEXT_MAX + " characters");
-                }
+                checkRequired(c, WorldDef.FactDef.class, "text", f.getText(), p, fp + ".text",
+                        "World fact \"" + id + "\" is missing text");
+                checkMaxLength(c, WorldDef.FactDef.class, "text", nz(f.getText()), p, fp + ".text",
+                        "World fact \"" + id + "\" text");
                 boolean hasLockedKeywords = f.getKeywords() != null && f.getKeywords().stream().anyMatch(k -> k != null && !k.isBlank());
                 if (!trim(f.getLockedUntil()).isEmpty() && !hasLockedKeywords) {
                     c.issue(ValidationCode.WORLD_FACT_LOCKED_WITHOUT_KEYWORDS, p, fp + ".keywords",
@@ -136,13 +128,17 @@ public final class ScenarioValidator {
                 String orgId = trim(k.getOrgId());
                 String factId = trim(k.getFactId());
                 String fp = "orgKnowledge[" + i + "]";
-                if (orgId.isEmpty() || !factionIds.contains(orgId)) {
+                boolean orgPresent = checkRequired(c, WorldDef.OrgKnowledgeDef.class, "orgId", k.getOrgId(),
+                        "world/world.json", fp + ".orgId", "orgKnowledge references missing or unknown faction: " + orgId);
+                if (orgPresent && !factionIds.contains(orgId)) {
                     c.issue(ValidationCode.UNKNOWN_ORG_REFERENCE, "world/world.json", fp + ".orgId",
-                            "orgKnowledge references missing or unknown faction: " + orgId);
+                            "orgKnowledge references unknown faction: " + orgId);
                 }
-                if (factId.isEmpty() || !factIds.contains(factId)) {
+                boolean factPresent = checkRequired(c, WorldDef.OrgKnowledgeDef.class, "factId", k.getFactId(),
+                        "world/world.json", fp + ".factId", "orgKnowledge references missing or unknown world fact: " + factId);
+                if (factPresent && !factIds.contains(factId)) {
                     c.issue(ValidationCode.UNKNOWN_FACT_REFERENCE, "world/world.json", fp + ".factId",
-                            "orgKnowledge references missing or unknown world fact: " + factId);
+                            "orgKnowledge references unknown world fact: " + factId);
                 }
             }
         }
@@ -200,13 +196,17 @@ public final class ScenarioValidator {
             }
         }
         for (String[] m : memberships) {
-            if (m[0].isEmpty() || !chars.ids.contains(m[0])) {
+            boolean actorPresent = checkRequired(c, WorldDef.MembershipDef.class, "actorId", m[0],
+                    "world/world.json", "memberships", "memberships references missing or unknown character: " + m[0]);
+            if (actorPresent && !chars.ids.contains(m[0])) {
                 c.issue(ValidationCode.UNKNOWN_MEMBER, "world/world.json", "memberships",
-                        "memberships references missing or unknown character: " + m[0]);
+                        "memberships references unknown character: " + m[0]);
             }
-            if (m[1].isEmpty() || !factionIds.contains(m[1])) {
+            boolean orgPresent = checkRequired(c, WorldDef.MembershipDef.class, "orgId", m[1],
+                    "world/world.json", "memberships", "memberships references missing or unknown faction: " + m[1]);
+            if (orgPresent && !factionIds.contains(m[1])) {
                 c.issue(ValidationCode.UNKNOWN_MEMBERSHIP_FACTION, "world/world.json", "memberships",
-                        "memberships references missing or unknown faction: " + m[1]);
+                        "memberships references unknown faction: " + m[1]);
             }
         }
 
@@ -227,10 +227,10 @@ public final class ScenarioValidator {
                 WorldDef.AnchorDef a = world.getAnchors().get(i);
                 String ap = "anchors[" + i + "]";
                 String aid = trim(a.getId());
-                if (aid.isEmpty()) {
-                    c.issue(ValidationCode.ANCHOR_MISSING_ID, "world/world.json", ap + ".id", "Time anchor is missing id");
-                } else {
-                    checkId(aid, "anchor", "world/world.json", ap + ".id", c);
+                boolean hasAnchorId = checkRequired(c, WorldDef.AnchorDef.class, "id", a.getId(),
+                        "world/world.json", ap + ".id", "Time anchor is missing id");
+                if (hasAnchorId) {
+                    checkId(c, WorldDef.AnchorDef.class, "id", aid, "anchor", "world/world.json", ap + ".id");
                     if (!anchorIds.add(aid)) {
                         c.issue(ValidationCode.DUPLICATE_ANCHOR, "world/world.json", ap + ".id", "Duplicate time anchor ID: " + aid);
                     }
@@ -245,11 +245,10 @@ public final class ScenarioValidator {
                     c.issue(ValidationCode.ANCHOR_INVALID_MINUTE, "world/world.json", ap + ".minute", "Anchor \"" + aid + "\" minute must be 0..59");
                 }
                 String ev = trim(a.getEvent());
-                if (ev.isEmpty()) {
-                    c.issue(ValidationCode.ANCHOR_MISSING_EVENT, "world/world.json", ap + ".event", "Anchor \"" + aid + "\" is missing event");
-                } else if (ev.length() > 200) {
-                    c.issue(ValidationCode.ANCHOR_EVENT_TOO_LONG, "world/world.json", ap + ".event", "Anchor \"" + aid + "\" event exceeds 200 characters");
-                }
+                checkRequired(c, WorldDef.AnchorDef.class, "event", a.getEvent(),
+                        "world/world.json", ap + ".event", "Anchor \"" + aid + "\" is missing event");
+                checkMaxLength(c, WorldDef.AnchorDef.class, "event", ev,
+                        "world/world.json", ap + ".event", "Anchor \"" + aid + "\" event");
             }
         }
 

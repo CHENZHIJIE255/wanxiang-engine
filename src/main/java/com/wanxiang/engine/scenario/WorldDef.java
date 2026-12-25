@@ -62,11 +62,14 @@ public class WorldDef extends Extensible {
     @JsonIgnoreProperties(ignoreUnknown = true)
     @HandbookDoc("fields/world/region")
     public static class RegionDef extends Extensible {
+        @FieldRule(required = ValidationCode.REGION_MISSING_ID, idFormat = true)
         private String id;
+        @FieldRule(required = ValidationCode.REGION_MISSING_NAME, maxLength = 64, maxLengthCode = ValidationCode.REGION_NAME_TOO_LONG)
         private String name;
         /** 可选：上级地区 id，用于 国家 → 城市 → 区 等层级（须指向同列表中的另一个地区，不能成环） */
         private String parentId;
         /** 可选：当地通用货币名称（仅作叙事/图鉴提示，不做汇率或商店结算） */
+        @FieldRule(maxLength = 30, maxLengthCode = ValidationCode.REGION_CURRENCY_TOO_LONG)
         private String currency;
         private List<String> commonKnowledge = new ArrayList<>();
     }
@@ -76,7 +79,9 @@ public class WorldDef extends Extensible {
     @JsonIgnoreProperties(ignoreUnknown = true)
     @HandbookDoc("fields/world/faction")
     public static class FactionDef extends Extensible {
+        @FieldRule(required = ValidationCode.FACTION_MISSING_ID, idFormat = true)
         private String id;
+        @FieldRule(required = ValidationCode.FACTION_MISSING_NAME, maxLength = 64, maxLengthCode = ValidationCode.FACTION_NAME_TOO_LONG)
         private String name;
         private List<String> commonKnowledge = new ArrayList<>();
     }
@@ -86,7 +91,9 @@ public class WorldDef extends Extensible {
     @JsonIgnoreProperties(ignoreUnknown = true)
     @HandbookDoc("fields/world/membership")
     public static class MembershipDef extends Extensible {
+        @FieldRule(required = ValidationCode.UNKNOWN_MEMBER)
         private String actorId;
+        @FieldRule(required = ValidationCode.UNKNOWN_MEMBERSHIP_FACTION)
         private String orgId;
         private String role;
         private int clearance = 1;
@@ -98,7 +105,9 @@ public class WorldDef extends Extensible {
     @JsonIgnoreProperties(ignoreUnknown = true)
     @HandbookDoc("fields/world/orgKnowledge")
     public static class OrgKnowledgeDef extends Extensible {
+        @FieldRule(required = ValidationCode.UNKNOWN_ORG_REFERENCE)
         private String orgId;
+        @FieldRule(required = ValidationCode.UNKNOWN_FACT_REFERENCE)
         private String factId;
         private int minClearance = 1;
         private String source;
@@ -110,7 +119,9 @@ public class WorldDef extends Extensible {
     @JsonIgnoreProperties(ignoreUnknown = true)
     @HandbookDoc("fields/world/fact")
     public static class FactDef extends Extensible {
+        @FieldRule(required = ValidationCode.WORLD_FACT_MISSING_ID, idFormat = true)
         private String id;
+        @FieldRule(required = ValidationCode.WORLD_FACT_MISSING_TEXT, maxLength = 1024, maxLengthCode = ValidationCode.WORLD_FACT_TEXT_TOO_LONG)
         private String text;
         private String lockedUntil;
         private List<String> keywords = new ArrayList<>();
@@ -121,10 +132,12 @@ public class WorldDef extends Extensible {
     @JsonIgnoreProperties(ignoreUnknown = true)
     @HandbookDoc("fields/world/anchor")
     public static class AnchorDef extends Extensible {
+        @FieldRule(required = ValidationCode.ANCHOR_MISSING_ID, idFormat = true)
         private String id;
         private int day = 1;
         private int hour = 0;
         private int minute = 0;
+        @FieldRule(required = ValidationCode.ANCHOR_MISSING_EVENT, maxLength = 200, maxLengthCode = ValidationCode.ANCHOR_EVENT_TOO_LONG)
         private String event;
         private String missEffect;
         /** 默认 true；false 时事件不给玩家看，只触发效果/事实上下文 */

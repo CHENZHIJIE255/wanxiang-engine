@@ -2,7 +2,6 @@
 
 ## id
 stage: arcs
-required: true
 scope: arcs/<dir>/arc.json endings[]
 summary_zh: 结局唯一 ID（如 e1），本 arc 内唯一；threat.failOutcome 引用它。
 summary_en: Unique ending id (e.g. e1), unique in the arc; referenced by threat.failOutcome.
@@ -14,7 +13,6 @@ related: fields.arc.threat.failOutcome, pipeline.ending_resolution
 
 ## cond
 stage: arcs
-required: false
 scope: arcs/<dir>/arc.json endings[]
 summary_zh: 人类可读结局条件说明（用于作者/玩家理解，不参与判定）。
 summary_en: Human-readable condition description (documentation only, not evaluated).
@@ -23,7 +21,6 @@ consequence_en: Evaluation uses rules only
 
 ## match
 stage: arcs
-required: false
 scope: arcs/<dir>/arc.json endings[]
 summary_zh: 规则组合方式：all（全部满足，默认）或 any（任一满足）。
 summary_en: Rule combination mode: all (default) or any.
@@ -35,7 +32,6 @@ related: fields.arc.endingRule.flag, pipeline.ending_resolution
 
 ## result
 stage: arcs
-required: false
 scope: arcs/<dir>/arc.json endings[]
 summary_zh: 结局的结果摘要（可读文本）。
 summary_en: Ending outcome summary (readable text).
@@ -44,7 +40,6 @@ consequence_en: Display/reference text; not used in rule evaluation
 
 ## rules
 stage: arcs
-required: true
 scope: arcs/<dir>/arc.json endings[]
 summary_zh: 结局判定规则列表（非空；每条规则必须含一个原语：flag/npc/threat）。
 summary_en: Ending rule list (non-empty; each rule needs one primitive: flag/npc/threat).
@@ -56,7 +51,6 @@ related: fields.arc.endingRule.flag, fields.arc.endingRule.npc, fields.arc.endin
 
 ## text
 stage: arcs
-required: true
 scope: arcs/<dir>/arc.json endings[]
 summary_zh: 结局展示文本（玩家看到的结局描述）。
 summary_en: Ending text shown to the player.

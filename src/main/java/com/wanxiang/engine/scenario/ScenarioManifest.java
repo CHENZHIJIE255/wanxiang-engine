@@ -18,13 +18,18 @@ import java.util.Map;
 @HandbookDoc("fields/scenario")
 public class ScenarioManifest extends Extensible {
     private Integer schemaVersion = 1;
+    @FieldRule(allowedValues = {"zh-CN", "en"}, allowedValuesCode = ValidationCode.INVALID_LANGUAGE)
     private String language = "zh-CN";
     private String scenarioId;
+    @FieldRule(required = ValidationCode.MISSING_NAME)
     private String name;
     private String version;
     private String description;
+    @FieldRule(required = ValidationCode.MISSING_ENTRY_LOCATION)
     private Entry entry = new Entry();
+    @FieldRule(required = ValidationCode.MISSING_PLAYER_ID)
     private String playerId;
+    @FieldRule(required = ValidationCode.MISSING_START_ARC)
     private String startArc;
     private List<String> party = new ArrayList<>();
     private PromptExtrasDef promptExtras = new PromptExtrasDef();
@@ -38,6 +43,7 @@ public class ScenarioManifest extends Extensible {
         private int day = 1;
         private int hour = 8;
         private int minute = 0;
+        @FieldRule(required = ValidationCode.MISSING_ENTRY_LOCATION)
         private String location;
     }
 

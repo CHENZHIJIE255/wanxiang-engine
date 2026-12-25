@@ -2,7 +2,6 @@
 
 ## regionId
 stage: characters
-required: false
 scope: characters/<dir>/secret.json data
 summary_zh: 可选 GM 真相中的角色所在地区 ID；用于隐藏真实位置。
 summary_en: Optional true region id in GM truth, for hidden location.
@@ -14,7 +13,6 @@ related: fields.character.publicData.regionId
 
 ## persona
 stage: characters
-required: false
 scope: characters/<dir>/secret.json data
 summary_zh: 角色人格、背景、说话风格与约束（可 markdown）；非空 persona 是 AI-ready 要求。
 summary_en: Personality, background, voice and constraints (markdown allowed); non-empty is part of AI-ready card guidance.
@@ -26,7 +24,6 @@ related: fields.character.secretData.examples, constraints.character_readiness
 
 ## examples
 stage: characters
-required: false
 scope: characters/<dir>/secret.json data
 summary_zh: 示例台词/行为（推荐）；非空 examples 是 AI-ready 要求。
 summary_en: Example lines/behavior (recommended); non-empty is part of AI-ready guidance.
@@ -38,7 +35,6 @@ related: fields.character.secretData.persona, constraints.character_readiness
 
 ## secrets
 stage: characters
-required: true
 scope: characters/<dir>/secret.json data
 summary_zh: 角色秘密列表（含主角每个人都应非空；空会触发校验警告）。
 summary_en: Character secret list (even the protagonist should have some; empty triggers a validation warning).
@@ -48,7 +44,6 @@ related: fields.character.secretEntry.id, fields.character.secretEntry.keywords,
 
 ## stats
 stage: characters
-required: false
 scope: characters/<dir>/secret.json data
 summary_zh: 自由角色属性表（如 hp/stability），仅展示/角色扮演参考，引擎不做数值结算。
 summary_en: Free-form character stats map (e.g. hp/stability) for display/roleplay; no engine calculations.
@@ -60,7 +55,6 @@ related: rules.dynamic_maps
 
 ## items
 stage: characters
-required: false
 scope: characters/<dir>/secret.json data
 summary_zh: 角色物品列表；主角 items 作为新开局/重置的初始物品栏。
 summary_en: Character items; the protagonist's items become the initial inventory on new game/reset.
@@ -70,7 +64,6 @@ related: fields.character.item.name, constraints.character_items, pipeline.items
 
 ## abilities
 stage: characters
-required: false
 scope: characters/<dir>/secret.json data
 summary_zh: 角色能力/技能描述列表。
 summary_en: Character abilities/skills list.
@@ -81,7 +74,6 @@ consequence_en: Reference data in character prompts; no automatic check mechanic
 
 ## motives
 stage: characters
-required: false
 scope: characters/<dir>/secret.json data
 summary_zh: 角色动机对象（ultimate/arc/current）。
 summary_en: Character motives object (ultimate/arc/current).
@@ -91,7 +83,6 @@ related: fields.character.motives.ultimate, fields.character.motive.text
 
 ## constraints
 stage: characters
-required: false
 scope: characters/<dir>/secret.json data
 summary_zh: 角色行为约束/禁忌列表（不会做的事、知识边界）。
 summary_en: Character behavioral constraints (taboos, knowledge limits).
@@ -103,7 +94,6 @@ related: fields.character.secretData.persona
 
 ## agenda
 stage: characters
-required: false
 scope: characters/<dir>/secret.json data
 summary_zh: 角色长期幕后目标与步骤（off-screen agenda）；空会触发校验警告。
 summary_en: Character long-term off-screen agenda and steps; empty triggers a validation warning.

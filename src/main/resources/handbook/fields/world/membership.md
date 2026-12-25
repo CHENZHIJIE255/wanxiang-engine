@@ -2,7 +2,6 @@
 
 ## actorId
 stage: world_skeleton
-required: true
 scope: world/world.json memberships[]
 summary_zh: 成员角色 ID，必须指向已有角色。
 summary_en: Member character id; must reference an existing character.
@@ -12,7 +11,6 @@ related: fields.world.membership.orgId, constraints.membership_knowledge
 
 ## orgId
 stage: world_skeleton
-required: true
 scope: world/world.json memberships[]
 summary_zh: 所属派系 ID，必须指向已有派系。
 summary_en: Faction id; must reference an existing faction.
@@ -22,7 +20,6 @@ related: fields.world.membership.clearance, fields.world.orgKnowledge.minClearan
 
 ## role
 stage: world_skeleton
-required: false
 scope: world/world.json memberships[]
 summary_zh: 角色在该派系内的身份/职位描述。
 summary_en: Role or title inside the faction.
@@ -31,7 +28,6 @@ consequence_en: Informational for character/world context; no direct numeric eff
 
 ## clearance
 stage: world_skeleton
-required: false
 scope: world/world.json memberships[]
 summary_zh: 成员权限等级，默认 1；与 orgKnowledge.minClearance 比较。
 summary_en: Member clearance level, default 1; compared with orgKnowledge.minClearance.
@@ -41,7 +37,6 @@ related: fields.world.orgKnowledge.minClearance, pipeline.membership_knowledge
 
 ## sinceDay
 stage: world_skeleton
-required: false
 scope: world/world.json memberships[]
 summary_zh: 加入派系的日期（世界日），默认 1。
 summary_en: World day the character joined the faction, default 1.

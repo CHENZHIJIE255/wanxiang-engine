@@ -2,7 +2,6 @@
 
 ## source
 stage: characters
-required: false
 scope: characters/<dir>/relations.jsonl line
 summary_zh: 关系记录来源标记；种子关系通常写 seed。
 summary_en: Relation record source marker; seed records normally use "seed".
@@ -11,7 +10,6 @@ consequence_en: Optional in static seeds; runtime logs use event/source ids; no 
 
 ## observer
 stage: characters
-required: false
 scope: characters/<dir>/relations.jsonl line
 summary_zh: 观察者角色 ID（关系所属角色）；种子关系应写本角色 id。
 summary_en: Observer character id (the owning character); seeds should use this character's id.
@@ -23,7 +21,6 @@ related: constraints.relation_seeds
 
 ## subject
 stage: characters
-required: false
 scope: characters/<dir>/relations.jsonl line
 summary_zh: 关系对象角色 ID；必须指向已有角色。
 summary_en: Subject character id; must reference an existing character.
@@ -33,7 +30,6 @@ related: constraints.relation_seeds
 
 ## topic
 stage: characters
-required: false
 scope: characters/<dir>/relations.jsonl line
 summary_zh: 关系主题：about_other / attitude / reconcile / conflict / other_knows_me / learned_secret / correction 等。
 summary_en: Relation topic: about_other / attitude / reconcile / conflict / other_knows_me / learned_secret / correction, etc.
@@ -42,7 +38,6 @@ consequence_en: Folds in order into impression summary/attitude/keyEvents; recon
 
 ## knownAs
 stage: characters
-required: false
 scope: characters/<dir>/relations.jsonl line
 summary_zh: 观察者对角色的称呼/印象名。
 summary_en: How the observer refers to the subject.
@@ -51,7 +46,6 @@ consequence_en: Stored as impression knownAs for dialogue perspective; does not 
 
 ## knowsIdentity
 stage: characters
-required: false
 scope: characters/<dir>/relations.jsonl line
 summary_zh: 观察者是否已识破/知道对方真实身份（布尔）。
 summary_en: Whether the observer knows the subject's true identity (boolean).
@@ -61,7 +55,6 @@ related: secrets.authorization
 
 ## knownSecretIds
 stage: characters
-required: false
 scope: characters/<dir>/relations.jsonl line
 summary_zh: 观察者知道的对方秘密 ID 列表（种子印象记录）。
 summary_en: Secret ids of the subject the observer knows (seed impression record).
@@ -73,7 +66,6 @@ related: secrets.authorization
 
 ## attitude
 stage: characters
-required: false
 scope: characters/<dir>/relations.jsonl line
 summary_zh: 观察者对 subject 的态度标签（neutral/wary/friendly/trusted/hostile/afraid/suspicious 等）。
 summary_en: Observer attitude label toward subject (neutral/wary/friendly/trusted/hostile/afraid/suspicious, etc.).
@@ -82,7 +74,6 @@ consequence_en: Stored as impression attitude and shapes roleplay; seeds usually
 
 ## text
 stage: characters
-required: false
 scope: characters/<dir>/relations.jsonl line
 summary_zh: 关系/印象摘要文本。
 summary_en: Relation/impression summary text.
@@ -91,7 +82,6 @@ consequence_en: Enters impression summary and character context; other_knows_me 
 
 ## how
 stage: characters
-required: false
 scope: characters/<dir>/relations.jsonl line
 summary_zh: 关系来源/原因说明（为什么这样看对方）。
 summary_en: Reason/source explanation for the relation.

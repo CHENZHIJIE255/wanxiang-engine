@@ -17,7 +17,9 @@ import java.util.Map;
 @JsonIgnoreProperties(ignoreUnknown = true)
 @HandbookDoc("fields/template")
 public class TemplateDef extends Extensible {
+    @FieldRule(required = ValidationCode.TEMPLATE_MISSING_ID, idFormat = true)
     private String id;
+    @FieldRule(required = ValidationCode.TEMPLATE_MISSING_NAME, maxLength = 64, maxLengthCode = ValidationCode.TEMPLATE_NAME_TOO_LONG)
     private String name;
     private TemplateData data = new TemplateData();
 

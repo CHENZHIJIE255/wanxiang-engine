@@ -2,7 +2,6 @@
 
 ## extra
 stage: any
-required: false
 scope: every model object
 summary_zh: 作者扩展区：固定 JSON 键 extra 下的任意对象，引擎不解释内容。
 summary_en: Author extension area: arbitrary object under fixed JSON key extra; the engine never interprets its contents.

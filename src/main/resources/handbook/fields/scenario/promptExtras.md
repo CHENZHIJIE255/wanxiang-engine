@@ -2,7 +2,6 @@
 
 ## facts
 stage: world_docs
-required: false
 scope: scenario.json promptExtras
 summary_zh: 可选 事实层 专属提示词文件的相对路径。
 summary_en: Optional relative path to a prompt-extension file for the facts layer.
@@ -14,7 +13,6 @@ related: rules.prompt_extras, constraints.prompt_extras_structure, concepts.stat
 
 ## character_agent
 stage: world_docs
-required: false
 scope: scenario.json promptExtras
 summary_zh: 可选 角色 Agent 阶段 专属提示词文件的相对路径。
 summary_en: Optional relative path to a prompt-extension file for the character agent stage.
@@ -26,7 +24,6 @@ related: rules.prompt_extras, constraints.prompt_extras_structure, concepts.stat
 
 ## narrative
 stage: world_docs
-required: false
 scope: scenario.json promptExtras
 summary_zh: 可选 叙事层 专属提示词文件的相对路径。
 summary_en: Optional relative path to a prompt-extension file for the narrative stage.
@@ -38,7 +35,6 @@ related: rules.prompt_extras, constraints.prompt_extras_structure, concepts.stat
 
 ## state
 stage: world_docs
-required: false
 scope: scenario.json promptExtras
 summary_zh: 可选 状态记录/记录员阶段 专属提示词文件的相对路径。
 summary_en: Optional relative path to a prompt-extension file for the state record stage.
@@ -50,7 +46,6 @@ related: rules.prompt_extras, constraints.prompt_extras_structure, concepts.stat
 
 ## review
 stage: world_docs
-required: false
 scope: scenario.json promptExtras
 summary_zh: 可选 审校阶段 专属提示词文件的相对路径。
 summary_en: Optional relative path to a prompt-extension file for the review stage.
@@ -62,7 +57,6 @@ related: rules.prompt_extras, constraints.prompt_extras_structure, concepts.stat
 
 ## summarize
 stage: world_docs
-required: false
 scope: scenario.json promptExtras
 summary_zh: 可选 前情提要 专属提示词文件的相对路径。
 summary_en: Optional relative path to a prompt-extension file for the summary stage.

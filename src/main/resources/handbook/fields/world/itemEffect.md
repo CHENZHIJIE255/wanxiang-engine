@@ -2,7 +2,6 @@
 
 ## name
 stage: world_skeleton
-required: false
 scope: world/world.json anchors[].effects.items[] or reactions[].effects.items[]
 summary_zh: 物品名称；同一名称在主角物品栏中视为同一堆叠。
 summary_en: Item name; items with the same name stack in the protagonist inventory.
@@ -13,7 +12,6 @@ consequence_en: Matches existing stacks by name first and merges count; can also
 
 ## count
 stage: world_skeleton
-required: false
 scope: world/world.json anchors[].effects.items[] or reactions[].effects.items[]
 summary_zh: 数量变化：正数添加/叠加，负数扣减，默认 1。
 summary_en: Count delta: positive adds/stacks, negative deducts, default 1.
@@ -25,7 +23,6 @@ related: pipeline.items_inventory
 
 ## worldItem
 stage: world_skeleton
-required: false
 scope: world/world.json anchors[].effects.items[] or reactions[].effects.items[]
 summary_zh: 可选：关联 world.docs.items 的物品 key，供图鉴显示说明。
 summary_en: Optional world.docs.items key used for codex item description.

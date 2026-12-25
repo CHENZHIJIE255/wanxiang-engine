@@ -2,7 +2,6 @@
 
 ## text
 stage: characters
-required: false
 scope: characters/<dir>/secret.json data.motives.<tier>
 summary_zh: 动机描述文本；ultimate 与 current 文本会进入角色提示词。
 summary_en: Motive description; ultimate and current text enter character prompts.
@@ -11,7 +10,6 @@ consequence_en: State the long-term drive/current aim/arc goal concretely, not g
 
 ## weight
 stage: characters
-required: false
 scope: characters/<dir>/secret.json data.motives.<tier>
 summary_zh: 动机权重（如 0–100），仅描述性/展示用。
 summary_en: Motive weight (e.g. 0–100), descriptive/display only.
@@ -22,7 +20,6 @@ consequence_en: No automatic priority computation
 
 ## urgency
 stage: characters
-required: false
 scope: characters/<dir>/secret.json data.motives.<tier>
 summary_zh: 动机紧迫度（描述性），用于角色扮演参考。
 summary_en: Motive urgency (descriptive) for roleplay reference.
