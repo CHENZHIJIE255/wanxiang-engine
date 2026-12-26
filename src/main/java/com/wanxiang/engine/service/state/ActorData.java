@@ -175,6 +175,26 @@ public final class ActorData {
         return map(raw().get("stats"));
     }
 
+    /** 角色 stats 的整数视图（typed value，仅转换可解析的整数值）；战斗属性快照从这里构建。 */
+    public Map<String, Integer> integerStats() {
+        Map<String, Integer> values = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> entry : stats().entrySet()) {
+            if (entry.getKey() == null || entry.getKey().isBlank() || entry.getValue() == null) continue;
+            int value;
+            if (entry.getValue() instanceof Number n) {
+                value = n.intValue();
+            } else {
+                try {
+                    value = Integer.parseInt(String.valueOf(entry.getValue()).trim());
+                } catch (NumberFormatException ignored) {
+                    continue;
+                }
+            }
+            values.put(entry.getKey(), value);
+        }
+        return values;
+    }
+
     /** 长期战斗状态；首次使用时从角色卡 stats.hp 推导满 HP。 */
     public ActorCombatProfile combatProfile() {
         Object stored = raw().get("combatProfile");

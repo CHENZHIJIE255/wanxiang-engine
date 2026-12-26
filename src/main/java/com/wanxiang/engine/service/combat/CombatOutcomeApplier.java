@@ -8,15 +8,17 @@ import com.wanxiang.engine.domain.event.EventActor;
 import com.wanxiang.engine.domain.event.Memory;
 import com.wanxiang.engine.domain.shared.EventRole;
 import com.wanxiang.engine.domain.shared.Scope;
+import com.wanxiang.engine.domain.state.RecentTurn;
 import com.wanxiang.engine.domain.state.SaveState;
+import com.wanxiang.engine.domain.state.TurnOption;
 import com.wanxiang.engine.service.IdGen;
 import com.wanxiang.engine.service.prompt.PromptLabels;
+import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.store.EventStore;
 import com.wanxiang.engine.service.store.MemoryStore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -65,7 +67,24 @@ public class CombatOutcomeApplier {
                     .turnNo(turnNo)
                     .build());
         }
+        recordStoryTurn(state, summary, turnNo);
         return event;
+    }
+
+    /** 把战斗结果写入页面可恢复的上一回合叙事/历史，避免结算后刷新回退到战前旧场面。 */
+    private void recordStoryTurn(SaveState state, String summary, int turnNo) {
+        SaveStateData data = SaveStateData.of(state);
+        data.lastNarration(summary);
+        data.lastTurnOptions(List.of());
+        data.appendRecentTurn(new RecentTurn(
+                turnNo,
+                state.getDay(),
+                state.getHour(),
+                state.getMinute(),
+                PromptLabels.get("combat.006"),
+                summary,
+                List.<TurnOption>of(),
+                data.ending()), 20);
     }
 
     private String summary(CombatOutcome outcome) {

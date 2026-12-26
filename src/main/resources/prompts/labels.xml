@@ -940,5 +940,6 @@
     <text id="combat.003"><![CDATA[无]]></text>
     <text id="combat.004"><![CDATA[、]]></text>
     <text id="combat.005"><![CDATA[战斗结束]]></text>
+    <text id="combat.006"><![CDATA[战斗结算]]></text>
   </group>
 </labels>

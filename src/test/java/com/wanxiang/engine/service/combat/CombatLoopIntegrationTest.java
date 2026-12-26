@@ -154,6 +154,10 @@ class CombatLoopIntegrationTest {
         assertTrue(actorStore.findById(enemyId).map(a -> ActorData.of(a).combatProfile().currentHp() == 0).orElse(false));
         assertTrue(actorStore.findById(joinerId).map(a -> ActorData.of(a).combatProfile().currentHp() == 0).orElse(false));
         assertTrue(actorStore.findById(heroId).map(a -> ActorData.of(a).combatProfile().currentHp() > 0).orElse(false));
+        assertTrue(finishedData.lastNarration().contains("战斗结束"), "战斗结果应记为最近回合叙事");
+        assertEquals(1, finishedData.recentTurnEntries().size());
+        assertEquals("战斗结算", finishedData.recentTurnEntries().get(0).input());
+        assertEquals(finishedData.lastNarration(), finishedData.recentTurnEntries().get(0).narration());
 
         assertEquals(1, eventStore.count());
         assertEquals(5, eventStore.findAllEventActors().size());

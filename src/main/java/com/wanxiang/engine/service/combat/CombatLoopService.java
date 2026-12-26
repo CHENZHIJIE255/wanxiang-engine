@@ -30,10 +30,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -151,30 +149,11 @@ public class CombatLoopService {
                 profile.currentHp(),
                 profile.maxHp(),
                 profile.statusIds(),
-                toStatBlock(data.stats()));
+                new StatBlock(data.integerStats()));
         if (!CombatEndEvaluator.isActive(combatant)) {
             throw new IllegalStateException("Combatant cannot enter combat in current state: " + actor.getId());
         }
         return combatant;
     }
 
-    private static StatBlock toStatBlock(Map<String, Object> rawStats) {
-        if (rawStats == null || rawStats.isEmpty()) return StatBlock.empty();
-        Map<String, Integer> values = new LinkedHashMap<>();
-        for (Map.Entry<String, Object> entry : rawStats.entrySet()) {
-            if (entry.getKey() == null || entry.getKey().isBlank() || entry.getValue() == null) continue;
-            int value;
-            if (entry.getValue() instanceof Number n) {
-                value = n.intValue();
-            } else {
-                try {
-                    value = Integer.parseInt(String.valueOf(entry.getValue()).trim());
-                } catch (NumberFormatException ignored) {
-                    continue;
-                }
-            }
-            values.put(entry.getKey(), value);
-        }
-        return new StatBlock(values);
-    }
 }

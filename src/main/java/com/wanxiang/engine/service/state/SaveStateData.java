@@ -8,7 +8,9 @@ import com.wanxiang.engine.domain.combat.CombatantState;
 import com.wanxiang.engine.domain.rules.CheckResult;
 import com.wanxiang.engine.domain.state.GameMode;
 import com.wanxiang.engine.domain.state.GameSessionState;
+import com.wanxiang.engine.domain.state.RecentTurn;
 import com.wanxiang.engine.domain.state.SaveState;
+import com.wanxiang.engine.domain.state.TurnOption;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
@@ -329,6 +331,94 @@ public final class SaveStateData {
         return mapList(raw().get("recentTurns"));
     }
 
+    /** typed 最近回合历史读取（新代码使用，避免直接接触 raw Map）。 */
+    public List<RecentTurn> recentTurnEntries() {
+        List<RecentTurn> out = new ArrayList<>();
+        for (Map<String, Object> row : mapList(raw().get("recentTurns"))) {
+            List<TurnOption> options = new ArrayList<>();
+            Object rawOptions = row.get("options");
+            if (rawOptions instanceof List<?> list) {
+                for (Object item : list) {
+                    if (item instanceof Map<?, ?> m) {
+                        options.add(new TurnOption(
+                                m.get("kind") == null ? "" : String.valueOf(m.get("kind")),
+                                m.get("text") == null ? "" : String.valueOf(m.get("text"))));
+                    }
+                }
+            }
+            Object ending = row.get("ending");
+            out.add(new RecentTurn(
+                    num(row.get("turnNo"), 0),
+                    num(row.get("day"), 1),
+                    num(row.get("hour"), 0),
+                    num(row.get("minute"), 0),
+                    string(row.get("input")),
+                    string(row.get("narration")),
+                    options,
+                    ending == null ? null : String.valueOf(ending)));
+        }
+        return out;
+    }
+
+    public void recentTurnEntries(List<RecentTurn> turns) {
+        List<Map<String, Object>> rows = new ArrayList<>();
+        if (turns != null) {
+            for (RecentTurn turn : turns) {
+                if (turn == null) continue;
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("turnNo", turn.turnNo());
+                row.put("day", turn.day());
+                row.put("hour", turn.hour());
+                row.put("minute", turn.minute());
+                row.put("input", turn.input());
+                row.put("narration", turn.narration());
+                List<Map<String, Object>> options = new ArrayList<>();
+                for (TurnOption option : turn.options()) {
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    item.put("kind", option.kind());
+                    item.put("text", option.text());
+                    options.add(item);
+                }
+                row.put("options", options);
+                row.put("ending", turn.ending());
+                rows.add(row);
+            }
+        }
+        mutableRaw().put("recentTurns", rows);
+    }
+
+    public void appendRecentTurn(RecentTurn turn, int maxTurns) {
+        if (turn == null) throw new IllegalArgumentException("Recent turn is required");
+        List<RecentTurn> list = new ArrayList<>(recentTurnEntries());
+        list.add(turn);
+        int limit = Math.max(1, maxTurns);
+        while (list.size() > limit) list.remove(0);
+        recentTurnEntries(list);
+    }
+
+    /** typed 上一回合选项读取（旧 API 仍可用 lastOptions() Map 形式）。 */
+    public List<TurnOption> lastTurnOptions() {
+        List<TurnOption> out = new ArrayList<>();
+        for (Map<String, Object> row : lastOptions()) {
+            out.add(new TurnOption(string(row.get("kind")), string(row.get("text"))));
+        }
+        return out;
+    }
+
+    public void lastTurnOptions(List<TurnOption> options) {
+        List<Map<String, Object>> rows = new ArrayList<>();
+        if (options != null) {
+            for (TurnOption option : options) {
+                if (option == null) continue;
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("kind", option.kind());
+                row.put("text", option.text());
+                rows.add(row);
+            }
+        }
+        mutableRaw().put("lastOptions", rows);
+    }
+
     public List<Map<String, Object>> lastFacts() {
         return mapList(raw().get("lastFacts"));
     }
@@ -343,6 +433,13 @@ public final class SaveStateData {
 
     public Map<String, Object> npcStatus() {
         return map(raw().get("npcStatus"));
+    }
+
+    /** 单个角色 NPC 状态（captured/dead/left/free），无记录返回空串；新代码避免直接操作 npcStatus Map。 */
+    public String npcStatusOf(String actorName) {
+        if (actorName == null || actorName.isBlank()) return "";
+        Object value = npcStatus().get(actorName);
+        return value == null ? "" : String.valueOf(value).trim();
     }
 
     public Map<String, Object> partyStatus() {

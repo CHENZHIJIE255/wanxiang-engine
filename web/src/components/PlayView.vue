@@ -137,7 +137,7 @@ async function handleCombatFinish() {
 async function handleCombatFinished(outcome) {
   await session.initPlay()
   const winner = outcome?.winningSideId || t('play.combat.draw')
-  session.pushEntry({ role: 'system', text: t('play.combat.finishedMessage', { winner }) })
+  message.success(t('play.combat.finishedMessage', { winner }))
 }
 
 async function handleRolledBack(payload) {

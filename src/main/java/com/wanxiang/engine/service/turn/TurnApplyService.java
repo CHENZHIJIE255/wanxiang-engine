@@ -4,7 +4,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.domain.state.GameSessionState;
+import com.wanxiang.engine.domain.state.RecentTurn;
 import com.wanxiang.engine.domain.state.SaveState;
+import com.wanxiang.engine.domain.state.TurnOption;
 import com.wanxiang.engine.service.ClockService;
 import com.wanxiang.engine.service.ScheduledEventService;
 import com.wanxiang.engine.service.StallGuardService;
@@ -18,7 +20,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -117,36 +118,26 @@ public class TurnApplyService {
     /** 记录页面恢复所需的本回合完整叙事、选项与近期对话（不参与 GM 上下文，只用于刷新/切换后还原页面） */
     private void recordRecentTurn(SaveState st, String input, String narration, JsonNode optionsNode,
                                   int turnNo, String ending) {
-        List<Map<String, Object>> options = new ArrayList<>();
+        List<TurnOption> options = new ArrayList<>();
         if (optionsNode != null && optionsNode.isArray()) {
             for (JsonNode o : optionsNode) {
                 if (!o.isObject()) continue;
-                Map<String, Object> item = new LinkedHashMap<>();
-                o.fields().forEachRemaining(e -> {
-                    if (e.getValue().isTextual()) item.put(e.getKey(), e.getValue().asText());
-                    else item.put(e.getKey(), om.convertValue(e.getValue(), Object.class));
-                });
-                options.add(item);
+                options.add(new TurnOption(o.path("kind").asText(""), o.path("text").asText("")));
             }
         }
         SaveStateData data = SaveStateData.of(st);
         data.lastNarration(narration == null ? "" : narration);
-        data.lastOptions(options);
-
-        List<Map<String, Object>> history = data.recentTurns();
-        Map<String, Object> entry = new LinkedHashMap<>();
-        entry.put("turnNo", turnNo);
-        entry.put("day", st.getDay());
-        entry.put("hour", st.getHour());
-        entry.put("minute", st.getMinute());
+        data.lastTurnOptions(options);
         String in = input == null ? "" : input;
-        entry.put("input", in.length() > 2000 ? in.substring(0, 2000) : in);
-        entry.put("narration", narration == null ? "" : narration);
-        entry.put("options", options);
-        entry.put("ending", ending);
-        history.add(entry);
-        while (history.size() > MAX_RECENT_TURNS) history.remove(0);
-        data.recentTurns(history);
+        data.appendRecentTurn(new RecentTurn(
+                turnNo,
+                st.getDay(),
+                st.getHour(),
+                st.getMinute(),
+                in.length() > 2000 ? in.substring(0, 2000) : in,
+                narration == null ? "" : narration,
+                options,
+                ending), MAX_RECENT_TURNS);
     }
 
     private static String buildEvidenceText(String narration, JsonNode facts, JsonNode deltas) {

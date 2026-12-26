@@ -17,7 +17,6 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /** 手动发起战斗候选：只返回玩家已知、同地区或当前在场且可行动的角色（用玩家可见称呼）。 */
@@ -38,7 +37,6 @@ public class CombatCandidateService {
         Set<String> onScene = viewBuilder.onSceneActorIds(st);
         String playerRegion = actorLocationService.currentPlayerRegionId(st);
         List<String> party = SaveStateData.of(st).party();
-        Map<String, Object> npcStatus = SaveStateData.of(st).npcStatus();
         List<CombatCandidate> out = new ArrayList<>();
         for (ActorView actor : actorReader.allIndividuals()) {
             if (actor == null || !CombatEligibility.isActiveCombatant(st, actor)) continue;

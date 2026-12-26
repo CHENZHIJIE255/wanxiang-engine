@@ -8,6 +8,7 @@ import com.wanxiang.engine.domain.event.EventActor;
 import com.wanxiang.engine.domain.event.Memory;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.IdGen;
+import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.store.EventStore;
 import com.wanxiang.engine.service.store.MemoryStore;
 import org.junit.jupiter.api.Test;
@@ -68,5 +69,18 @@ class CombatOutcomeApplierTest {
         assertEquals(List.of("c_hero", "c_enemy"), memories.stream().map(Memory::getActorId).toList());
         assertTrue(memories.stream().allMatch(m -> "e_combat01".equals(m.getEventId())
                 && "combat".equals(m.getKind()) && Integer.valueOf(5).equals(m.getTurnNo())));
+
+        SaveStateData data = SaveStateData.of(state);
+        assertEquals(event.getSummary(), data.lastNarration());
+        assertTrue(data.lastTurnOptions().isEmpty());
+        assertEquals(1, data.recentTurnEntries().size());
+        com.wanxiang.engine.domain.state.RecentTurn turn = data.recentTurnEntries().get(0);
+        assertEquals(5, turn.turnNo());
+        assertEquals(event.getSummary(), turn.narration());
+        assertEquals(2, turn.day());
+        assertEquals(9, turn.hour());
+        assertEquals(30, turn.minute());
+        assertTrue(turn.options().isEmpty());
+        assertEquals("战斗结算", turn.input());
     }
 }
