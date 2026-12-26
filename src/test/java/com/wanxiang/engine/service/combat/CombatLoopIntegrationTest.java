@@ -1,8 +1,10 @@
 package com.wanxiang.engine.service.combat;
 
 import com.wanxiang.engine.domain.actor.Actor;
+import com.wanxiang.engine.domain.combat.AdvanceTurnCommand;
 import com.wanxiang.engine.domain.combat.CombatActionRequest;
 import com.wanxiang.engine.domain.combat.CombatJoinProposal;
+import com.wanxiang.engine.domain.combat.CombatantSetup;
 import com.wanxiang.engine.domain.combat.CombatLogKind;
 import com.wanxiang.engine.domain.combat.CombatOutcome;
 import com.wanxiang.engine.domain.combat.CombatStartProposal;
@@ -171,5 +173,47 @@ class CombatLoopIntegrationTest {
         List<Actor> restoredActors = actorStore.findAll();
         assertTrue(restoredActors.stream().filter(a -> a.getKind() == ActorKind.INDIVIDUAL)
                 .noneMatch(CombatLoopIntegrationTest::hasCombatProfile), "回滚整个战斗应恢复战前 HP/状态");
+    }
+
+    @Test
+    void finishCombatSettlesElapsedMinutesAndFiresDueWorldEvents() {
+        SaveState initial = saveStateStore.find(TurnPipeline.SLOT).orElseThrow();
+        String heroId = initial.getPlayerId();
+        String enemyId = actorStore.findByKind(ActorKind.INDIVIDUAL).stream()
+                .map(Actor::getId).filter(id -> !id.equals(heroId)).findFirst().orElseThrow();
+        int baseTotal = initial.getDay() * 1440 + initial.getHour() * 60 + initial.getMinute();
+        SaveStateData initialData = SaveStateData.of(initial);
+        Map<String, Object> dueEvent = new java.util.LinkedHashMap<>();
+        dueEvent.put("id", "se_due");
+        dueEvent.put("event", "战斗钟声");
+        dueEvent.put("notice", "");
+        dueEvent.put("dueTotalMinutes", baseTotal + 1);
+        dueEvent.put("visible", true);
+        dueEvent.put("witnessedBy", List.of(heroId));
+        dueEvent.put("status", "pending");
+        initialData.scheduledEvents(List.of(dueEvent));
+        saveStateStore.save(initial);
+
+        CombatState started = combatLoopService.startCombat(List.of(
+                new CombatantSetup(heroId, "allies"), new CombatantSetup(enemyId, "enemies")));
+        CombatState t1 = combatCommitService.execute(new AdvanceTurnCommand(), started.revision());
+        CombatState t2 = combatCommitService.execute(new AdvanceTurnCommand(), t1.revision());
+        assertEquals(2, t2.roundNo());
+        assertEquals(1, t2.elapsedMinutes(), "走完一圈抽象回合累计 1 分钟");
+        CombatState ended = combatCommitService.execute(new DamageCommand(heroId, enemyId, 999), t2.revision());
+
+        CombatOutcome outcome = combatLoopService.finishCombat(ended.revision());
+        assertEquals(1, outcome.elapsedMinutes());
+        SaveState finished = saveStateStore.find(TurnPipeline.SLOT).orElseThrow();
+        int finishedTotal = finished.getDay() * 1440 + finished.getHour() * 60 + finished.getMinute();
+        assertEquals(baseTotal + 1, finishedTotal, "战斗内部 elapsedMinutes 应结算到世界时钟");
+        SaveStateData finishedData = SaveStateData.of(finished);
+        assertEquals(1, finishedData.turnNo());
+        assertTrue(finishedData.scheduledNotices().stream().anyMatch(n -> n.contains("战斗钟声")),
+                "战斗结束时到期的定时事件应统一触发");
+        assertTrue(eventStore.findAll().stream().anyMatch(e -> e.getSummary().contains("战斗钟声")));
+        assertTrue(eventStore.findAll().stream().anyMatch(e -> e.getSummary().contains("战斗结束")
+                        && e.getDay() * 1440 + e.getHour() * 60 + e.getMinute() == baseTotal + 1),
+                "战斗结果事件应使用结算后的世界时间写入");
     }
 }

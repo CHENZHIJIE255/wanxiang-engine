@@ -95,12 +95,12 @@ public record CombatState(
         return withCombatant(current.removeStatus(statusId));
     }
 
-    /** 推进到 turnOrder 下一人；轮完一圈时 roundNo + 1 并回到 0。 */
+    /** 推进到 turnOrder 下一人；轮完一圈时 roundNo + 1、elapsedMinutes + 1 并回到 0。 */
     public CombatState advanceTurn() {
         if (turnOrder.isEmpty()) return this;
         int next = activeTurnIndex + 1;
         if (next >= turnOrder.size()) {
-            return new CombatState(encounterId, roundNo + 1, turnOrder, 0, combatants, elapsedMinutes, revision, log);
+            return new CombatState(encounterId, roundNo + 1, turnOrder, 0, combatants, elapsedMinutes + 1, revision, log);
         }
         return new CombatState(encounterId, roundNo, turnOrder, next, combatants, elapsedMinutes, revision, log);
     }

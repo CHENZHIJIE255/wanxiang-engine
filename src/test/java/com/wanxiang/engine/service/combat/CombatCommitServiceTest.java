@@ -12,6 +12,9 @@ import com.wanxiang.engine.domain.shared.ActorKind;
 import com.wanxiang.engine.domain.state.GameMode;
 import com.wanxiang.engine.domain.state.GameSessionState;
 import com.wanxiang.engine.domain.state.SaveState;
+import com.wanxiang.engine.service.ClockService;
+import com.wanxiang.engine.service.ScheduledEventService;
+import com.wanxiang.engine.service.WorldIntentService;
 import com.wanxiang.engine.service.coordination.ApplicationCoordinator;
 import com.wanxiang.engine.service.rules.CheckLogStore;
 import com.wanxiang.engine.service.rules.CheckService;
@@ -48,6 +51,8 @@ class CombatCommitServiceTest {
     private Actor heroActor;
     private Actor enemyActor;
     private CombatOutcomeApplier outcomeApplier;
+    private ScheduledEventService scheduledEventService;
+    private WorldIntentService worldIntentService;
     private CombatCommitService service;
 
     @BeforeEach
@@ -63,7 +68,7 @@ class CombatCommitServiceTest {
                 List.of(
                         new CombatantState("c_hero", "沈砚", "ally", 10, 10, List.of()),
                         new CombatantState("c_enemy", "敌人", "enemy", 8, 8, List.of())),
-                0, 0L, List.of()));
+                15, 0L, List.of()));
 
         SaveStateStore store = mock(SaveStateStore.class);
         when(store.find(TurnPipeline.SLOT)).thenAnswer(inv -> Optional.of(state));
@@ -99,8 +104,11 @@ class CombatCommitServiceTest {
         });
         when(actorStore.save(any(Actor.class))).thenAnswer(inv -> inv.getArgument(0));
         outcomeApplier = mock(CombatOutcomeApplier.class);
+        scheduledEventService = mock(ScheduledEventService.class);
+        worldIntentService = mock(WorldIntentService.class);
         service = new CombatCommitService(store, new StateCommitService(store, coordinator),
-                resolver, new CheckLogStore(), actorStore, outcomeApplier);
+                resolver, new CheckLogStore(), actorStore, outcomeApplier,
+                new ClockService(), scheduledEventService, worldIntentService);
     }
 
     @Test
@@ -171,5 +179,10 @@ class CombatCommitServiceTest {
         assertEquals(0, ActorData.of(enemyActor).combatProfile().currentHp(), "败者 HP 0 写回长期状态但不自动死亡");
         org.mockito.Mockito.verify(outcomeApplier).apply(any(SaveState.class), any(CombatOutcome.class),
                 any(CombatState.class), org.mockito.ArgumentMatchers.eq(5));
+        assertEquals(15, state.getMinute(), "战斗内部 elapsedMinutes 在结束提交时结算到世界时钟");
+        org.mockito.Mockito.verify(worldIntentService).advanceThreats(state, 15);
+        org.mockito.Mockito.verify(worldIntentService).advanceIntents(state, 15);
+        org.mockito.Mockito.verify(scheduledEventService)
+                .processDue(org.mockito.ArgumentMatchers.same(state), any(), org.mockito.ArgumentMatchers.eq(5));
     }
 }

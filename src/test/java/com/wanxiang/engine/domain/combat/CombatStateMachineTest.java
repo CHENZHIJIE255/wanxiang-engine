@@ -68,6 +68,7 @@ class CombatStateMachineTest {
         CombatState wrapped = CombatStateMachine.apply(next, new AdvanceTurnCommand());
         assertEquals(0, wrapped.activeTurnIndex());
         assertEquals(2, wrapped.roundNo());
+        assertEquals(1, wrapped.elapsedMinutes(), "每完成一圈抽象回合消耗 1 分钟");
         assertEquals(2, wrapped.log().get(1).roundNo());
     }
 

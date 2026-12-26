@@ -44,6 +44,7 @@ class CombatStateTest {
         CombatState wrapped = first.advanceTurn();
         assertEquals(0, wrapped.activeTurnIndex());
         assertEquals(2, wrapped.roundNo());
+        assertEquals(1, wrapped.elapsedMinutes());
         assertEquals(1, new CombatState("enc_2", 1, List.of(), 0, List.of(), 0, 0L, List.of()).advanceTurn().roundNo());
     }
 

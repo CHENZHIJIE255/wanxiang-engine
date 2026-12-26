@@ -101,9 +101,11 @@ public final class CombatStateMachine {
             boolean active = state.combatant(actorId).map(CombatEndEvaluator::isActive).orElse(false);
             if (!active) continue;
             int nextRound = state.roundNo() + rounds;
+            // 抽象回合时间：每完成一圈（+1 round）消耗 1 分钟，战斗结束统一结算到世界时钟。
+            int nextElapsed = state.elapsedMinutes() + rounds;
             CombatState next = new CombatState(
                     state.encounterId(), nextRound, state.turnOrder(), nextIndex,
-                    state.combatants(), state.elapsedMinutes(), state.revision(), state.log());
+                    state.combatants(), nextElapsed, state.revision(), state.log());
             CombatLogEntry entry = new CombatLogEntry(nextRound, CombatLogKind.TURN_ADVANCE, "", "",
                     0, "activeTurnIndex=" + nextIndex);
             return next.appendLog(entry);
