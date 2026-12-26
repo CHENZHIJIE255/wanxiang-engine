@@ -217,10 +217,10 @@ class CombatLoopServiceTest {
         assertEquals(List.of("c_enemy"), options.get().actions().get(0).legalTargetIds());
 
         CombatActionRequest chosen = new CombatActionRequest("c_hero", CombatActionCatalog.BASIC_ATTACK, List.of("c_enemy"));
-        when(aiService.chooseAction(combat)).thenReturn(chosen);
+        when(aiService.chooseAction(any(SaveState.class), org.mockito.ArgumentMatchers.eq(combat))).thenReturn(chosen);
         when(combatCommitService.submitAction(chosen, 2L)).thenReturn(combat.withRevision(3L));
         assertEquals(3L, service.autoAction(2L).revision());
-        verify(aiService).chooseAction(combat);
+        verify(aiService).chooseAction(any(SaveState.class), org.mockito.ArgumentMatchers.eq(combat));
 
         when(saveStateStore.find(com.wanxiang.engine.service.turn.TurnPipeline.SLOT))
                 .thenReturn(Optional.of(SaveState.builder().slot("slot1").data(new LinkedHashMap<>()).build()));

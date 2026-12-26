@@ -4,25 +4,54 @@ import com.wanxiang.engine.domain.combat.ActionDef;
 import com.wanxiang.engine.domain.combat.ActionTargetMode;
 import com.wanxiang.engine.domain.combat.CombatActionRequest;
 import com.wanxiang.engine.domain.combat.CombatLegalAction;
+import com.wanxiang.engine.domain.combat.CombatLegalActions;
 import com.wanxiang.engine.domain.combat.CombatState;
 import com.wanxiang.engine.domain.combat.CombatantState;
 import com.wanxiang.engine.domain.combat.Effect;
-import lombok.RequiredArgsConstructor;
+import com.wanxiang.engine.domain.state.SaveState;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.Comparator;
 import java.util.List;
 
 /**
- * AI 行动选择：只从引擎枚举的合法动作/合法目标中确定性地选择，不出骰、不算伤害、不修改状态。
- * 后续接入 LLM 时也只能在 legalActions 结果里做选择，提交仍由 CombatActionResolver 二次硬校验。
+ * AI 行动选择：可选 LLM 只能在引擎枚举的合法动作/合法目标中选；失败/非法自动回退确定性选择。
+ * 不出骰、不算伤害、不修改状态；提交仍由 CombatActionResolver 二次硬校验。
  */
 @Service
-@RequiredArgsConstructor
 public class CombatAiService {
 
     private final CombatActionCatalog catalog;
     private final CombatActionResolver actionResolver;
+    private final CombatActionLlmSelector llmSelector;
+
+    @Autowired
+    public CombatAiService(CombatActionCatalog catalog, CombatActionResolver actionResolver,
+                           CombatActionLlmSelector llmSelector) {
+        this.catalog = catalog;
+        this.actionResolver = actionResolver;
+        this.llmSelector = llmSelector;
+    }
+
+    public CombatAiService(CombatActionCatalog catalog, CombatActionResolver actionResolver) {
+        this(catalog, actionResolver, null);
+    }
+
+    /** 带 LLM 可选增强的行动选择（需在事务外调用）；非合法输出自动回退确定性选择。 */
+    public CombatActionRequest chooseAction(SaveState save, CombatState state) {
+        if (llmSelector != null) {
+            CombatLegalActions legal = new CombatLegalActions(activeActorId(state), actionResolver.legalActions(state));
+            var selected = llmSelector.choose(save, state, legal);
+            if (selected.isPresent()) return selected.get();
+        }
+        return chooseAction(state);
+    }
+
+    public String activeActorId(CombatState state) {
+        if (state == null || state.turnOrder().isEmpty()) return "";
+        return state.turnOrder().get(state.activeTurnIndex());
+    }
 
     public CombatActionRequest chooseAction(CombatState state) {
         if (state == null) throw new IllegalArgumentException("Combat state is required");

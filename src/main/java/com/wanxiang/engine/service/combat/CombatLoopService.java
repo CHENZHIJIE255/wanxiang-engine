@@ -122,11 +122,20 @@ public class CombatLoopService {
         return Optional.of(new CombatLegalActions(actorId, actions));
     }
 
-    /** AI 从合法动作/目标中确定性选择并提交一次行动；不推进外层 turnNo。 */
+    /** AI 从合法动作/目标中选择并提交一次行动（可选 LLM 在事务外选，失败回退确定性）；不推进外层 turnNo。 */
     public CombatState autoAction(long expectedRevision) {
-        CombatState current = currentCombatState()
-                .orElseThrow(() -> new IllegalStateException("No active combat"));
-        CombatActionRequest request = aiService.chooseAction(current);
+        SaveState save = saveStateStore.find(TurnPipeline.SLOT)
+                .orElseThrow(() -> new IllegalStateException("No save found; start or import a scenario first"));
+        SaveStateData data = SaveStateData.of(save);
+        if (data.gameSession().mode() != GameMode.COMBAT) throw new IllegalStateException("No active combat");
+        CombatState current = data.combatState();
+        if (current == null) throw new IllegalStateException("No active combat");
+        if (current.revision() != expectedRevision) {
+            throw new IllegalStateException("Stale combat revision: expected=" + expectedRevision
+                    + ", current=" + current.revision());
+        }
+        // LLM 选择在事务外；提交仍有 revision 栅栏与 CombatActionResolver 二次硬校验。
+        CombatActionRequest request = aiService.chooseAction(save, current);
         return submitAction(request, expectedRevision);
     }
 
