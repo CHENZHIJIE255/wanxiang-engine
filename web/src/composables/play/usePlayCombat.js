@@ -34,7 +34,7 @@ export function usePlayCombat({ onFinished } = {}) {
       if (state?.active && state.combat) {
         active.value = true
         combat.value = state.combat
-        await refreshLegal()
+        await Promise.all([refreshLegal(), loadCandidates()])
       } else {
         active.value = false
         combat.value = null
@@ -83,7 +83,7 @@ export function usePlayCombat({ onFinished } = {}) {
       lastOutcome.value = null
       combat.value = next
       active.value = true
-      await refreshLegal()
+      await Promise.all([refreshLegal(), loadCandidates()])
       return next
     } catch (e) {
       error.value = e.message
@@ -93,12 +93,13 @@ export function usePlayCombat({ onFinished } = {}) {
     }
   }
 
-  async function submitAction(actionId, targetIds = []) {
+  async function submitAction(actionId, targetIds = [], reason = '') {
     if (!combat.value) throw new Error('No active combat')
     const body = {
       actorId: actorId.value,
       actionId,
       targetIds: Array.isArray(targetIds) ? targetIds : [],
+      reason: reason || '',
       expectedRevision: combat.value.revision
     }
     return commitState('/api/combat/action', body)

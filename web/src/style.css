@@ -393,7 +393,8 @@ button, a { font-family: inherit; }
 .target-chip.selected { border-color: rgba(217, 164, 65, .8); background: var(--accent-soft); color: var(--accent-2); }
 .combat-action-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; max-width: 920px; width: 100%; margin: 0 auto; }
 .combat-join-form { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; max-width: 920px; width: 100%; margin: 0 auto; }
-.combat-join-form .n-input { max-width: 240px; }
+.combat-join-form .n-input, .combat-join-form .n-select { max-width: 240px; }
+.combat-intent-input { max-width: 920px; width: 100%; margin: 0 auto; }
 .combat-join-hint { max-width: 920px; width: 100%; margin: 0 auto; font-size: 11px; }
 .combat-no-actions { max-width: 920px; width: 100%; margin: 0 auto; }
 
@@ -571,7 +572,7 @@ button, a { font-family: inherit; }
   .combat-sides { grid-template-columns: 1fr; }
   .combat-action-row .spacer { display: none; }
   .combat-action-row .n-button { flex: 1 1 auto; }
-  .combat-join-form .n-input { max-width: none; flex: 1 1 160px; }
+  .combat-join-form .n-input, .combat-join-form .n-select { max-width: none; flex: 1 1 160px; }
   .form-grid { grid-template-columns: 1fr; }
   .input-row { flex-direction: column; align-items: stretch; }
   .input-row .n-button { width: 100%; }

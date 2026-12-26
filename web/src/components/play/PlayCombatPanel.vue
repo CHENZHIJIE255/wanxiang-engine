@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NAlert, NButton, NInput, NTag } from 'naive-ui'
+import { NAlert, NButton, NInput, NSelect, NTag } from 'naive-ui'
 import { ChevronRight, Flag, Heart, Play, Sparkles, Swords, UserPlus } from 'lucide-vue-next'
 import {
   activeCombatantId,
@@ -14,6 +14,7 @@ import {
 const props = defineProps({
   combat: { type: Object, default: null },
   legal: { type: Object, default: null },
+  candidates: { type: Array, default: () => [] },
   busy: { type: Boolean, default: false },
   error: { type: String, default: '' },
   canFinish: { type: Boolean, default: false }
@@ -23,6 +24,7 @@ const { t } = useI18n()
 
 const selectedActionId = ref('')
 const selectedTargetId = ref('')
+const actionReason = ref('')
 const joinOpen = ref(false)
 const joinActorId = ref('')
 const joinSide = ref('')
@@ -32,6 +34,13 @@ const actionList = computed(() => (Array.isArray(props.legal?.actions) ? props.l
 const activeActorId = computed(() => props.legal?.actorId || activeCombatantId(props.combat))
 const sides = computed(() => groupCombatantsBySide(props.combat))
 const selectedAction = computed(() => actionList.value.find(a => a.actionId === selectedActionId.value) || null)
+
+const joinCandidateOptions = computed(() => {
+  const participantIds = new Set((props.combat?.combatants || []).map(c => c?.actorId).filter(Boolean))
+  return (props.candidates || [])
+    .filter(c => c?.actorId && !participantIds.has(c.actorId))
+    .map(c => ({ label: candidateLabel(c), value: c.actorId }))
+})
 
 watch(actionList, (list) => {
   if (!list.some(a => a.actionId === selectedActionId.value)) {
@@ -54,7 +63,7 @@ watch(() => props.combat?.log?.length, async () => {
 })
 
 watch(() => props.combat?.revision, (next, prev) => {
-  if (next !== prev && joinOpen.value && joinActorId.value.trim() && joinSide.value.trim()) {
+  if (next !== prev && joinOpen.value && String(joinActorId.value || '').trim() && joinSide.value.trim()) {
     joinOpen.value = false
     joinActorId.value = ''
     joinSide.value = ''
@@ -86,11 +95,12 @@ function executeAction() {
   if (!canExecute.value) return
   const action = selectedAction.value
   const targetIds = action.targetMode === 'SINGLE_OPPONENT' && selectedTargetId.value ? [selectedTargetId.value] : []
-  emit('action', { actionId: action.actionId, targetIds })
+  emit('action', { actionId: action.actionId, targetIds, reason: actionReason.value.trim() })
+  actionReason.value = ''
 }
 
 function submitJoin() {
-  const actorId = joinActorId.value.trim()
+  const actorId = String(joinActorId.value || '').trim()
   const side = joinSide.value.trim()
   if (props.busy || !actorId || !side) return
   emit('join', { actorId, side })
@@ -115,6 +125,51 @@ function targetModeLabel(mode) {
 
 function actorName(actorId) {
   return combatantName(props.combat, actorId)
+}
+
+function candidateLabel(c) {
+  const tags = []
+  if (c.player) tags.push(t('play.combat.playerTag'))
+  if (c.inParty) tags.push(t('play.combat.partyTag'))
+  if (c.onScene) tags.push(t('play.combat.onSceneTag'))
+  return tags.length ? `${c.name} · ${tags.join(' / ')}` : c.name
+}
+
+function targetNames(entry) {
+  if (entry?.intent?.targetIds?.length) {
+    return entry.intent.targetIds.map(actorName).join('、')
+  }
+  if (!entry?.targetId) return ''
+  return String(entry.targetId).split(',').map(s => actorName(s.trim())).filter(Boolean).join('、')
+}
+
+function logActors(entry) {
+  if (!entry?.actorId) return ''
+  const actor = actorName(entry.actorId)
+  const targets = targetNames(entry)
+  if (!targets || targets === actor) return actor
+  return `${actor} → ${targets}`
+}
+
+function logDescription(entry) {
+  if (!entry) return ''
+  if (entry.kind === 'ACTION') {
+    const name = entry.intent?.actionName || entry.detail || entry.intent?.actionId || ''
+    const reason = entry.intent?.reason ? `（${entry.intent.reason}）` : ''
+    return `${name}${reason}`
+  }
+  if (entry.kind === 'CHECK') {
+    if (entry.check) {
+      const label = entry.check.success ? t('play.combat.checkSuccess') : t('play.combat.checkFailure')
+      return `${label} ${entry.check.total}/${entry.check.dc}`
+    }
+    return entry.detail || ''
+  }
+  return entry.detail || ''
+}
+
+function showLogAmount(entry) {
+  return entry && (entry.kind === 'DAMAGE' || entry.kind === 'HEAL') && Number(entry.amount || 0) > 0
 }
 </script>
 
@@ -185,14 +240,9 @@ function actorName(actorId) {
             <span class="combat-log-round">R{{ entry.roundNo }}</span>
             <span class="combat-log-kind">{{ kindLabel(entry.kind) }}</span>
             <span class="combat-log-text">
-              <template v-if="entry.actorId">
-                <b>{{ actorName(entry.actorId) }}</b>
-                <template v-if="entry.targetId && entry.targetId !== entry.actorId">
-                  → <b>{{ actorName(entry.targetId) }}</b>
-                </template>
-              </template>
-              <span v-if="entry.amount" class="combat-log-amount">{{ entry.amount }}</span>
-              <span v-if="entry.detail" class="combat-log-detail">{{ entry.detail }}</span>
+              <b v-if="logActors(entry)">{{ logActors(entry) }}</b>
+              <span v-if="showLogAmount(entry)" class="combat-log-amount">{{ entry.amount }}</span>
+              <span v-if="logDescription(entry)" class="combat-log-detail">{{ logDescription(entry) }}</span>
             </span>
           </div>
         </div>
@@ -244,6 +294,15 @@ function actorName(actorId) {
         </NTag>
       </div>
 
+      <NInput
+        v-model:value="actionReason"
+        size="small"
+        maxlength="100"
+        :placeholder="t('play.combat.intentPlaceholder')"
+        :disabled="busy"
+        class="combat-intent-input"
+      />
+
       <div class="combat-action-row">
         <NButton
           type="primary"
@@ -279,18 +338,27 @@ function actorName(actorId) {
       </div>
 
       <div v-if="joinOpen" class="combat-join-form">
-        <NInput v-model:value="joinActorId" size="small" :placeholder="t('play.combat.joinActorPlaceholder')" :disabled="busy" />
+        <NSelect
+          v-model:value="joinActorId"
+          size="small"
+          filterable
+          :options="joinCandidateOptions"
+          :placeholder="t('play.combat.joinActorPlaceholder')"
+          :disabled="busy || !joinCandidateOptions.length"
+          class="combat-join-select"
+        />
         <NInput v-model:value="joinSide" size="small" :placeholder="t('play.combat.joinSidePlaceholder')" :disabled="busy" />
         <NButton
           size="small"
           type="primary"
-          :disabled="busy || !joinActorId.trim() || !joinSide.trim()"
+          :disabled="busy || !joinActorId || !String(joinActorId).trim() || !joinSide.trim()"
           @click="submitJoin"
         >
           {{ t('play.combat.joinSubmit') }}
         </NButton>
       </div>
-      <div v-if="joinOpen" class="hint combat-join-hint">{{ t('play.combat.joinHint') }}</div>
+      <div v-if="joinOpen && !joinCandidateOptions.length" class="hint combat-join-hint">{{ t('play.combat.joinNoCandidates') }}</div>
+      <div v-else-if="joinOpen" class="hint combat-join-hint">{{ t('play.combat.joinHint') }}</div>
     </div>
   </section>
 </template>

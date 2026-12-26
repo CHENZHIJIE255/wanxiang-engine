@@ -26,6 +26,20 @@ vi.mock('naive-ui', () => ({
       })
     }
   },
+  NSelect: {
+    props: {
+      value: { default: null },
+      options: { type: Array, default: () => [] }
+    },
+    emits: ['update:value'],
+    setup(props, { emit }) {
+      return () => h('select', {
+        class: 'select',
+        value: props.value,
+        onChange: e => emit('update:value', e.target.value)
+      }, (props.options || []).map(o => h('option', { value: o.value }, o.label)))
+    }
+  },
   NTag: { setup(_, { slots }) { return () => h('span', slots.default?.()) } },
   NAlert: { setup(_, { slots }) { return () => h('div', slots.default?.()) } }
 }))
@@ -59,10 +73,18 @@ const combat = {
     { actorId: 'c_enemy', name: '敌人', side: 'enemy', currentHp: 8, maxHp: 8, statusIds: [] }
   ],
   log: [
-    { roundNo: 1, kind: 'ACTION', actorId: 'c_hero', targetId: 'c_enemy', amount: 0, detail: 'basic_attack' },
+    {
+      roundNo: 1, kind: 'ACTION', actorId: 'c_hero', targetId: 'c_enemy', amount: 0, detail: 'basic_attack',
+      intent: { actionId: 'basic_attack', actionName: '基础攻击', targetIds: ['c_enemy'], reason: '压制' }
+    },
     { roundNo: 1, kind: 'DAMAGE', actorId: 'c_hero', targetId: 'c_enemy', amount: 4, detail: '' }
   ]
 }
+const candidates = [
+  { actorId: 'c_hero', name: '沈砚', player: true, onScene: true, inParty: false },
+  { actorId: 'c_enemy', name: '敌人', player: false, onScene: true, inParty: false },
+  { actorId: 'c_ally', name: '阿岚', player: false, onScene: true, inParty: true }
+]
 const legal = {
   actorId: 'c_hero',
   actions: [
@@ -73,7 +95,7 @@ const legal = {
 
 function mountPanel(props = {}) {
   return mount(PlayCombatPanel, {
-    props: { combat, legal, busy: false, error: '', canFinish: false, ...props },
+    props: { combat, legal, candidates, busy: false, error: '', canFinish: false, ...props },
     global: { plugins: [makeI18n()] }
   })
 }
@@ -86,15 +108,19 @@ describe('PlayCombatPanel', () => {
     expect(wrapper.text()).toContain('6 / 10')
     expect(wrapper.text()).toContain('R1')
     expect(wrapper.text()).toContain('伤害')
+    expect(wrapper.text()).toContain('基础攻击（压制）')
 
     const actionCards = wrapper.findAll('.combat-action-card')
     expect(actionCards.length).toBe(2)
     await actionCards[0].trigger('click')
     const targetChip = wrapper.find('.target-chip')
     expect(targetChip.text()).toContain('敌人')
+    await wrapper.find('.combat-intent-input').setValue('保护队友')
     const execute = wrapper.findAll('button').find(b => b.text().includes('执行行动'))
     await execute.trigger('click')
-    expect(wrapper.emitted('action')?.at(-1)).toEqual([{ actionId: 'basic_attack', targetIds: ['c_enemy'] }])
+    expect(wrapper.emitted('action')?.at(-1)).toEqual([{
+      actionId: 'basic_attack', targetIds: ['c_enemy'], reason: '保护队友'
+    }])
 
     await actionCards[1].trigger('click')
     expect(wrapper.find('.combat-target-row').exists()).toBe(false)
@@ -108,9 +134,10 @@ describe('PlayCombatPanel', () => {
 
     await buttons.find(b => b.text().includes('中途加入')).trigger('click')
     expect(wrapper.find('.combat-join-form').exists()).toBe(true)
-    const inputs = wrapper.findAll('.combat-join-form input')
-    await inputs[0].setValue('c_ally')
-    await inputs[1].setValue('ally')
+    const joinOptions = wrapper.findAll('.combat-join-form option')
+    expect(joinOptions.map(o => o.element.value)).toEqual(['c_ally'])
+    await wrapper.find('.combat-join-form select').setValue('c_ally')
+    await wrapper.find('.combat-join-form input').setValue('ally')
     await wrapper.findAll('button').find(b => b.text().includes('加入战斗')).trigger('click')
     expect(wrapper.emitted('join')?.at(-1)).toEqual([{ actorId: 'c_ally', side: 'ally' }])
 

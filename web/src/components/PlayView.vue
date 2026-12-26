@@ -101,9 +101,9 @@ async function handleCombatStart(proposal) {
   }
 }
 
-async function handleCombatAction({ actionId, targetIds }) {
+async function handleCombatAction({ actionId, targetIds, reason }) {
   try {
-    await submitCombatAction(actionId, targetIds)
+    await submitCombatAction(actionId, targetIds, reason)
   } catch (e) {
     message.error(t('play.combat.actionFailed', { msg: e.message }))
   }
@@ -220,6 +220,7 @@ async function handleSaveLoaded(payload) {
         v-else
         :combat="combatState"
         :legal="combatLegal"
+        :candidates="combatCandidates"
         :busy="combatBusy"
         :error="combatError"
         :can-finish="combatCanFinish"

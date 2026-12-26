@@ -70,9 +70,10 @@ describe('usePlayCombat', () => {
     const combat = usePlayCombat()
     await combat.load()
     expect(combat.actorId.value).toBe('c_hero')
-    await combat.submitAction('basic_attack', ['c_enemy'])
+    await combat.submitAction('basic_attack', ['c_enemy'], '压制敌人')
     expect(postJson).toHaveBeenCalledWith('/api/combat/action', {
-      actorId: 'c_hero', actionId: 'basic_attack', targetIds: ['c_enemy'], expectedRevision: 2
+      actorId: 'c_hero', actionId: 'basic_attack', targetIds: ['c_enemy'],
+      reason: '压制敌人', expectedRevision: 2
     })
     expect(combat.combat.value.revision).toBe(3)
     expect(combat.actorId.value).toBe('c_enemy')
