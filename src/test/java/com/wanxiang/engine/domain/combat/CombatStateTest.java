@@ -1,0 +1,49 @@
+package com.wanxiang.engine.domain.combat;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class CombatStateTest {
+
+    private CombatState state() {
+        return new CombatState("enc_1", 1, List.of("c_hero", "c_enemy"), 0,
+                List.of(
+                        new CombatantState("c_hero", "沈砚", "ally", 10, 10, List.of()),
+                        new CombatantState("c_enemy", "敌人", "enemy", 8, 8, List.of())),
+                0);
+    }
+
+    @Test
+    void damageAndHealClampAndDoNotAutoApplyDeath() {
+        CombatState afterDamage = state().damage("c_enemy", 20);
+        assertEquals(0, afterDamage.combatant("c_enemy").orElseThrow().currentHp());
+        assertTrue(afterDamage.combatant("c_enemy").orElseThrow().statusIds().isEmpty(),
+                "HP 归零不自动等于死亡/添加状态");
+
+        CombatState healed = afterDamage.heal("c_enemy", 5).heal("c_enemy", 99);
+        assertEquals(8, healed.combatant("c_enemy").orElseThrow().currentHp());
+        assertThrows(IllegalArgumentException.class, () -> state().damage("missing", 1));
+        assertThrows(IllegalArgumentException.class, () -> state().damage("c_hero", -1));
+    }
+
+    @Test
+    void statusesAreUniqueAndRemovable() {
+        CombatState withStatus = state().addStatus("c_hero", "prone").addStatus("c_hero", "prone");
+        assertEquals(List.of("prone"), withStatus.combatant("c_hero").orElseThrow().statusIds());
+        assertTrue(withStatus.removeStatus("c_hero", "prone").combatant("c_hero").orElseThrow().statusIds().isEmpty());
+    }
+
+    @Test
+    void advanceTurnWrapsAndIncrementsRound() {
+        CombatState first = state().advanceTurn();
+        assertEquals(1, first.activeTurnIndex());
+        assertEquals(1, first.roundNo());
+        CombatState wrapped = first.advanceTurn();
+        assertEquals(0, wrapped.activeTurnIndex());
+        assertEquals(2, wrapped.roundNo());
+        assertEquals(1, new CombatState("enc_2", 1, List.of(), 0, List.of(), 0).advanceTurn().roundNo());
+    }
+}

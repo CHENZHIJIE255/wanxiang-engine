@@ -26,6 +26,24 @@ public record CombatantState(
         statusIds = copyStrings(statusIds);
     }
 
+    public CombatantState withCurrentHp(int hp) {
+        return new CombatantState(actorId, name, side, hp, maxHp, statusIds);
+    }
+
+    public CombatantState addStatus(String statusId) {
+        if (statusId == null || statusId.isBlank() || statusIds.contains(statusId.trim())) return this;
+        List<String> next = new ArrayList<>(statusIds);
+        next.add(statusId.trim());
+        return new CombatantState(actorId, name, side, currentHp, maxHp, next);
+    }
+
+    public CombatantState removeStatus(String statusId) {
+        if (statusId == null || statusId.isBlank() || !statusIds.contains(statusId.trim())) return this;
+        List<String> next = new ArrayList<>(statusIds);
+        next.remove(statusId.trim());
+        return new CombatantState(actorId, name, side, currentHp, maxHp, next);
+    }
+
     public Map<String, Object> toMap() {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("actorId", actorId);

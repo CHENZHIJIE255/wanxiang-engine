@@ -5,6 +5,7 @@ import com.wanxiang.engine.domain.chat.ChatRole;
 import com.wanxiang.engine.domain.chat.ChatState;
 import com.wanxiang.engine.domain.combat.CombatState;
 import com.wanxiang.engine.domain.combat.CombatantState;
+import com.wanxiang.engine.domain.rules.CheckResult;
 import com.wanxiang.engine.domain.state.GameMode;
 import com.wanxiang.engine.domain.state.GameSessionState;
 import com.wanxiang.engine.domain.state.SaveState;
@@ -170,6 +171,31 @@ public final class SaveStateData {
     public void chatState(ChatState state) {
         if (state == null) mutableRaw().remove("chatState");
         else mutableRaw().put("chatState", state.toMap());
+    }
+
+    /** 最近检定日志；随存档/快照回滚，读路径跳过损坏条目。 */
+    public List<CheckResult> checkLog() {
+        Object rawLog = raw().get("checkLog");
+        if (!(rawLog instanceof List<?> list)) return new ArrayList<>();
+        List<CheckResult> out = new ArrayList<>();
+        for (Object item : list) {
+            if (!(item instanceof Map<?, ?> map)) continue;
+            try {
+                CheckResult result = CheckResult.fromMap(map);
+                if (result != null) out.add(result);
+            } catch (Exception e) {
+                log.warn("忽略损坏的检定日志条目：{}", e.getMessage());
+            }
+        }
+        return out;
+    }
+
+    public void checkLog(List<CheckResult> results) {
+        List<Map<String, Object>> stored = new ArrayList<>();
+        if (results != null) {
+            for (CheckResult result : results) if (result != null) stored.add(result.toMap());
+        }
+        mutableRaw().put("checkLog", stored);
     }
 
     private static GameMode parseGameMode(Object value) {
@@ -661,7 +687,7 @@ public final class SaveStateData {
         Map<String, Object> data = mutableRaw();
         for (String key : List.of(
                 "gameMode", "modeEpoch", "activeEncounterId", "activeChatId",
-                "combatState", "chatState",
+                "combatState", "chatState", "checkLog",
                 "scheduledEvents", "scheduledNotices",
                 "ending", "lastScene", "lastNarration", "lastOptions", "recentTurns", "location",
                 "npcStatus", "anchorNotices", "facts", "threatProgress", "threatNotices", "summary",

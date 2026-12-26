@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /** 战斗遭遇状态；内部 roundNo 独立于外层 turnNo，整场结束才提交外层故事回合。 */
 public record CombatState(
@@ -27,6 +28,65 @@ public record CombatState(
         }
         combatants = combatants == null ? List.of() : List.copyOf(combatants);
         if (elapsedMinutes < 0) throw new IllegalArgumentException("elapsedMinutes cannot be negative");
+    }
+
+    public Optional<CombatantState> combatant(String actorId) {
+        if (actorId == null || actorId.isBlank()) return Optional.empty();
+        return combatants.stream().filter(c -> c != null && actorId.trim().equals(c.actorId())).findFirst();
+    }
+
+    /** 替换同 actorId 战斗者，不存在则追加。 */
+    public CombatState withCombatant(CombatantState updated) {
+        if (updated == null) throw new IllegalArgumentException("Combatant state is required");
+        List<CombatantState> next = new ArrayList<>();
+        boolean replaced = false;
+        for (CombatantState c : combatants) {
+            if (c != null && updated.actorId().equals(c.actorId())) {
+                next.add(updated);
+                replaced = true;
+            } else if (c != null) {
+                next.add(c);
+            }
+        }
+        if (!replaced) next.add(updated);
+        return new CombatState(encounterId, roundNo, turnOrder, activeTurnIndex, next, elapsedMinutes);
+    }
+
+    /** 扣减 HP，最低到 0；不会自动添加死亡状态。 */
+    public CombatState damage(String actorId, int amount) {
+        if (amount < 0) throw new IllegalArgumentException("Damage amount cannot be negative");
+        CombatantState current = combatant(actorId)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown combatant: " + actorId));
+        return withCombatant(current.withCurrentHp(Math.max(0, current.currentHp() - amount)));
+    }
+
+    public CombatState heal(String actorId, int amount) {
+        if (amount < 0) throw new IllegalArgumentException("Heal amount cannot be negative");
+        CombatantState current = combatant(actorId)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown combatant: " + actorId));
+        return withCombatant(current.withCurrentHp(Math.min(current.maxHp(), current.currentHp() + amount)));
+    }
+
+    public CombatState addStatus(String actorId, String statusId) {
+        CombatantState current = combatant(actorId)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown combatant: " + actorId));
+        return withCombatant(current.addStatus(statusId));
+    }
+
+    public CombatState removeStatus(String actorId, String statusId) {
+        CombatantState current = combatant(actorId)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown combatant: " + actorId));
+        return withCombatant(current.removeStatus(statusId));
+    }
+
+    /** 推进到 turnOrder 下一人；轮完一圈时 roundNo + 1 并回到 0。 */
+    public CombatState advanceTurn() {
+        if (turnOrder.isEmpty()) return this;
+        int next = activeTurnIndex + 1;
+        if (next >= turnOrder.size()) {
+            return new CombatState(encounterId, roundNo + 1, turnOrder, 0, combatants, elapsedMinutes);
+        }
+        return new CombatState(encounterId, roundNo, turnOrder, next, combatants, elapsedMinutes);
     }
 
     public Map<String, Object> toMap() {
