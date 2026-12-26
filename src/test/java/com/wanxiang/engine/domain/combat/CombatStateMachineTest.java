@@ -72,6 +72,20 @@ class CombatStateMachineTest {
     }
 
     @Test
+    void advanceTurnSkipsInactiveCombatants() {
+        CombatState state = new CombatState("enc_1", 1, List.of("c_hero", "c_down", "c_enemy"), 0,
+                List.of(
+                        new CombatantState("c_hero", "沈砚", "ally", 10, 10, List.of()),
+                        new CombatantState("c_down", "倒地者", "ally", 0, 10, List.of()),
+                        new CombatantState("c_enemy", "敌人", "enemy", 8, 8, List.of())),
+                0, 0L, List.of());
+        CombatState next = CombatStateMachine.apply(state, new AdvanceTurnCommand());
+        assertEquals(2, next.activeTurnIndex(), "应跳过 HP 0 的队友");
+        assertEquals(1, next.roundNo());
+        assertEquals("c_enemy", next.turnOrder().get(next.activeTurnIndex()));
+    }
+
+    @Test
     void invalidCommandsDoNotChangeState() {
         CombatState base = state();
         assertThrows(IllegalArgumentException.class,

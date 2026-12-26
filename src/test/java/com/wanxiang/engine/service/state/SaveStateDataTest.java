@@ -5,6 +5,7 @@ import com.wanxiang.engine.domain.chat.ChatRole;
 import com.wanxiang.engine.domain.chat.ChatState;
 import com.wanxiang.engine.domain.combat.CombatState;
 import com.wanxiang.engine.domain.combat.CombatantState;
+import com.wanxiang.engine.domain.combat.StatBlock;
 import com.wanxiang.engine.domain.state.GameMode;
 import com.wanxiang.engine.domain.state.GameSessionState;
 import com.wanxiang.engine.domain.state.SaveState;
@@ -352,7 +353,8 @@ class SaveStateDataTest {
         CombatState combat = new CombatState(
                 "enc_1", 2, List.of("c_hero", "c_enemy"), 1,
                 List.of(
-                        new CombatantState("c_hero", "沈砚", "ally", 7, 10, List.of("wounded")),
+                        new CombatantState("c_hero", "沈砚", "ally", 7, 10, List.of("wounded"),
+                                new StatBlock(Map.of("magical", 5))),
                         new CombatantState("c_enemy", "敌人", "enemy", 0, 8, List.of())),
                 15, 3L, List.of());
         data.combatState(combat);

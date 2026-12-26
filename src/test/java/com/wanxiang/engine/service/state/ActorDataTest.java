@@ -1,6 +1,7 @@
 package com.wanxiang.engine.service.state;
 
 import com.wanxiang.engine.domain.actor.Actor;
+import com.wanxiang.engine.domain.actor.ActorCombatProfile;
 import com.wanxiang.engine.domain.shared.ActorKind;
 import org.junit.jupiter.api.Test;
 
@@ -145,6 +146,29 @@ class ActorDataTest {
         // 读取副本仍不可修改存档
         view.aliases().add("Temp");
         assertEquals(List.of("Nick", "Alias 2"), view.aliases());
+    }
+
+    @Test
+    void combatProfileDefaultsFromStatsAndPersistsLongTermState() {
+        Actor actor = Actor.builder().id("c_1").name("One").kind(ActorKind.INDIVIDUAL)
+                .data(new LinkedHashMap<>(Map.of("stats", Map.of("hp", 80)))).build();
+        ActorData data = ActorData.of(actor);
+        ActorCombatProfile initial = data.combatProfile();
+        assertEquals(80, initial.currentHp());
+        assertEquals(80, initial.maxHp());
+
+        data.combatProfile(new ActorCombatProfile(30, 80, List.of("wounded")));
+        assertEquals("combatProfile", actor.getData().containsKey("combatProfile") ? "combatProfile" : "");
+        ActorData reloaded = ActorData.of(actor);
+        assertEquals(30, reloaded.combatProfile().currentHp());
+        assertEquals(80, reloaded.combatProfile().maxHp());
+        assertEquals(List.of("wounded"), reloaded.combatProfile().statusIds());
+
+        Actor noStats = Actor.builder().id("c_2").name("Two").kind(ActorKind.INDIVIDUAL).build();
+        assertEquals(100, ActorData.of(noStats).combatProfile().maxHp());
+
+        actor.getData().put("combatProfile", Map.of("maxHp", 0));
+        assertEquals(80, ActorData.of(actor).combatProfile().maxHp(), "损坏 profile 回退到 stats.hp");
     }
 
     @Test

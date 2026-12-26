@@ -1,6 +1,8 @@
 package com.wanxiang.engine.service.state;
 
 import com.wanxiang.engine.domain.actor.Actor;
+import com.wanxiang.engine.domain.actor.ActorCombatProfile;
+import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -12,6 +14,7 @@ import java.util.Map;
  * - 收口 publicName / known / transient / aliases / regionId / parentId / remote 等常用 key；
  * - 读取返回标量默认值或副本，避免外部直接操作原始 Map。
  */
+@Slf4j
 public final class ActorData {
 
     private final Actor actor;
@@ -170,6 +173,24 @@ public final class ActorData {
 
     public Map<String, Object> stats() {
         return map(raw().get("stats"));
+    }
+
+    /** 长期战斗状态；首次使用时从角色卡 stats.hp 推导满 HP。 */
+    public ActorCombatProfile combatProfile() {
+        Object stored = raw().get("combatProfile");
+        if (stored instanceof Map<?, ?> m) {
+            try {
+                return ActorCombatProfile.fromMap(m);
+            } catch (Exception e) {
+                log.warn("忽略损坏的 combatProfile，按 stats 重新初始化：{}", e.getMessage());
+            }
+        }
+        return ActorCombatProfile.fromStats(stats());
+    }
+
+    public void combatProfile(ActorCombatProfile profile) {
+        if (profile == null) mutableRaw().remove("combatProfile");
+        else mutableRaw().put("combatProfile", profile.toMap());
     }
 
     public String persona() {

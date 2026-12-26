@@ -1,11 +1,13 @@
 package com.wanxiang.engine.service.combat;
 
+import com.wanxiang.engine.domain.actor.ActorCombatProfile;
 import com.wanxiang.engine.domain.combat.CombatActionRequest;
 import com.wanxiang.engine.domain.combat.CombatCommand;
 import com.wanxiang.engine.domain.combat.CombatEndEvaluator;
 import com.wanxiang.engine.domain.combat.CombatOutcome;
 import com.wanxiang.engine.domain.combat.CombatState;
 import com.wanxiang.engine.domain.combat.CombatStateMachine;
+import com.wanxiang.engine.domain.combat.CombatantState;
 import com.wanxiang.engine.domain.rules.CheckResult;
 import com.wanxiang.engine.domain.state.GameMode;
 import com.wanxiang.engine.domain.state.GameSessionState;
@@ -13,7 +15,9 @@ import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.rules.CheckLogStore;
 import com.wanxiang.engine.service.session.CommitMeta;
 import com.wanxiang.engine.service.session.StateCommitService;
+import com.wanxiang.engine.service.state.ActorData;
 import com.wanxiang.engine.service.state.SaveStateData;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.service.turn.TurnPipeline;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +32,7 @@ public class CombatCommitService {
     private final StateCommitService stateCommitService;
     private final CombatActionResolver actionResolver;
     private final CheckLogStore checkLogStore;
+    private final ActorStore actorStore;
 
     /** 执行一条战斗内部指令并提交新 CombatState；不推进外层 turnNo。 */
     public CombatState execute(CombatCommand command, long expectedRevision) {
@@ -78,6 +83,14 @@ public class CombatCommitService {
             CombatState existing = requireCombatState(data, current, m.expectedRevision());
             CombatOutcome outcome = CombatEndEvaluator.outcomeIfEnded(existing)
                     .orElseThrow(() -> new IllegalStateException("Combat has not ended yet"));
+            for (CombatantState combatant : existing.combatants()) {
+                if (combatant == null) continue;
+                actorStore.findById(combatant.actorId()).ifPresent(actor -> {
+                    ActorData.of(actor).combatProfile(new ActorCombatProfile(
+                            combatant.currentHp(), combatant.maxHp(), combatant.statusIds()));
+                    actorStore.save(actor);
+                });
+            }
             data.combatState(null);
             data.gameSession(current.finishCombat());
             data.turnNo(data.turnNo() + 1);

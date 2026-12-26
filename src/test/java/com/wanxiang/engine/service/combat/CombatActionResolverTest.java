@@ -143,7 +143,8 @@ class CombatActionResolverTest {
         assertEquals(0, resolution.state().combatant("c_enemy").orElseThrow().currentHp());
         assertTrue(resolution.state().log().stream()
                 .anyMatch(e -> e.kind() == CombatLogKind.DAMAGE && e.amount() == 15));
-        assertEquals(1, resolution.state().activeTurnIndex());
+        assertEquals(0, resolution.state().activeTurnIndex(), "应跳过倒地的敌人回到唯一活跃者");
+        assertEquals(2, resolution.state().roundNo());
 
         CombatState lowHp = new CombatState("enc_1", 1, List.of("c_hero", "c_enemy"), 0,
                 List.of(

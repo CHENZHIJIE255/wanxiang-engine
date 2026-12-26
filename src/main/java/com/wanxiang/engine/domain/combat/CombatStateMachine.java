@@ -86,10 +86,29 @@ public final class CombatStateMachine {
 
     private static CombatState advanceTurn(CombatState state) {
         if (state.turnOrder().isEmpty()) return state;
-        CombatState next = state.advanceTurn();
-        CombatLogEntry entry = new CombatLogEntry(next.roundNo(), CombatLogKind.TURN_ADVANCE, "", "",
-                0, "activeTurnIndex=" + next.activeTurnIndex());
-        return next.appendLog(entry);
+        boolean anyActive = state.combatants().stream().anyMatch(CombatEndEvaluator::isActive);
+        if (!anyActive) return state;
+        int size = state.turnOrder().size();
+        int nextIndex = state.activeTurnIndex();
+        int rounds = 0;
+        for (int i = 0; i < size; i++) {
+            nextIndex++;
+            if (nextIndex >= size) {
+                nextIndex = 0;
+                rounds++;
+            }
+            String actorId = state.turnOrder().get(nextIndex);
+            boolean active = state.combatant(actorId).map(CombatEndEvaluator::isActive).orElse(false);
+            if (!active) continue;
+            int nextRound = state.roundNo() + rounds;
+            CombatState next = new CombatState(
+                    state.encounterId(), nextRound, state.turnOrder(), nextIndex,
+                    state.combatants(), state.elapsedMinutes(), state.revision(), state.log());
+            CombatLogEntry entry = new CombatLogEntry(nextRound, CombatLogKind.TURN_ADVANCE, "", "",
+                    0, "activeTurnIndex=" + nextIndex);
+            return next.appendLog(entry);
+        }
+        return state;
     }
 
     private static String requireTarget(CombatState state, String targetId) {

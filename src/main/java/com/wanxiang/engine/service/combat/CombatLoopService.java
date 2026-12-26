@@ -1,0 +1,108 @@
+package com.wanxiang.engine.service.combat;
+
+import com.wanxiang.engine.domain.actor.Actor;
+import com.wanxiang.engine.domain.actor.ActorCombatProfile;
+import com.wanxiang.engine.domain.combat.CombatActionRequest;
+import com.wanxiang.engine.domain.combat.CombatEndEvaluator;
+import com.wanxiang.engine.domain.combat.CombatOutcome;
+import com.wanxiang.engine.domain.combat.CombatState;
+import com.wanxiang.engine.domain.combat.CombatantSetup;
+import com.wanxiang.engine.domain.combat.CombatantState;
+import com.wanxiang.engine.domain.combat.StatBlock;
+import com.wanxiang.engine.domain.shared.ActorKind;
+import com.wanxiang.engine.service.IdGen;
+import com.wanxiang.engine.service.session.GameSessionService;
+import com.wanxiang.engine.service.state.ActorData;
+import com.wanxiang.engine.service.store.ActorStore;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** 战斗循环门面：从角色长期状态创建 encounter，提交行动，结束并写回 HP/状态。 */
+@Service
+@RequiredArgsConstructor
+public class CombatLoopService {
+
+    private final ActorStore actorStore;
+    private final GameSessionService gameSessionService;
+    private final CombatCommitService combatCommitService;
+    private final IdGen idGen;
+
+    public CombatState startCombat(List<CombatantSetup> setups) {
+        if (setups == null || setups.size() < 2) {
+            throw new IllegalArgumentException("At least two combatants are required");
+        }
+        Set<String> seenActors = new LinkedHashSet<>();
+        Set<String> sides = new LinkedHashSet<>();
+        List<String> turnOrder = new ArrayList<>();
+        List<CombatantState> combatants = new ArrayList<>();
+        for (CombatantSetup setup : setups) {
+            if (setup == null) throw new IllegalArgumentException("Combatant setup is required");
+            if (!seenActors.add(setup.actorId())) {
+                throw new IllegalArgumentException("Duplicate combatant: " + setup.actorId());
+            }
+            Actor actor = actorStore.findById(setup.actorId())
+                    .orElseThrow(() -> new IllegalArgumentException("Unknown combatant actor: " + setup.actorId()));
+            if (actor.getKind() != null && actor.getKind() != ActorKind.INDIVIDUAL) {
+                throw new IllegalArgumentException("Combatant must be an individual actor: " + setup.actorId());
+            }
+            ActorData data = ActorData.of(actor);
+            ActorCombatProfile profile = data.combatProfile();
+            CombatantState combatant = new CombatantState(
+                    actor.getId(),
+                    actor.getName(),
+                    setup.side(),
+                    profile.currentHp(),
+                    profile.maxHp(),
+                    profile.statusIds(),
+                    toStatBlock(data.stats()));
+            if (!CombatEndEvaluator.isActive(combatant)) {
+                throw new IllegalStateException("Combatant cannot enter combat in current state: " + actor.getId());
+            }
+            sides.add(setup.side());
+            turnOrder.add(actor.getId());
+            combatants.add(combatant);
+        }
+        if (sides.size() < 2) {
+            throw new IllegalArgumentException("At least two sides are required");
+        }
+        CombatState state = new CombatState(
+                idGen.next("enc"), 1, turnOrder, 0, combatants, 0, 0L, List.of());
+        gameSessionService.startCombat(state);
+        return state;
+    }
+
+    public CombatState submitAction(CombatActionRequest request, long expectedRevision) {
+        return combatCommitService.submitAction(request, expectedRevision);
+    }
+
+    public CombatOutcome finishCombat(long expectedRevision) {
+        return combatCommitService.finishCombat(expectedRevision);
+    }
+
+    private static StatBlock toStatBlock(Map<String, Object> rawStats) {
+        if (rawStats == null || rawStats.isEmpty()) return StatBlock.empty();
+        Map<String, Integer> values = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> entry : rawStats.entrySet()) {
+            if (entry.getKey() == null || entry.getKey().isBlank() || entry.getValue() == null) continue;
+            int value;
+            if (entry.getValue() instanceof Number n) {
+                value = n.intValue();
+            } else {
+                try {
+                    value = Integer.parseInt(String.valueOf(entry.getValue()).trim());
+                } catch (NumberFormatException ignored) {
+                    continue;
+                }
+            }
+            values.put(entry.getKey(), value);
+        }
+        return new StatBlock(values);
+    }
+}

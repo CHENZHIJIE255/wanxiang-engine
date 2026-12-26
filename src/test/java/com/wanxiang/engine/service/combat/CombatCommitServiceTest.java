@@ -1,13 +1,15 @@
 package com.wanxiang.engine.service.combat;
 
+import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.domain.combat.CombatActionRequest;
 import com.wanxiang.engine.domain.combat.CombatLogKind;
 import com.wanxiang.engine.domain.combat.CombatOutcome;
-import com.wanxiang.engine.domain.state.GameMode;
 import com.wanxiang.engine.domain.combat.CombatState;
 import com.wanxiang.engine.domain.combat.CombatantState;
 import com.wanxiang.engine.domain.combat.DamageCommand;
 import com.wanxiang.engine.domain.combat.JoinCombatCommand;
+import com.wanxiang.engine.domain.shared.ActorKind;
+import com.wanxiang.engine.domain.state.GameMode;
 import com.wanxiang.engine.domain.state.GameSessionState;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.coordination.ApplicationCoordinator;
@@ -18,8 +20,10 @@ import com.wanxiang.engine.service.rules.FormulaEvaluator;
 import com.wanxiang.engine.service.rules.FunctionRegistry;
 import com.wanxiang.engine.service.rules.RuleFormulaCompiler;
 import com.wanxiang.engine.service.session.StateCommitService;
+import com.wanxiang.engine.service.state.ActorData;
 import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.state.SaveStateSchema;
+import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.service.turn.TurnPipeline;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,6 +45,8 @@ import static org.mockito.Mockito.when;
 class CombatCommitServiceTest {
 
     private SaveState state;
+    private Actor heroActor;
+    private Actor enemyActor;
     private CombatCommitService service;
 
     @BeforeEach
@@ -79,7 +85,20 @@ class CombatCommitServiceTest {
         CombatActionResolver resolver = new CombatActionResolver(
                 new CombatActionCatalog(), new CheckService(roller), evaluator,
                 new CombatFormulaContextFactory(), new RuleFormulaCompiler());
-        service = new CombatCommitService(store, new StateCommitService(store, coordinator), resolver, new CheckLogStore());
+        heroActor = Actor.builder().id("c_hero").name("沈砚").kind(ActorKind.INDIVIDUAL)
+                .data(new LinkedHashMap<>(Map.of("stats", Map.of("hp", 10, "magical", 6)))).build();
+        enemyActor = Actor.builder().id("c_enemy").name("敌人").kind(ActorKind.INDIVIDUAL)
+                .data(new LinkedHashMap<>(Map.of("stats", Map.of("hp", 8)))).build();
+        ActorStore actorStore = mock(ActorStore.class);
+        when(actorStore.findById(any(String.class))).thenAnswer(inv -> {
+            String id = inv.getArgument(0);
+            if ("c_hero".equals(id)) return Optional.of(heroActor);
+            if ("c_enemy".equals(id)) return Optional.of(enemyActor);
+            return Optional.empty();
+        });
+        when(actorStore.save(any(Actor.class))).thenAnswer(inv -> inv.getArgument(0));
+        service = new CombatCommitService(store, new StateCommitService(store, coordinator),
+                resolver, new CheckLogStore(), actorStore);
     }
 
     @Test
@@ -146,5 +165,7 @@ class CombatCommitServiceTest {
         assertEquals(GameMode.STORY, SaveStateData.of(state).gameMode());
         assertEquals(2L, SaveStateData.of(state).gameSession().modeEpoch());
         assertNull(SaveStateData.of(state).combatState());
+        assertEquals(10, ActorData.of(heroActor).combatProfile().currentHp(), "战后保留角色 HP");
+        assertEquals(0, ActorData.of(enemyActor).combatProfile().currentHp(), "败者 HP 0 写回长期状态但不自动死亡");
     }
 }
