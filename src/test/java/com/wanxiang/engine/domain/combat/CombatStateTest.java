@@ -64,6 +64,20 @@ class CombatStateTest {
     }
 
     @Test
+    void logVitalsRoundTripThroughStateCodec() {
+        CombatState state = state().appendLog(new CombatLogEntry(1, CombatLogKind.HEAL, "c_hero", "c_enemy", 3, "",
+                new CombatVitals(2, 10, List.of("focused")), new CombatVitals(2, 8)));
+        CombatState restored = CombatState.fromMap(state.toMap());
+        assertNotNull(restored);
+        CombatLogEntry log = restored.log().get(0);
+        assertEquals(2, log.actorVitals().currentHp());
+        assertEquals(10, log.actorVitals().maxHp());
+        assertEquals(List.of("focused"), log.actorVitals().statusIds());
+        assertEquals(2, log.targetVitals().currentHp());
+        assertEquals(8, log.targetVitals().maxHp());
+    }
+
+    @Test
     void transitionsPreserveRevisionUntilExplicitCommitRevision() {
         CombatState base = state().withRevision(4);
         assertEquals(4, base.damage("c_enemy", 1).revision());

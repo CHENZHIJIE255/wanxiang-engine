@@ -1,6 +1,9 @@
 package com.wanxiang.engine.domain.combat;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -11,8 +14,15 @@ public record CombatLogEntry(
         String actorId,
         String targetId,
         int amount,
-        String detail
+        String detail,
+        CombatVitals actorVitals,
+        CombatVitals targetVitals
 ) {
+    public CombatLogEntry(int roundNo, CombatLogKind kind, String actorId, String targetId,
+                          int amount, String detail) {
+        this(roundNo, kind, actorId, targetId, amount, detail, null, null);
+    }
+
     public CombatLogEntry {
         if (roundNo < 0) throw new IllegalArgumentException("roundNo cannot be negative");
         if (kind == null) throw new IllegalArgumentException("Combat log kind is required");
@@ -29,6 +39,8 @@ public record CombatLogEntry(
         out.put("targetId", targetId);
         out.put("amount", amount);
         out.put("detail", detail);
+        if (actorVitals != null) out.put("actorVitals", vitalsToMap(actorVitals));
+        if (targetVitals != null) out.put("targetVitals", vitalsToMap(targetVitals));
         return out;
     }
 
@@ -40,8 +52,31 @@ public record CombatLogEntry(
                 asString(map.get("actorId")),
                 asString(map.get("targetId")),
                 asInt(map.get("amount")),
-                asString(map.get("detail"))
+                asString(map.get("detail")),
+                vitalsFromMap(map.get("actorVitals")),
+                vitalsFromMap(map.get("targetVitals"))
         );
+    }
+
+    private static Map<String, Object> vitalsToMap(CombatVitals vitals) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("currentHp", vitals.currentHp());
+        m.put("maxHp", vitals.maxHp());
+        m.put("statusIds", new ArrayList<>(vitals.statusIds()));
+        return m;
+    }
+
+    private static CombatVitals vitalsFromMap(Object raw) {
+        if (!(raw instanceof Map<?, ?> m)) return null;
+        List<String> statuses = new ArrayList<>();
+        if (m.get("statusIds") instanceof Collection<?> c) {
+            for (Object item : c) if (item != null) statuses.add(String.valueOf(item));
+        }
+        try {
+            return new CombatVitals(asInt(m.get("currentHp")), asInt(m.get("maxHp")), statuses);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     private static CombatLogKind asKind(Object value) {

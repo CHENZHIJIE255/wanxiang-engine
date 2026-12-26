@@ -26,9 +26,12 @@ public final class CombatStateMachine {
         String targetId = requireTarget(state, command.targetId());
         String actorId = sourceActor(state, command.actorId());
         CombatantState before = state.combatant(targetId).orElseThrow();
+        CombatVitals actorVitals = CombatVitals.of(state.combatant(actorId).orElse(null));
+        CombatVitals targetVitals = CombatVitals.of(before);
         CombatState next = state.damage(targetId, command.amount());
         int applied = before.currentHp() - next.combatant(targetId).orElseThrow().currentHp();
-        CombatLogEntry entry = new CombatLogEntry(state.roundNo(), CombatLogKind.DAMAGE, actorId, targetId, applied, "");
+        CombatLogEntry entry = new CombatLogEntry(state.roundNo(), CombatLogKind.DAMAGE, actorId, targetId,
+                applied, "", actorVitals, targetVitals);
         return next.appendLog(entry);
     }
 
@@ -37,9 +40,12 @@ public final class CombatStateMachine {
         String targetId = requireTarget(state, command.targetId());
         String actorId = sourceActor(state, command.actorId());
         CombatantState before = state.combatant(targetId).orElseThrow();
+        CombatVitals actorVitals = CombatVitals.of(state.combatant(actorId).orElse(null));
+        CombatVitals targetVitals = CombatVitals.of(before);
         CombatState next = state.heal(targetId, command.amount());
         int applied = next.combatant(targetId).orElseThrow().currentHp() - before.currentHp();
-        CombatLogEntry entry = new CombatLogEntry(state.roundNo(), CombatLogKind.HEAL, actorId, targetId, applied, "");
+        CombatLogEntry entry = new CombatLogEntry(state.roundNo(), CombatLogKind.HEAL, actorId, targetId,
+                applied, "", actorVitals, targetVitals);
         return next.appendLog(entry);
     }
 
@@ -49,8 +55,11 @@ public final class CombatStateMachine {
         String statusId = requireStatus(command.statusId());
         CombatantState before = state.combatant(targetId).orElseThrow();
         if (before.statusIds().contains(statusId)) return state;
+        CombatVitals actorVitals = CombatVitals.of(state.combatant(actorId).orElse(null));
+        CombatVitals targetVitals = CombatVitals.of(before);
         CombatState next = state.addStatus(targetId, statusId);
-        CombatLogEntry entry = new CombatLogEntry(state.roundNo(), CombatLogKind.STATUS_ADD, actorId, targetId, 0, statusId);
+        CombatLogEntry entry = new CombatLogEntry(state.roundNo(), CombatLogKind.STATUS_ADD, actorId, targetId,
+                0, statusId, actorVitals, targetVitals);
         return next.appendLog(entry);
     }
 
@@ -60,8 +69,11 @@ public final class CombatStateMachine {
         String statusId = requireStatus(command.statusId());
         CombatantState before = state.combatant(targetId).orElseThrow();
         if (!before.statusIds().contains(statusId)) return state;
+        CombatVitals actorVitals = CombatVitals.of(state.combatant(actorId).orElse(null));
+        CombatVitals targetVitals = CombatVitals.of(before);
         CombatState next = state.removeStatus(targetId, statusId);
-        CombatLogEntry entry = new CombatLogEntry(state.roundNo(), CombatLogKind.STATUS_REMOVE, actorId, targetId, 0, statusId);
+        CombatLogEntry entry = new CombatLogEntry(state.roundNo(), CombatLogKind.STATUS_REMOVE, actorId, targetId,
+                0, statusId, actorVitals, targetVitals);
         return next.appendLog(entry);
     }
 
@@ -80,7 +92,7 @@ public final class CombatStateMachine {
                 state.encounterId(), state.roundNo(), order, state.activeTurnIndex(),
                 combatants, state.elapsedMinutes(), state.revision(), state.log());
         CombatLogEntry entry = new CombatLogEntry(state.roundNo(), CombatLogKind.JOIN, joiner.actorId(), "", 0,
-                "side=" + joiner.side());
+                "side=" + joiner.side(), CombatVitals.of(joiner), null);
         return next.appendLog(entry);
     }
 

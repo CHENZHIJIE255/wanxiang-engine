@@ -106,6 +106,16 @@ public class MemoryMetadataService {
         return actorId == null || actorId.isBlank() ? "" : "," + actorId.trim() + ",";
     }
 
+    /** 把相关角色 id 集合编码为 subjectIds 字段格式（`,` 包围逗号分隔，与 subjectToken 匹配）。 */
+    public static String serializeSubjectIds(java.util.Collection<String> subjectIds) {
+        if (subjectIds == null || subjectIds.isEmpty()) return "";
+        java.util.LinkedHashSet<String> ids = new java.util.LinkedHashSet<>();
+        for (String id : subjectIds) {
+            if (id != null && !id.isBlank()) ids.add(id.trim());
+        }
+        return serialize(ids);
+    }
+
     private void addExplicitSubjects(Set<String> ids, String ownerActorId, JsonNode raw) {
         if (raw == null || raw.isNull()) return;
         if (raw.isArray()) {

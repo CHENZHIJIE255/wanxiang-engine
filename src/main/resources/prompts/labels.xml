@@ -941,5 +941,24 @@
     <text id="combat.004"><![CDATA[、]]></text>
     <text id="combat.005"><![CDATA[战斗结束]]></text>
     <text id="combat.006"><![CDATA[战斗结算]]></text>
+    <text id="combat.007"><![CDATA[胜利]]></text>
+    <text id="combat.008"><![CDATA[失利]]></text>
+    <text id="combat.009"><![CDATA[平局]]></text>
+    <text id="combat.010"><![CDATA[战斗胜利：遭遇 {0}，共 {1} 轮；你剩余 HP {2}/{3}，状态 {4}；对手：{5}；盟友：{6}；你造成 {7} 点伤害，承受 {8} 点伤害]]></text>
+    <text id="combat.011"><![CDATA[战斗失利：遭遇 {0}，共 {1} 轮；你剩余 HP {2}/{3}，状态 {4}；对手：{5}；盟友：{6}；你造成 {7} 点伤害，承受 {8} 点伤害]]></text>
+    <text id="combat.012"><![CDATA[战斗平局：遭遇 {0}，共 {1} 轮；你剩余 HP {2}/{3}，状态 {4}；对手：{5}；盟友：{6}；你造成 {7} 点伤害，承受 {8} 点伤害]]></text>
+    <text id="combat.013"><![CDATA[你]]></text>
+    <text id="combat.014"><![CDATA[{0} 对 {1} 造成 {2} 点伤害]]></text>
+    <text id="combat.015"><![CDATA[{0} 治疗 {1} {2} 点生命]]></text>
+    <text id="combat.016"><![CDATA[{0} 对 {1} 施加状态 {2}]]></text>
+    <text id="combat.017"><![CDATA[{0} 移除 {1} 的状态 {2}]]></text>
+    <text id="combat.018"><![CDATA[{0} 加入战斗（{1} 阵营）]]></text>
+    <text id="combat.019"><![CDATA[；]]></text>
+    <text id="combat.020"><![CDATA[；经过：]]></text>
+    <text id="combat.021"><![CDATA[{0}（当时 HP {1}/{2}）对 {3}（当时 HP {4}/{5}）造成 {6} 点伤害]]></text>
+    <text id="combat.022"><![CDATA[{0}（当时 HP {1}/{2}）治疗 {3}（当时 HP {4}/{5}）{6} 点生命]]></text>
+    <text id="combat.023"><![CDATA[{0}（当时 HP {1}/{2}）对 {3}（当时 HP {4}/{5}）施加状态 {6}]]></text>
+    <text id="combat.024"><![CDATA[{0}（当时 HP {1}/{2}）移除 {3}（当时 HP {4}/{5}）的状态 {6}]]></text>
+    <text id="combat.025"><![CDATA[{0}（当时 HP {1}/{2}）加入战斗（{3} 阵营）]]></text>
   </group>
 </labels>

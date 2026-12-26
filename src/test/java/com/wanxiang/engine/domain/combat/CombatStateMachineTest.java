@@ -88,6 +88,38 @@ class CombatStateMachineTest {
     }
 
     @Test
+    void effectLogsCaptureActorAndTargetVitalsAtActionTime() {
+        CombatState state = new CombatState("enc_1", 1, List.of("c_ally", "c_hero", "c_enemy"), 0,
+                List.of(
+                        new CombatantState("c_ally", "阿岚", "ally", 1, 10, List.of("poisoned")),
+                        new CombatantState("c_hero", "沈砚", "ally", 5, 10, List.of()),
+                        new CombatantState("c_enemy", "敌人", "enemy", 8, 8, List.of())),
+                0, 0L, List.of());
+        CombatState healed = CombatStateMachine.apply(state, new HealCommand("c_ally", "c_hero", 5));
+        CombatLogEntry healLog = healed.log().get(0);
+        assertEquals(CombatLogKind.HEAL, healLog.kind());
+        assertEquals(1, healLog.actorVitals().currentHp());
+        assertEquals(10, healLog.actorVitals().maxHp());
+        assertEquals(List.of("poisoned"), healLog.actorVitals().statusIds());
+        assertEquals(5, healLog.targetVitals().currentHp());
+        assertEquals(10, healLog.targetVitals().maxHp());
+        assertEquals(5, healLog.amount());
+        assertEquals(10, healed.combatant("c_hero").orElseThrow().currentHp());
+
+        CombatState damaged = CombatStateMachine.apply(healed, new DamageCommand("c_hero", "c_enemy", 4));
+        CombatLogEntry damageLog = damaged.log().get(1);
+        assertEquals(10, damageLog.actorVitals().currentHp(), "记录动作发生时的行动者 HP");
+        assertEquals(8, damageLog.targetVitals().currentHp(), "记录动作发生前的目标 HP");
+        assertEquals(4, damageLog.amount());
+        assertEquals(4, damaged.combatant("c_enemy").orElseThrow().currentHp());
+
+        CombatState status = CombatStateMachine.apply(damaged, new AddStatusCommand("c_hero", "c_enemy", "prone"));
+        CombatLogEntry statusLog = status.log().get(2);
+        assertEquals(4, statusLog.targetVitals().currentHp());
+        assertEquals("prone", statusLog.detail());
+    }
+
+    @Test
     void invalidCommandsDoNotChangeState() {
         CombatState base = state();
         assertThrows(IllegalArgumentException.class,
