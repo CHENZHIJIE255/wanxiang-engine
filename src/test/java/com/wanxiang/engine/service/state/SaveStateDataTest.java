@@ -354,7 +354,7 @@ class SaveStateDataTest {
                 List.of(
                         new CombatantState("c_hero", "沈砚", "ally", 7, 10, List.of("wounded")),
                         new CombatantState("c_enemy", "敌人", "enemy", 0, 8, List.of())),
-                15, 3L);
+                15, 3L, List.of());
         data.combatState(combat);
         assertEquals(combat, data.combatState());
         assertEquals("enc_1", ((Map<?, ?>) st.getData().get("combatState")).get("encounterId"));
@@ -370,7 +370,7 @@ class SaveStateDataTest {
         assertEquals("chat_1", ((Map<?, ?>) st.getData().get("chatState")).get("chatId"));
 
         assertThrows(IllegalArgumentException.class, () -> new CombatantState("c_1", "甲", "ally", 11, 10, List.of()));
-        assertThrows(IllegalArgumentException.class, () -> new CombatState("enc_1", 1, List.of("c_1"), 2, List.of(), 0, 0L));
+        assertThrows(IllegalArgumentException.class, () -> new CombatState("enc_1", 1, List.of("c_1"), 2, List.of(), 0, 0L, List.of()));
         assertThrows(IllegalArgumentException.class, () -> new ChatState("", "c_1", "甲", 0, 0, List.of(), "", List.of(), 0L));
 
         st.getData().put("combatState", "broken");

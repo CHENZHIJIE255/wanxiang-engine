@@ -15,7 +15,8 @@ public record CombatState(
         int activeTurnIndex,
         List<CombatantState> combatants,
         int elapsedMinutes,
-        long revision
+        long revision,
+        List<CombatLogEntry> log
 ) {
     public CombatState {
         encounterId = encounterId == null ? "" : encounterId.trim();
@@ -30,6 +31,7 @@ public record CombatState(
         }
         combatants = combatants == null ? List.of() : List.copyOf(combatants);
         if (elapsedMinutes < 0) throw new IllegalArgumentException("elapsedMinutes cannot be negative");
+        log = log == null ? List.of() : List.copyOf(log);
     }
 
     public Optional<CombatantState> combatant(String actorId) {
@@ -51,12 +53,19 @@ public record CombatState(
             }
         }
         if (!replaced) next.add(updated);
-        return new CombatState(encounterId, roundNo, turnOrder, activeTurnIndex, next, elapsedMinutes, revision);
+        return new CombatState(encounterId, roundNo, turnOrder, activeTurnIndex, next, elapsedMinutes, revision, log);
     }
 
     public CombatState withRevision(long nextRevision) {
         if (nextRevision < 0) throw new IllegalArgumentException("revision cannot be negative");
-        return new CombatState(encounterId, roundNo, turnOrder, activeTurnIndex, combatants, elapsedMinutes, nextRevision);
+        return new CombatState(encounterId, roundNo, turnOrder, activeTurnIndex, combatants, elapsedMinutes, nextRevision, log);
+    }
+
+    CombatState appendLog(CombatLogEntry entry) {
+        if (entry == null) return this;
+        List<CombatLogEntry> next = new ArrayList<>(log);
+        next.add(entry);
+        return new CombatState(encounterId, roundNo, turnOrder, activeTurnIndex, combatants, elapsedMinutes, revision, next);
     }
 
     /** 扣减 HP，最低到 0；不会自动添加死亡状态。 */
@@ -91,9 +100,9 @@ public record CombatState(
         if (turnOrder.isEmpty()) return this;
         int next = activeTurnIndex + 1;
         if (next >= turnOrder.size()) {
-            return new CombatState(encounterId, roundNo + 1, turnOrder, 0, combatants, elapsedMinutes, revision);
+            return new CombatState(encounterId, roundNo + 1, turnOrder, 0, combatants, elapsedMinutes, revision, log);
         }
-        return new CombatState(encounterId, roundNo, turnOrder, next, combatants, elapsedMinutes, revision);
+        return new CombatState(encounterId, roundNo, turnOrder, next, combatants, elapsedMinutes, revision, log);
     }
 
     public Map<String, Object> toMap() {
@@ -107,6 +116,9 @@ public record CombatState(
         out.put("combatants", rows);
         out.put("elapsedMinutes", elapsedMinutes);
         out.put("revision", revision);
+        List<Map<String, Object>> entries = new ArrayList<>();
+        for (CombatLogEntry entry : log) if (entry != null) entries.add(entry.toMap());
+        out.put("log", entries);
         return out;
     }
 
@@ -121,6 +133,15 @@ public record CombatState(
                 }
             }
         }
+        List<CombatLogEntry> log = new ArrayList<>();
+        if (map.get("log") instanceof Collection<?> rawLog) {
+            for (Object item : rawLog) {
+                if (item instanceof Map<?, ?> m) {
+                    CombatLogEntry entry = CombatLogEntry.fromMap(m);
+                    if (entry != null) log.add(entry);
+                }
+            }
+        }
         return new CombatState(
                 asString(map.get("encounterId")),
                 asInt(map.get("roundNo")),
@@ -128,7 +149,8 @@ public record CombatState(
                 asInt(map.get("activeTurnIndex")),
                 combatants,
                 asInt(map.get("elapsedMinutes")),
-                asLong(map.get("revision"))
+                asLong(map.get("revision")),
+                log
         );
     }
 

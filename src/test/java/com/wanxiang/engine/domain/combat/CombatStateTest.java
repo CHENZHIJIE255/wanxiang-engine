@@ -13,7 +13,7 @@ class CombatStateTest {
                 List.of(
                         new CombatantState("c_hero", "沈砚", "ally", 10, 10, List.of()),
                         new CombatantState("c_enemy", "敌人", "enemy", 8, 8, List.of())),
-                0, 0L);
+                0, 0L, List.of());
     }
 
     @Test
@@ -44,7 +44,7 @@ class CombatStateTest {
         CombatState wrapped = first.advanceTurn();
         assertEquals(0, wrapped.activeTurnIndex());
         assertEquals(2, wrapped.roundNo());
-        assertEquals(1, new CombatState("enc_2", 1, List.of(), 0, List.of(), 0, 0L).advanceTurn().roundNo());
+        assertEquals(1, new CombatState("enc_2", 1, List.of(), 0, List.of(), 0, 0L, List.of()).advanceTurn().roundNo());
     }
 
     @Test

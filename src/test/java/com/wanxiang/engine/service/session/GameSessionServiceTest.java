@@ -62,7 +62,7 @@ class GameSessionServiceTest {
                 List.of(
                         new CombatantState("c_hero", "沈砚", "ally", 10, 10, List.of()),
                         new CombatantState("c_enemy", "敌人", "enemy", 8, 8, List.of())),
-                5, revision);
+                5, revision, List.of());
     }
 
     private static ChatState chat(int messageNo, long revision) {

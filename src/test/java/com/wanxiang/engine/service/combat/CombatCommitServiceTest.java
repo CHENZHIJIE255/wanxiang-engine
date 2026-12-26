@@ -1,0 +1,93 @@
+package com.wanxiang.engine.service.combat;
+
+import com.wanxiang.engine.domain.combat.CombatLogKind;
+import com.wanxiang.engine.domain.combat.CombatState;
+import com.wanxiang.engine.domain.combat.CombatantState;
+import com.wanxiang.engine.domain.combat.DamageCommand;
+import com.wanxiang.engine.domain.combat.JoinCombatCommand;
+import com.wanxiang.engine.domain.state.GameMode;
+import com.wanxiang.engine.domain.state.GameSessionState;
+import com.wanxiang.engine.domain.state.SaveState;
+import com.wanxiang.engine.service.coordination.ApplicationCoordinator;
+import com.wanxiang.engine.service.session.StateCommitService;
+import com.wanxiang.engine.service.state.SaveStateData;
+import com.wanxiang.engine.service.state.SaveStateSchema;
+import com.wanxiang.engine.service.store.SaveStateStore;
+import com.wanxiang.engine.service.turn.TurnPipeline;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.Callable;
+import java.util.function.Supplier;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class CombatCommitServiceTest {
+
+    private SaveState state;
+    private CombatCommitService service;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        Map<String, Object> raw = new LinkedHashMap<>();
+        raw.put(SaveStateSchema.VERSION_KEY, SaveStateSchema.CURRENT_VERSION);
+        raw.put("turnNo", 4);
+        state = SaveState.builder().slot(TurnPipeline.SLOT).day(1).hour(8).minute(0)
+                .locationId("r_home").playerId("c_hero").data(raw).build();
+        SaveStateData data = SaveStateData.of(state);
+        data.gameSession(GameSessionState.story().enterCombat("enc_1"));
+        data.combatState(new CombatState("enc_1", 1, List.of("c_hero", "c_enemy"), 0,
+                List.of(
+                        new CombatantState("c_hero", "沈砚", "ally", 10, 10, List.of()),
+                        new CombatantState("c_enemy", "敌人", "enemy", 8, 8, List.of())),
+                0, 0L, List.of()));
+
+        SaveStateStore store = mock(SaveStateStore.class);
+        when(store.find(TurnPipeline.SLOT)).thenAnswer(inv -> Optional.of(state));
+        when(store.save(any(SaveState.class))).thenAnswer(inv -> {
+            state = inv.getArgument(0);
+            return state;
+        });
+        ApplicationCoordinator coordinator = mock(ApplicationCoordinator.class);
+        when(coordinator.withTurnLock(any())).thenAnswer(inv -> ((Callable<?>) inv.getArgument(0)).call());
+        when(coordinator.inTransaction(any())).thenAnswer(inv -> ((Supplier<?>) inv.getArgument(0)).get());
+        org.mockito.Mockito.doAnswer(inv -> {
+            ((Runnable) inv.getArgument(0)).run();
+            return null;
+        }).when(coordinator).runWithTurnLock(any(Runnable.class));
+        service = new CombatCommitService(store, new StateCommitService(store, coordinator));
+    }
+
+    @Test
+    void combatCommandsCommitAtomicallyWithRevisionFence() {
+        CombatState committed = service.execute(new DamageCommand("c_hero", "c_enemy", 3), 0);
+        assertEquals(5, committed.combatant("c_enemy").orElseThrow().currentHp());
+        assertEquals(1, committed.revision());
+        assertEquals(CombatLogKind.DAMAGE, committed.log().get(0).kind());
+        assertEquals(4, SaveStateData.of(state).turnNo(), "战斗内部提交不推进外层 turnNo");
+
+        assertThrows(IllegalStateException.class,
+                () -> service.execute(new DamageCommand("c_hero", "c_enemy", 1), 0),
+                "旧 revision 提交应被拒绝");
+        assertEquals(5, SaveStateData.of(state).combatState().combatant("c_enemy").orElseThrow().currentHp());
+        assertEquals(1, SaveStateData.of(state).combatState().revision());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.execute(new DamageCommand("c_hero", "missing", 1), 1));
+        assertEquals(1, SaveStateData.of(state).combatState().revision(), "失败转换不得推进 revision");
+
+        CombatState joined = service.execute(
+                new JoinCombatCommand(new CombatantState("c_ally", "阿岚", "ally", 6, 6, List.of())), 1);
+        assertEquals(2, joined.revision());
+        assertEquals(List.of("c_hero", "c_enemy", "c_ally"), joined.turnOrder());
+        assertEquals(0, joined.activeTurnIndex());
+        assertEquals(2, SaveStateData.of(state).combatState().revision());
+    }
+}
