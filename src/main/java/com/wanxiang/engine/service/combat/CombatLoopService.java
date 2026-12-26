@@ -5,6 +5,7 @@ import com.wanxiang.engine.domain.actor.ActorCombatProfile;
 import com.wanxiang.engine.domain.combat.CombatActionRequest;
 import com.wanxiang.engine.domain.combat.CombatEndEvaluator;
 import com.wanxiang.engine.domain.combat.CombatOutcome;
+import com.wanxiang.engine.domain.combat.CombatStartProposal;
 import com.wanxiang.engine.domain.combat.CombatState;
 import com.wanxiang.engine.domain.combat.CombatantSetup;
 import com.wanxiang.engine.domain.combat.CombatantState;
@@ -35,6 +36,13 @@ public class CombatLoopService {
     private final CombatCommitService combatCommitService;
     private final TurnSnapshotService snapshotService;
     private final IdGen idGen;
+
+    /** 玩家/AI 发起战斗：校验提案参与者后进入 COMBAT，不推进外层 turnNo。 */
+    public CombatState startCombat(CombatStartProposal proposal) {
+        if (proposal == null) throw new IllegalArgumentException("Combat start proposal is required");
+        CombatState state = startCombat(proposal.toSetups());
+        return state;
+    }
 
     public CombatState startCombat(List<CombatantSetup> setups) {
         if (setups == null || setups.size() < 2) {

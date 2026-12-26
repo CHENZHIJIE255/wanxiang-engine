@@ -3,6 +3,7 @@ package com.wanxiang.engine.service.combat;
 import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.domain.combat.CombatActionRequest;
 import com.wanxiang.engine.domain.combat.CombatOutcome;
+import com.wanxiang.engine.domain.combat.CombatStartProposal;
 import com.wanxiang.engine.domain.combat.CombatState;
 import com.wanxiang.engine.domain.combat.CombatantSetup;
 import com.wanxiang.engine.domain.combat.CombatantState;
@@ -96,6 +97,24 @@ class CombatLoopServiceTest {
         assertThrows(IllegalStateException.class, () -> service.startCombat(List.of(
                 new CombatantSetup("c_dead", "allies"),
                 new CombatantSetup("c_enemy", "enemies"))));
+    }
+
+    @Test
+    void startsCombatFromPlayerOrAiProposalWithSidesAndAllies() {
+        CombatStartProposal proposal = new CombatStartProposal("c_hero", List.of("c_enemy"),
+                List.of(), List.of(), "对方先动手");
+        CombatState state = service.startCombat(proposal);
+        assertEquals(List.of("c_hero", "c_enemy"), state.turnOrder());
+        assertEquals("initiator", state.combatant("c_hero").orElseThrow().side());
+        assertEquals("target", state.combatant("c_enemy").orElseThrow().side());
+        assertEquals(10, state.combatant("c_hero").orElseThrow().currentHp());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> new CombatStartProposal("c_hero", List.of(), List.of(), List.of(), ""));
+        assertThrows(IllegalArgumentException.class,
+                () -> new CombatStartProposal("c_hero", List.of("c_hero"), List.of(), List.of(), ""));
+        assertThrows(IllegalArgumentException.class,
+                () -> new CombatStartProposal("c_hero", List.of("c_enemy"), List.of("c_enemy"), List.of(), ""));
     }
 
     @Test
