@@ -1227,4 +1227,43 @@ class TurnPipelineIntegrationTest {
         assertEquals(beforeTurn, afterData.turnNo(), "触发战斗不提交故事回合、不推进 turnNo");
         assertEquals(1, scriptedLlm.calls(), "事实层触发战斗后不再调用角色/叙事/审校");
     }
+
+    @Test
+    void characterAgentCombatInitiationEntersCombatWithoutCommittingStoryTurn() throws Exception {
+        SaveState st = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
+        SaveStateData data = SaveStateData.of(st);
+        String targetId = data.party().stream().filter(id -> !id.equals(playerId)).findFirst().orElseThrow();
+        Map<String, Object> fact = new LinkedHashMap<>();
+        fact.put("actor", playerId);
+        fact.put("name", playerName);
+        fact.put("did", "走近同伴");
+        fact.put("result", "对方突然拔刀");
+        fact.put("visible", "full");
+        Map<String, Object> root = new LinkedHashMap<>();
+        root.put("facts", List.of(fact));
+        root.put("character_agents", List.of(targetId));
+        root.put("deltas", Map.of("time", "+10m"));
+        String agentResponse = om.writeValueAsString(Map.of(
+                "actor", targetId,
+                "speech", "别动！",
+                "action", "拔刀扑向对方",
+                "combat_initiations", List.of(Map.of(
+                        "targets", List.of(playerId),
+                        "initiatorAllyIds", List.of(),
+                        "targetAllyIds", List.of(),
+                        "reason", "先发制人"))));
+        scriptedLlm.enqueue(om.writeValueAsString(root), agentResponse);
+        int beforeTurn = data.turnNo();
+
+        Map<String, Object> result = pipeline.run("我和同伴说话");
+
+        assertEquals(Boolean.TRUE, result.get("combatStarted"));
+        SaveState after = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
+        SaveStateData afterData = SaveStateData.of(after);
+        assertEquals(GameMode.COMBAT, afterData.gameSession().mode());
+        assertEquals(targetId, afterData.combatState().combatant(targetId).orElseThrow().actorId());
+        assertEquals(playerId, afterData.combatState().combatant(playerId).orElseThrow().actorId());
+        assertEquals(beforeTurn, afterData.turnNo());
+        assertEquals(2, scriptedLlm.calls(), "只调用事实层和角色 Agent，不进入叙事/审校");
+    }
 }
