@@ -13,7 +13,7 @@ class CombatStateTest {
                 List.of(
                         new CombatantState("c_hero", "沈砚", "ally", 10, 10, List.of()),
                         new CombatantState("c_enemy", "敌人", "enemy", 8, 8, List.of())),
-                0);
+                0, 0L);
     }
 
     @Test
@@ -44,6 +44,15 @@ class CombatStateTest {
         CombatState wrapped = first.advanceTurn();
         assertEquals(0, wrapped.activeTurnIndex());
         assertEquals(2, wrapped.roundNo());
-        assertEquals(1, new CombatState("enc_2", 1, List.of(), 0, List.of(), 0).advanceTurn().roundNo());
+        assertEquals(1, new CombatState("enc_2", 1, List.of(), 0, List.of(), 0, 0L).advanceTurn().roundNo());
+    }
+
+    @Test
+    void transitionsPreserveRevisionUntilExplicitCommitRevision() {
+        CombatState base = state().withRevision(4);
+        assertEquals(4, base.damage("c_enemy", 1).revision());
+        assertEquals(4, base.advanceTurn().revision());
+        assertEquals(5, base.withRevision(5).revision());
+        assertThrows(IllegalArgumentException.class, () -> base.withRevision(-1));
     }
 }

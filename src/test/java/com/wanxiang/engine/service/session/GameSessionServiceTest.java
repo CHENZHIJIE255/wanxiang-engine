@@ -54,47 +54,53 @@ class GameSessionServiceTest {
             ((Runnable) inv.getArgument(0)).run();
             return null;
         }).when(coordinator).runWithTurnLock(any(Runnable.class));
-        service = new GameSessionService(store, coordinator);
+        service = new GameSessionService(store, new StateCommitService(store, coordinator));
     }
 
-    private static CombatState combat(int roundNo) {
+    private static CombatState combat(int roundNo, long revision) {
         return new CombatState("enc_1", roundNo, List.of("c_hero", "c_enemy"), 0,
                 List.of(
                         new CombatantState("c_hero", "沈砚", "ally", 10, 10, List.of()),
                         new CombatantState("c_enemy", "敌人", "enemy", 8, 8, List.of())),
-                5);
+                5, revision);
     }
 
-    private static ChatState chat(int messageNo) {
+    private static ChatState chat(int messageNo, long revision) {
         return new ChatState("chat_1", "c_ally", "阿岚", 4, messageNo,
                 List.of(new ChatMessage(messageNo, ChatRole.PLAYER, "c_hero", "沈砚", "你好")),
-                "", List.of());
+                "", List.of(), revision);
     }
 
     @Test
-    void combatSessionStartsAndUpdatesWithRoundFence() {
-        GameSessionState session = service.startCombat(combat(1));
+    void combatSessionStartsAndUpdatesWithRoundAndRevisionFences() {
+        GameSessionState session = service.startCombat(combat(1, 0));
         assertEquals(GameMode.COMBAT, session.mode());
         assertEquals("enc_1", session.activeLoopId());
         assertEquals(1L, session.modeEpoch());
         assertEquals(4, SaveStateData.of(state).turnNo(), "进入战斗不应推进外层 turnNo");
         assertEquals(1, SaveStateData.of(state).combatState().roundNo());
+        assertEquals(0, SaveStateData.of(state).combatState().revision());
         assertNull(SaveStateData.of(state).chatState());
 
-        CombatState next = combat(2);
-        assertEquals(next, service.updateCombatState(next, 1));
-        assertEquals(2, SaveStateData.of(state).combatState().roundNo());
+        CombatState committed = service.updateCombatState(combat(2, 0), 1, 0);
+        assertEquals(2, committed.roundNo());
+        assertEquals(1, committed.revision());
+        assertEquals(committed, SaveStateData.of(state).combatState());
 
-        assertThrows(IllegalStateException.class, () -> service.updateCombatState(combat(2), 1),
+        assertThrows(IllegalStateException.class, () -> service.updateCombatState(combat(2, 1), 1, 1),
                 "旧 round 过期提交应被拒绝");
-        GameSessionState world = GameSessionState.story();
-        SaveStateData.of(state).gameSession(world);
-        assertThrows(IllegalStateException.class, () -> service.updateCombatState(combat(3), 2));
+        assertThrows(IllegalStateException.class, () -> service.updateCombatState(combat(3, 1), 2, 0),
+                "旧 revision 过期提交应被拒绝");
+        assertThrows(IllegalStateException.class, () -> service.updateCombatState(combat(3, 0), 2, 1),
+                "输入状态 revision 与当前状态不一致应被拒绝");
+
+        SaveStateData.of(state).gameSession(GameSessionState.story());
+        assertThrows(IllegalStateException.class, () -> service.updateCombatState(combat(3, 1), 2, 1));
     }
 
     @Test
-    void chatSessionStartsAndUpdatesWithMessageFence() {
-        GameSessionState session = service.startChat(chat(1));
+    void chatSessionStartsAndUpdatesWithMessageAndRevisionFences() {
+        GameSessionState session = service.startChat(chat(1, 0));
         assertEquals(GameMode.CHAT, session.mode());
         assertEquals("chat_1", session.activeLoopId());
         assertEquals(1L, session.modeEpoch());
@@ -102,19 +108,21 @@ class GameSessionServiceTest {
         assertEquals(1, SaveStateData.of(state).chatState().messageNo());
         assertNull(SaveStateData.of(state).combatState());
 
-        ChatState next = chat(2);
-        assertEquals(next, service.updateChatState(next, 1));
-        assertEquals(2, SaveStateData.of(state).chatState().messageNo());
-        assertThrows(IllegalStateException.class, () -> service.updateChatState(chat(2), 1));
-        assertThrows(IllegalStateException.class, () -> service.updateCombatState(combat(1), 1));
+        ChatState committed = service.updateChatState(chat(2, 0), 1, 0);
+        assertEquals(2, committed.messageNo());
+        assertEquals(1, committed.revision());
+        assertEquals(committed, SaveStateData.of(state).chatState());
+        assertThrows(IllegalStateException.class, () -> service.updateChatState(chat(2, 1), 1, 1));
+        assertThrows(IllegalStateException.class, () -> service.updateCombatState(combat(1, 0), 1, 0));
     }
 
     @Test
     void modeTransitionsRejectNestedOrInvalidStarts() {
-        service.startCombat(combat(1));
-        assertThrows(IllegalStateException.class, () -> service.startCombat(combat(1)),
+        service.startCombat(combat(1, 0));
+        assertThrows(IllegalStateException.class, () -> service.startCombat(combat(1, 0)),
                 "COMBAT 中不能直接再进入战遇");
-        assertThrows(IllegalStateException.class, () -> service.startChat(chat(1)),
+        assertThrows(IllegalStateException.class, () -> service.startChat(chat(1, 0)),
                 "COMBAT 中不能直接进入聊天");
+        assertThrows(IllegalArgumentException.class, () -> service.startCombat(combat(1, 1)));
     }
 }

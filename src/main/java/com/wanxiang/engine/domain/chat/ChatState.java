@@ -15,7 +15,8 @@ public record ChatState(
         int messageNo,
         List<ChatMessage> messages,
         String rollingSummary,
-        List<String> pinnedFacts
+        List<String> pinnedFacts,
+        long revision
 ) {
     public ChatState {
         chatId = chatId == null ? "" : chatId.trim();
@@ -24,9 +25,16 @@ public record ChatState(
         partnerName = partnerName == null ? "" : partnerName.trim();
         if (startedTurn < 0) throw new IllegalArgumentException("startedTurn cannot be negative");
         if (messageNo < 0) throw new IllegalArgumentException("messageNo cannot be negative");
+        if (revision < 0) throw new IllegalArgumentException("revision cannot be negative");
         messages = messages == null ? List.of() : List.copyOf(messages);
         rollingSummary = rollingSummary == null ? "" : rollingSummary;
         pinnedFacts = copyStrings(pinnedFacts);
+    }
+
+    public ChatState withRevision(long nextRevision) {
+        if (nextRevision < 0) throw new IllegalArgumentException("revision cannot be negative");
+        return new ChatState(chatId, partnerActorId, partnerName, startedTurn, messageNo,
+                messages, rollingSummary, pinnedFacts, nextRevision);
     }
 
     public Map<String, Object> toMap() {
@@ -41,6 +49,7 @@ public record ChatState(
         out.put("messages", msgs);
         out.put("rollingSummary", rollingSummary);
         out.put("pinnedFacts", new ArrayList<>(pinnedFacts));
+        out.put("revision", revision);
         return out;
     }
 
@@ -63,7 +72,8 @@ public record ChatState(
                 asInt(map.get("messageNo")),
                 messages,
                 asString(map.get("rollingSummary")),
-                asStringList(map.get("pinnedFacts"))
+                asStringList(map.get("pinnedFacts")),
+                asLong(map.get("revision"))
         );
     }
 
@@ -92,6 +102,16 @@ public record ChatState(
             return Integer.parseInt(String.valueOf(value).trim());
         } catch (NumberFormatException e) {
             return 0;
+        }
+    }
+
+    private static long asLong(Object value) {
+        if (value instanceof Number n) return n.longValue();
+        if (value == null) return 0L;
+        try {
+            return Long.parseLong(String.valueOf(value).trim());
+        } catch (NumberFormatException e) {
+            return 0L;
         }
     }
 }

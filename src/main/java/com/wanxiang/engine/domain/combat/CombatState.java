@@ -14,12 +14,14 @@ public record CombatState(
         List<String> turnOrder,
         int activeTurnIndex,
         List<CombatantState> combatants,
-        int elapsedMinutes
+        int elapsedMinutes,
+        long revision
 ) {
     public CombatState {
         encounterId = encounterId == null ? "" : encounterId.trim();
         if (encounterId.isBlank()) throw new IllegalArgumentException("encounterId is required");
         if (roundNo < 0) throw new IllegalArgumentException("roundNo cannot be negative");
+        if (revision < 0) throw new IllegalArgumentException("revision cannot be negative");
         turnOrder = copyStrings(turnOrder);
         if (turnOrder.isEmpty()) {
             if (activeTurnIndex != 0) throw new IllegalArgumentException("activeTurnIndex must be 0 when turnOrder is empty");
@@ -49,7 +51,12 @@ public record CombatState(
             }
         }
         if (!replaced) next.add(updated);
-        return new CombatState(encounterId, roundNo, turnOrder, activeTurnIndex, next, elapsedMinutes);
+        return new CombatState(encounterId, roundNo, turnOrder, activeTurnIndex, next, elapsedMinutes, revision);
+    }
+
+    public CombatState withRevision(long nextRevision) {
+        if (nextRevision < 0) throw new IllegalArgumentException("revision cannot be negative");
+        return new CombatState(encounterId, roundNo, turnOrder, activeTurnIndex, combatants, elapsedMinutes, nextRevision);
     }
 
     /** 扣减 HP，最低到 0；不会自动添加死亡状态。 */
@@ -84,9 +91,9 @@ public record CombatState(
         if (turnOrder.isEmpty()) return this;
         int next = activeTurnIndex + 1;
         if (next >= turnOrder.size()) {
-            return new CombatState(encounterId, roundNo + 1, turnOrder, 0, combatants, elapsedMinutes);
+            return new CombatState(encounterId, roundNo + 1, turnOrder, 0, combatants, elapsedMinutes, revision);
         }
-        return new CombatState(encounterId, roundNo, turnOrder, next, combatants, elapsedMinutes);
+        return new CombatState(encounterId, roundNo, turnOrder, next, combatants, elapsedMinutes, revision);
     }
 
     public Map<String, Object> toMap() {
@@ -99,6 +106,7 @@ public record CombatState(
         for (CombatantState combatant : combatants) if (combatant != null) rows.add(combatant.toMap());
         out.put("combatants", rows);
         out.put("elapsedMinutes", elapsedMinutes);
+        out.put("revision", revision);
         return out;
     }
 
@@ -119,7 +127,8 @@ public record CombatState(
                 asStringList(map.get("turnOrder")),
                 asInt(map.get("activeTurnIndex")),
                 combatants,
-                asInt(map.get("elapsedMinutes"))
+                asInt(map.get("elapsedMinutes")),
+                asLong(map.get("revision"))
         );
     }
 
@@ -148,6 +157,16 @@ public record CombatState(
             return Integer.parseInt(String.valueOf(value).trim());
         } catch (NumberFormatException e) {
             return 0;
+        }
+    }
+
+    private static long asLong(Object value) {
+        if (value instanceof Number n) return n.longValue();
+        if (value == null) return 0L;
+        try {
+            return Long.parseLong(String.valueOf(value).trim());
+        } catch (NumberFormatException e) {
+            return 0L;
         }
     }
 }
