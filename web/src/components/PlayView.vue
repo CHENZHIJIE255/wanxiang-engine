@@ -1,4 +1,5 @@
 <script setup>
+import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useMessage, useDialog } from 'naive-ui'
 import PlayerCardModal from './PlayerCardModal.vue'
@@ -6,12 +7,13 @@ import PlaySidePanel from './PlaySidePanel.vue'
 import RollbackModal from './RollbackModal.vue'
 import SaveSlotsModal from './SaveSlotsModal.vue'
 import PlayTopbar from './play/PlayTopbar.vue'
-import PlayStoryLog from './play/PlayStoryLog.vue'
-import PlaySocialPanels from './play/PlaySocialPanels.vue'
-import PlayInputBar from './play/PlayInputBar.vue'
+import PlayStoryPanel from './play/PlayStoryPanel.vue'
+import PlayCombatPanel from './play/PlayCombatPanel.vue'
 import { usePlayData } from '../composables/play/usePlayData'
 import { usePlaySession } from '../composables/play/usePlaySession'
 import { usePlaySocial } from '../composables/usePlaySocial'
+import { usePlayCombat } from '../composables/play/usePlayCombat'
+import { isCombatEnded } from '../utils/combatHelpers'
 
 const emit = defineEmits(['portal'])
 const { t, locale } = useI18n()
@@ -19,7 +21,11 @@ const message = useMessage()
 const dialog = useDialog()
 
 const data = usePlayData({ t, locale })
-const session = usePlaySession({ data, t, message, dialog })
+const combat = usePlayCombat({ onFinished: handleCombatFinished })
+const session = usePlaySession({
+  data, t, message, dialog,
+  onReset: () => combat.load()
+})
 
 const {
   meta, state, snapshots, clockText, availableSteps, rollbackInfoText, locationText, locationPath,
@@ -50,6 +56,20 @@ const {
   refreshFacts: data.refreshFacts
 })
 
+const {
+  active: combatActive, combat: combatState, legal: combatLegal,
+  busy: combatBusy, error: combatError, load: loadCombat,
+  submitAction: submitCombatAction, aiAction: combatAiAction,
+  joinCombat: combatJoinCombat, finishCombat: combatFinishCombat
+} = combat
+
+const shellBusy = computed(() => busy.value || combatBusy.value)
+const combatCanFinish = computed(() => !!combatState.value && isCombatEnded(combatState.value))
+
+onMounted(() => {
+  combat.load()
+})
+
 function toggleProposalCompose() {
   if (proposalComposeOpen.value) cancelProposalCompose()
   else startProposalCompose()
@@ -58,6 +78,55 @@ function toggleProposalCompose() {
 function togglePrivateCompose() {
   if (privateComposeOpen.value) cancelPrivateCompose()
   else startPrivateCompose()
+}
+
+async function handleCombatAction({ actionId, targetIds }) {
+  try {
+    await submitCombatAction(actionId, targetIds)
+  } catch (e) {
+    message.error(t('play.combat.actionFailed', { msg: e.message }))
+  }
+}
+
+async function handleCombatAiAction() {
+  try {
+    await combatAiAction()
+  } catch (e) {
+    message.error(t('play.combat.actionFailed', { msg: e.message }))
+  }
+}
+
+async function handleCombatJoin({ actorId, side }) {
+  try {
+    await combatJoinCombat(actorId, side)
+    message.success(t('play.combat.joinSuccess'))
+  } catch (e) {
+    message.error(t('play.combat.actionFailed', { msg: e.message }))
+  }
+}
+
+async function handleCombatFinish() {
+  try {
+    await combatFinishCombat()
+  } catch (e) {
+    message.error(t('play.combat.actionFailed', { msg: e.message }))
+  }
+}
+
+async function handleCombatFinished(outcome) {
+  await session.initPlay()
+  const winner = outcome?.winningSideId || t('play.combat.draw')
+  session.pushEntry({ role: 'system', text: t('play.combat.finishedMessage', { winner }) })
+}
+
+async function handleRolledBack(payload) {
+  await onRolledBack(payload)
+  await loadCombat()
+}
+
+async function handleSaveLoaded(payload) {
+  await onSaveLoaded(payload)
+  await loadCombat()
 }
 </script>
 
@@ -69,7 +138,8 @@ function togglePrivateCompose() {
       :turn-no="state?.data?.turnNo ?? 0"
       :preview-info="previewInfo"
       :llm-label="llmLabel"
-      :busy="busy"
+      :busy="shellBusy"
+      :in-combat="combatActive"
       @portal="emit('portal')"
       @exit-preview="exitPreview"
       @open-save="openSaveModal"
@@ -78,72 +148,70 @@ function togglePrivateCompose() {
     />
 
     <main class="play-main">
-      <section class="story-panel">
-        <PlayStoryLog :entries="entries" :loading-text="loadingText" />
+      <PlayStoryPanel
+        v-if="!combatActive"
+        :entries="entries"
+        :loading-text="loadingText"
+        v-model:inputText="inputText"
+        :input-disabled="inputDisabled"
+        :busy="busy"
+        :finished="finished"
+        :options="options"
+        v-model:conditionalText="conditionalText"
+        v-model:privateReplyText="privateReplyText"
+        v-model:privateTarget="privateTarget"
+        v-model:privateDraft="privateDraft"
+        v-model:proposalTarget="proposalTarget"
+        v-model:proposalTopic="proposalTopic"
+        v-model:proposalArgument="proposalArgument"
+        v-model:proposalOffer="proposalOffer"
+        v-model:proposalGoal="proposalGoal"
+        v-model:proposalSteps="proposalSteps"
+        :private-message-list="privateMessageList"
+        :outgoing-proposal-list="outgoingProposalList"
+        :pending-proposal-list="pendingProposalList"
+        :conditional-proposal-id="conditionalProposalId"
+        :private-reply-id="privateReplyId"
+        :private-compose-open="privateComposeOpen"
+        :proposal-compose-open="proposalComposeOpen"
+        :proposal-busy="proposalBusy"
+        :private-target-options="privateTargetOptions"
+        @startConditional="startConditional"
+        @cancelConditional="cancelConditional"
+        @startPrivateReply="startPrivateReply"
+        @cancelPrivateReply="cancelPrivateReply"
+        @replyPrivateMessage="replyPrivateMessage"
+        @startPrivateCompose="startPrivateCompose"
+        @cancelPrivateCompose="cancelPrivateCompose"
+        @sendPrivateMessage="sendPrivateMessage"
+        @startProposalCompose="startProposalCompose"
+        @cancelProposalCompose="cancelProposalCompose"
+        @submitProposal="submitProposal"
+        @decideProposal="decideProposal"
+        @send="send"
+        @inputKeydown="onInputKeydown"
+        @toggleProposal="toggleProposalCompose"
+        @togglePrivate="togglePrivateCompose"
+      />
 
-        <div class="story-bottom">
-          <div v-if="loadingText" class="loading-line">
-            <span class="pulse-dot"></span>{{ loadingText }}
-          </div>
-
-          <PlaySocialPanels
-            :private-message-list="privateMessageList"
-            :outgoing-proposal-list="outgoingProposalList"
-            :pending-proposal-list="pendingProposalList"
-            :busy="busy"
-            :conditional-proposal-id="conditionalProposalId"
-            v-model:conditionalText="conditionalText"
-            :private-reply-id="privateReplyId"
-            v-model:privateReplyText="privateReplyText"
-            :private-compose-open="privateComposeOpen"
-            v-model:privateTarget="privateTarget"
-            v-model:privateDraft="privateDraft"
-            :proposal-compose-open="proposalComposeOpen"
-            v-model:proposalTarget="proposalTarget"
-            v-model:proposalTopic="proposalTopic"
-            v-model:proposalArgument="proposalArgument"
-            v-model:proposalOffer="proposalOffer"
-            v-model:proposalGoal="proposalGoal"
-            v-model:proposalSteps="proposalSteps"
-            :proposal-busy="proposalBusy"
-            :private-target-options="privateTargetOptions"
-            @startConditional="startConditional"
-            @cancelConditional="cancelConditional"
-            @startPrivateReply="startPrivateReply"
-            @cancelPrivateReply="cancelPrivateReply"
-            @replyPrivateMessage="replyPrivateMessage"
-            @startPrivateCompose="startPrivateCompose"
-            @cancelPrivateCompose="cancelPrivateCompose"
-            @sendPrivateMessage="sendPrivateMessage"
-            @startProposalCompose="startProposalCompose"
-            @cancelProposalCompose="cancelProposalCompose"
-            @submitProposal="submitProposal"
-            @decideProposal="decideProposal"
-          />
-
-          <PlayInputBar
-            v-model:inputText="inputText"
-            :input-disabled="inputDisabled"
-            :busy="busy"
-            :finished="finished"
-            :options="options"
-            :private-target-options="privateTargetOptions"
-            :proposal-busy="proposalBusy"
-            :proposal-compose-open="proposalComposeOpen"
-            :private-compose-open="privateComposeOpen"
-            @send="send"
-            @inputKeydown="onInputKeydown"
-            @toggleProposal="toggleProposalCompose"
-            @togglePrivate="togglePrivateCompose"
-          />
-        </div>
-      </section>
+      <PlayCombatPanel
+        v-else
+        :combat="combatState"
+        :legal="combatLegal"
+        :busy="combatBusy"
+        :error="combatError"
+        :can-finish="combatCanFinish"
+        @action="handleCombatAction"
+        @ai-action="handleCombatAiAction"
+        @join="handleCombatJoin"
+        @finish="handleCombatFinish"
+      />
 
       <PlaySidePanel
         :side-tab="sideTab"
         :rollback-info-text="rollbackInfoText"
         :available-steps="availableSteps"
-        :busy="busy"
+        :busy="shellBusy"
         :clock-text="clockText"
         :location-text="locationText"
         :location-path="locationPath"
@@ -170,12 +238,12 @@ function togglePrivateCompose() {
     </main>
 
     <PlayerCardModal v-model:show="playerModal" @saved="onPlayerCardSaved" />
-    <SaveSlotsModal v-model:show="saveModal" @loaded="onSaveLoaded" />
+    <SaveSlotsModal v-model:show="saveModal" @loaded="handleSaveLoaded" />
     <RollbackModal
       v-model:show="rollbackModal"
       :current-turn="Number(snapshots.currentTurn || 0)"
       :available="availableSteps"
-      @confirmed="onRolledBack"
+      @confirmed="handleRolledBack"
     />
   </div>
 </template>

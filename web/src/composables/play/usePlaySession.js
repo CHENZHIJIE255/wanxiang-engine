@@ -3,7 +3,7 @@ import { fetchEventSource } from '@microsoft/fetch-event-source'
 import { api, postJson } from '../../api'
 
 /** 游玩页会话区：开场装载、SSE 回合、轮询、重置/回滚/存档弹窗交互。 */
-export function usePlaySession({ data, t, message, dialog }) {
+export function usePlaySession({ data, t, message, dialog, onReset }) {
   const {
     health, meta, state, snapshots, facts, codex,
     refreshState, refreshSideData, loadMeta, metaEnding
@@ -273,6 +273,7 @@ export function usePlaySession({ data, t, message, dialog }) {
         try {
           await api('/api/reset', { method: 'POST' })
           await initPlay()
+          if (onReset) await onReset()
           pushEntry({ role: 'system', text: t('play.resetDone') })
         } catch (e) {
           message.error(t('play.resetFailed', { msg: e.message }))

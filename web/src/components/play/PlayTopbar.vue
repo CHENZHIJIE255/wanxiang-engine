@@ -12,7 +12,8 @@ defineProps({
   turnNo: { type: Number, default: 0 },
   previewInfo: { type: Object, default: () => ({ preview: false }) },
   llmLabel: { type: String, default: '' },
-  busy: { type: Boolean, default: false }
+  busy: { type: Boolean, default: false },
+  inCombat: { type: Boolean, default: false }
 })
 const emit = defineEmits(['portal', 'exit-preview', 'open-save', 'open-player-card', 'confirm-reset'])
 const { t } = useI18n()
@@ -28,6 +29,7 @@ const { t } = useI18n()
       <div class="play-title-wrap">
         <h1 class="scenario-title">{{ meta.name || t('play.defaultTitle') }}</h1>
         <span v-if="clockText" class="meta-text">{{ clockText }} · {{ t('play.status.turn') }} {{ turnNo }}</span>
+        <NTag v-if="inCombat" size="small" type="error" round :bordered="false">{{ t('play.combat.badge') }}</NTag>
       </div>
       <span class="spacer"></span>
       <template v-if="previewInfo?.preview">
