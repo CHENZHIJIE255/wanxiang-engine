@@ -12,6 +12,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -331,5 +332,59 @@ class ScenarioValidatorStructuredTest {
                 .filter(i -> "unknown_character_region".equals(i.code())).findFirst().orElseThrow();
         assertEquals("characters/c_hero/secret.json", secIssue.path());
         assertEquals("data.regionId", secIssue.field());
+    }
+
+    @Test
+    void validatesCombatActionsAndRejectsMalformedFormulasAndReferences(@TempDir Path dir) throws Exception {
+        Path root = dir.resolve("scenario");
+        writeMinimalScenario(root);
+        Path manifestFile = root.resolve("scenario.json");
+        ObjectNode manifest = (ObjectNode) om.readTree(manifestFile.toFile());
+        ObjectNode valid = manifest.putArray("combatActions").addObject();
+        valid.put("id", "power_strike");
+        valid.put("name", "Power Strike");
+        valid.put("targetMode", "SINGLE_OPPONENT");
+        valid.put("condition", "all(hp > 0, target.hp < 20, hasStatus(\"focused\"))");
+        ObjectNode allReq = valid.putArray("requirements").addObject();
+        allReq.put("type", "ALL");
+        allReq.putArray("requirements").addObject().put("type", "HAS_STATUS").put("statusId", "focused");
+        allReq.withArray("requirements").addObject().put("type", "NOT")
+                .set("requirement", om.createObjectNode().put("type", "HP_AT_MOST").put("hp", 10));
+        valid.putObject("check").put("attribute", "attack").put("formula", "1d20")
+                .put("dc", 12).put("modifier", 1).put("reason", "power strike");
+        valid.putArray("effects").addObject().put("type", "DAMAGE").put("target", "TARGET")
+                .put("formula", "(1d6 + magical) * 2");
+        om.writerWithDefaultPrettyPrinter().writeValue(manifestFile.toFile(), manifest);
+
+        ValidationResult ok = ScenarioValidator.validateDetailed(fs, root, om);
+        assertTrue(ok.isValid(), () -> "valid combat action should pass, errors=" + ok.getErrors());
+
+        ObjectNode bad = manifest.withArray("combatActions").addObject();
+        bad.put("id", "power_strike");
+        bad.put("targetMode", "WRONG");
+        bad.put("condition", "hp > 1d6");
+        bad.put("unknownKey", true);
+        bad.putArray("requirements").addObject().put("type", "HAS_STATUS");
+        bad.withArray("requirements").addObject().put("type", "ANY").putArray("requirements");
+        bad.putObject("check").put("attribute", "attack").put("formula", "1d20")
+                .put("dc", -1).put("modifier", 1001);
+        bad.putArray("effects").addObject().put("type", "DAMAGE").put("formula", "roll()");
+        bad.withArray("effects").addObject().put("type", "ADD_STATUS").put("target", "SELF");
+        manifest.withArray("combatActions").addObject();
+        om.writerWithDefaultPrettyPrinter().writeValue(manifestFile.toFile(), manifest);
+
+        ValidationResult result = ScenarioValidator.validateDetailed(fs, root, om);
+        assertFalse(result.isValid());
+        for (String code : List.of("combat_action_duplicate_id", "combat_action_invalid_target_mode",
+                "combat_action_invalid_requirement", "combat_action_invalid_check",
+                "combat_action_invalid_effect", "combat_action_invalid_formula",
+                "combat_action_missing_id", "unknown_field")) {
+            assertTrue(result.getErrors().stream().anyMatch(i -> code.equals(i.code())),
+                    "expected error " + code + ", got " + result.getErrors());
+        }
+        assertTrue(result.getErrors().stream().anyMatch(i -> "combat_action_invalid_formula".equals(i.code())
+                && i.field().equals("combatActions[1].condition")));
+        assertTrue(result.getErrors().stream().anyMatch(i -> "combat_action_invalid_formula".equals(i.code())
+                && i.field().equals("combatActions[1].effects[0].formula")));
     }
 }

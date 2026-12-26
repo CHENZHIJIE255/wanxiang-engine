@@ -75,3 +75,11 @@ scope: scenario.json
 summary: 可选各阶段专属提示词文件映射（固定 6 个字段）。
 consequence: 按阶段追加到对应模型提示词的低优先级补充区；目标文件必须存在、留在草稿内且 ≤1MB
 related: fields.scenario.promptExtras.narrative, rules.prompt_extras, constraints.prompt_extras_structure
+
+## combatActions
+stage: rules
+scope: scenario.json
+summary: 可选战斗行动/技能定义列表；与引擎内置基础攻击、防御一起注册到战斗动作目录。
+limit: 数组；每项必须有唯一 id，公式使用受限规则 DSL
+consequence: 装载剧本时编译并类型校验条件与效果公式；非法定义阻断校验/加载；旧剧本省略时仅使用内置动作
+related: fields.combatAction.id, fields.combatAction.condition, fields.combatAction.effects

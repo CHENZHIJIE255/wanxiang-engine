@@ -75,3 +75,11 @@ scope: scenario.json
 summary: Optional per-stage prompt-extension file map (six fixed fields).
 consequence: Appended as low-priority scenario extras to that stage prompt; files must exist inside the draft and be ≤1MB
 related: fields.scenario.promptExtras.narrative, rules.prompt_extras, constraints.prompt_extras_structure
+
+## combatActions
+stage: rules
+scope: scenario.json
+summary: Optional list of combat action/skill definitions registered alongside built-in basic attack and defend.
+limit: Array; each entry needs a unique id and restricted rule-DSL formulas
+consequence: Conditions and effect formulas are compiled and type-checked when the scenario loads; invalid definitions block validation/loading; old scenarios without this field only use built-in actions
+related: fields.combatAction.id, fields.combatAction.condition, fields.combatAction.effects

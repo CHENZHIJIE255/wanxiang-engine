@@ -166,6 +166,7 @@ final class ScenarioWorldValidator {
         WorldDef w = pkg.getWorld();
         ext(c, "world/world.json", w);
         ext(c, "scenario.json.promptExtras", m.getPromptExtras());
+        ScenarioCombatValidator.validateUnknownFields(m, c);
         if (w.hasInlineRegions()) {
             c.issue(ValidationCode.INLINE_REGIONS_UNSUPPORTED, "world/world.json", "regions",
                     "Inline world.regions is no longer supported; put each region in world/regions/<id>.json");

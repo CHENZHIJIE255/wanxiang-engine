@@ -13,13 +13,21 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
 
-/** 规则 DSL 编译器：ANTLR parse tree → 纯 Java FormulaAst，不保留 parser 依赖。 */
+/** 规则 DSL 编译器：ANTLR parse tree → 纯 Java FormulaAst，不保留 parser 依赖；按公式文本缓存编译结果。 */
 @Service
 public class RuleFormulaCompiler {
 
+    private final ConcurrentHashMap<String, FormulaAst> cache = new ConcurrentHashMap<>();
+
     public FormulaAst parse(String formula) {
         if (formula == null || formula.isBlank()) throw new IllegalArgumentException("Formula is required");
+        String key = formula.trim();
+        return cache.computeIfAbsent(key, this::parseUncached);
+    }
+
+    private FormulaAst parseUncached(String formula) {
         RuleFormulaLexer lexer = new RuleFormulaLexer(CharStreams.fromString(formula));
         CommonTokenStream tokens = new CommonTokenStream(lexer);
         RuleFormulaParser parser = new RuleFormulaParser(tokens);

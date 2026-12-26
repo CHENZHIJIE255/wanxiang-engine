@@ -29,7 +29,6 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.ConcurrentHashMap;
 
 /** 行动解析器：校验当前行动者/目标/condition/requirements，调用服务端检定，纯状态机应用效果。 */
 @Service
@@ -41,7 +40,6 @@ public class CombatActionResolver {
     private final FormulaEvaluator formulaEvaluator;
     private final CombatFormulaContextFactory contextFactory;
     private final RuleFormulaCompiler formulaCompiler;
-    private final ConcurrentHashMap<String, FormulaAst> formulaCache = new ConcurrentHashMap<>();
 
     public CombatResolution resolve(CombatState state, CombatActionRequest request) {
         if (state == null) throw new IllegalArgumentException("Combat state is required");
@@ -222,7 +220,7 @@ public class CombatActionResolver {
     }
 
     private int evaluateAmount(CombatState state, String actorId, String targetId, String formula, String label) {
-        FormulaAst ast = formulaCache.computeIfAbsent(formula, formulaCompiler::parse);
+        FormulaAst ast = formulaCompiler.parse(formula);
         String boundTarget = targetId.equals(actorId) ? null : targetId;
         CombatFormulaContext context = contextFactory.forAction(state, actorId, boundTarget);
         FormulaValue value = formulaEvaluator.evaluate(ast, context);

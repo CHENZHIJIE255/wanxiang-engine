@@ -2,6 +2,7 @@ package com.wanxiang.engine.handbook;
 
 import com.wanxiang.engine.scenario.ArcDef;
 import com.wanxiang.engine.scenario.CharacterDef;
+import com.wanxiang.engine.scenario.CombatActionDef;
 import com.wanxiang.engine.scenario.Extensible;
 import com.wanxiang.engine.scenario.ScenarioManifest;
 import com.wanxiang.engine.scenario.TemplateDef;
@@ -19,6 +20,10 @@ public final class HandbookModels {
             ScenarioManifest.class,
             ScenarioManifest.Entry.class,
             ScenarioManifest.PromptExtrasDef.class,
+            CombatActionDef.class,
+            CombatActionDef.RequirementDef.class,
+            CombatActionDef.CheckDef.class,
+            CombatActionDef.EffectDef.class,
             WorldDef.class,
             WorldDef.RegionDef.class,
             WorldDef.FactionDef.class,

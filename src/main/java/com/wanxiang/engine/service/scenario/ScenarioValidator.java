@@ -28,6 +28,7 @@ import com.wanxiang.engine.service.scenario.ScenarioValidationSupport.Collector;
 import static com.wanxiang.engine.service.scenario.ScenarioWorldValidator.*;
 import static com.wanxiang.engine.service.scenario.ScenarioCharacterValidator.*;
 import static com.wanxiang.engine.service.scenario.ScenarioArcValidator.*;
+import static com.wanxiang.engine.service.scenario.ScenarioCombatValidator.*;
 import static com.wanxiang.engine.service.scenario.ScenarioValidationSupport.*;
 
 /**
@@ -84,6 +85,7 @@ public final class ScenarioValidator {
         checkRequired(c, ScenarioManifest.Entry.class, "location",
                 manifest.getEntry() == null ? null : manifest.getEntry().getLocation(),
                 "scenario.json", "entry.location", "scenario.json is missing entry.location");
+        validateCombatActions(manifest, c);
 
         Set<String> regionIds = validateWorldActors(world.getRegions(), "region", c);
         Set<String> factionIds = validateWorldActors(world.getFactions(), "faction", c);

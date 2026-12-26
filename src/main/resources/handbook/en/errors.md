@@ -360,3 +360,24 @@ summary: Id contains illegal characters. Use only letters/digits/underscore/hyph
 
 ## ending_rules_missing
 summary: Ending has no rules or an empty rules list; add at least one rule (flag/npc/threat primitive).
+
+## combat_action_missing_id
+summary: A combat action is missing id. Add a unique id (1-16 chars) to every action.
+
+## combat_action_duplicate_id
+summary: Two combat actions share the same id. Every action id must be unique within the scenario.
+
+## combat_action_invalid_target_mode
+summary: targetMode is not SELF, SINGLE_OPPONENT, or ALL_OPPONENTS. Use an allowed value or omit it.
+
+## combat_action_invalid_requirement
+summary: A requirement has an invalid type, misses a required field, or has an empty combinator list. Fill statusId/hp/requirements/requirement according to type.
+
+## combat_action_invalid_check
+summary: The check configuration is invalid: missing attribute/formula, invalid dice formula, out-of-range modifier, or negative dc. Fix the check fields.
+
+## combat_action_invalid_effect
+summary: An effect has an invalid type/target, or ADD_STATUS/REMOVE_STATUS has no statusId. Fix the effect definition.
+
+## combat_action_invalid_formula
+summary: A condition or DAMAGE/HEAL formula cannot be parsed, has a mismatched type, uses an unregistered function/unknown variable, or uses dice in a condition. Use a valid restricted-DSL formula.

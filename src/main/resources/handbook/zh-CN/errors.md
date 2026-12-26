@@ -360,3 +360,24 @@ summary: ID 含非法字符。仅使用字母、数字、下划线、连字符�
 
 ## ending_rules_missing
 summary: 结局没有 rules 或 rules 为空；每个结局必须至少写 1 条规则（flag/npc/threat 原语）。
+
+## combat_action_missing_id
+summary: combatActions 中的行动缺少 id。为每个行动补上唯一 id（1–16 字符）。
+
+## combat_action_duplicate_id
+summary: combatActions 中存在重复 id。每个行动 id 必须全剧本唯一。
+
+## combat_action_invalid_target_mode
+summary: targetMode 不是 SELF、SINGLE_OPPONENT 或 ALL_OPPONENTS。改成允许值或省略。
+
+## combat_action_invalid_requirement
+summary: requirements 中的前提类型非法、缺少必需字段或组合为空。按 type 补全 statusId/hp/requirements/requirement。
+
+## combat_action_invalid_check
+summary: check 配置非法：缺少 attribute/formula、骰子公式无效、modifier 越界或 dc 为负。修正检定配置。
+
+## combat_action_invalid_effect
+summary: effects 中的效果类型/目标非法，或 ADD_STATUS/REMOVE_STATUS 缺少 statusId。修正效果定义。
+
+## combat_action_invalid_formula
+summary: condition 或 DAMAGE/HEAL 公式无法解析、类型不匹配、使用了未注册函数/未知变量，或条件中使用了骰子。改成受限 DSL 合法公式。

@@ -4,7 +4,11 @@ import com.wanxiang.engine.domain.state.SaveState;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wanxiang.engine.domain.actor.Actor;
+import com.wanxiang.engine.domain.combat.ActionDef;
+import com.wanxiang.engine.scenario.CombatActionDef;
 import com.wanxiang.engine.scenario.ScenarioManifest;
+import com.wanxiang.engine.service.combat.CombatActionCatalog;
+import com.wanxiang.engine.service.combat.CombatActionCompiler;
 import com.wanxiang.engine.scenario.ScenarioPackage;
 import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.store.ArcStore;
@@ -18,6 +22,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 剧本包装载与静态同步编排：统一通过 ScenarioPackage（JavaBean 模型）读取，
@@ -41,6 +47,8 @@ public class ScenarioLoader {
     private final ScenarioArcSyncer arcSyncer;
     private final ScenarioSaveInitializer saveInitializer;
     private final ScenarioTableCleaner tableCleaner;
+    private final CombatActionCatalog combatActionCatalog;
+    private final CombatActionCompiler combatActionCompiler;
     private final FileStore fileStore;
 
     /**
@@ -107,6 +115,16 @@ public class ScenarioLoader {
         worldSyncer.syncDocs(pkg.getRoot(), pkg.getWorld());
         characterSyncer.syncCharacters(pkg.getCharacters());
         arcSyncer.syncArcs(pkg.getArcs());
+        syncCombatActions(pkg);
+    }
+
+    private void syncCombatActions(ScenarioPackage pkg) {
+        List<ActionDef> compiled = new ArrayList<>();
+        List<CombatActionDef> defs = pkg.getManifest().getCombatActions();
+        if (defs != null) {
+            for (CombatActionDef def : defs) compiled.add(combatActionCompiler.compile(def));
+        }
+        combatActionCatalog.loadScenarioActions(compiled);
     }
 
     private void loadFresh(ScenarioPackage pkg) throws Exception {

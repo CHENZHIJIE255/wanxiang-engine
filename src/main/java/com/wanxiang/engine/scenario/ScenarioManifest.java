@@ -33,6 +33,7 @@ public class ScenarioManifest extends Extensible {
     private String startArc;
     private List<String> party = new ArrayList<>();
     private PromptExtrasDef promptExtras = new PromptExtrasDef();
+    private List<CombatActionDef> combatActions = new ArrayList<>();
 
     @Data
     @NoArgsConstructor
