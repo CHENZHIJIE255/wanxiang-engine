@@ -8,6 +8,7 @@ import com.wanxiang.engine.domain.combat.CombatEndEvaluator;
 import com.wanxiang.engine.domain.combat.CombatJoinProposal;
 import com.wanxiang.engine.domain.combat.CombatLegalAction;
 import com.wanxiang.engine.domain.combat.CombatLegalActions;
+import com.wanxiang.engine.domain.combat.CombatMemoryDraft;
 import com.wanxiang.engine.domain.combat.CombatOutcome;
 import com.wanxiang.engine.domain.combat.CombatStartProposal;
 import com.wanxiang.engine.domain.combat.CombatState;
@@ -47,6 +48,7 @@ public class CombatLoopService {
     private final CombatActionResolver actionResolver;
     private final CombatAiService aiService;
     private final CombatCandidateService candidateService;
+    private final CombatMemoryService memoryService;
     private final TurnSnapshotService snapshotService;
     private final IdGen idGen;
 
@@ -129,7 +131,19 @@ public class CombatLoopService {
     }
 
     public CombatOutcome finishCombat(long expectedRevision) {
-        CombatOutcome outcome = combatCommitService.finishCombat(expectedRevision);
+        CombatState current = currentCombatState()
+                .orElseThrow(() -> new IllegalStateException("No active combat"));
+        if (current.revision() != expectedRevision) {
+            throw new IllegalStateException("Stale combat revision: expected=" + expectedRevision
+                    + ", current=" + current.revision());
+        }
+        CombatOutcome predicted = CombatEndEvaluator.outcomeIfEnded(current)
+                .orElseThrow(() -> new IllegalStateException("Combat has not ended yet"));
+        SaveState save = saveStateStore.find(TurnPipeline.SLOT)
+                .orElseThrow(() -> new IllegalStateException("No save found; start or import a scenario first"));
+        // LLM 记忆精练在事务外进行（默认关闭；失败/超时自动回退确定性模板）；提交仍由 revision 栅栏兜底。
+        List<CombatMemoryDraft> aiMemories = memoryService.generate(save, current, predicted);
+        CombatOutcome outcome = combatCommitService.finishCombat(expectedRevision, aiMemories);
         snapshotService.captureCurrentSnapshot();
         return outcome;
     }

@@ -20,7 +20,7 @@ class PromptOrganizationTest {
 
     private static final List<String> ROLES = List.of(
             "facts.txt", "narrative.txt", "character_agent.txt", "review_knowledge.txt", "review_narrative.txt",
-            "state.txt", "summarize.txt");
+            "state.txt", "summarize.txt", "combat_memory.txt");
 
     private static final List<String> REVIEW_ROLES = List.of("review_knowledge.txt", "review_narrative.txt");
 
@@ -123,7 +123,8 @@ class PromptOrganizationTest {
                 java.util.Map.entry("review_knowledge.zh", 1400), java.util.Map.entry("review_knowledge.en", 2900),
                 java.util.Map.entry("review_narrative.zh", 2400), java.util.Map.entry("review_narrative.en", 5100),
                 java.util.Map.entry("character_agent.zh", 3100), java.util.Map.entry("character_agent.en", 6300),
-                java.util.Map.entry("narrative.zh", 900), java.util.Map.entry("narrative.en", 2000));
+                java.util.Map.entry("narrative.zh", 900), java.util.Map.entry("narrative.en", 2000),
+                java.util.Map.entry("combat_memory.zh", 1200), java.util.Map.entry("combat_memory.en", 2400));
         for (var e : budgets.entrySet()) {
             String name = e.getKey();
             String source = name.endsWith(".en") ? "prompts/en/" + name.substring(0, name.length() - 3) + ".txt"
@@ -172,7 +173,8 @@ class PromptOrganizationTest {
         String[] snapshotNames = {
                 "facts.zh", "facts.en", "narrative.zh", "narrative.en", "character_agent.zh", "character_agent.en",
                 "review_knowledge.zh", "review_knowledge.en", "review_narrative.zh", "review_narrative.en",
-                "state.zh", "state.en", "summarize.zh", "summarize.en", "editor", "editor.zh"
+                "state.zh", "state.en", "summarize.zh", "summarize.en", "combat_memory.zh", "combat_memory.en",
+                "editor", "editor.zh"
         };
         for (String name : snapshotNames) {
             String resource = snapshotResource(name);

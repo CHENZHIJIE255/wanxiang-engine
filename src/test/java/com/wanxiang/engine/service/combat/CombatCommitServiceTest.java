@@ -178,7 +178,8 @@ class CombatCommitServiceTest {
         assertEquals(10, ActorData.of(heroActor).combatProfile().currentHp(), "战后保留角色 HP");
         assertEquals(0, ActorData.of(enemyActor).combatProfile().currentHp(), "败者 HP 0 写回长期状态但不自动死亡");
         org.mockito.Mockito.verify(outcomeApplier).apply(any(SaveState.class), any(CombatOutcome.class),
-                any(CombatState.class), org.mockito.ArgumentMatchers.eq(5));
+                any(CombatState.class), org.mockito.ArgumentMatchers.eq(5),
+                org.mockito.ArgumentMatchers.anyList());
         assertEquals(15, state.getMinute(), "战斗内部 elapsedMinutes 在结束提交时结算到世界时钟");
         org.mockito.Mockito.verify(worldIntentService).advanceThreats(state, 15);
         org.mockito.Mockito.verify(worldIntentService).advanceIntents(state, 15);

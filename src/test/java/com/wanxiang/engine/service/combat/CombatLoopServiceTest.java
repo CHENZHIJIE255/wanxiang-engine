@@ -45,6 +45,7 @@ class CombatLoopServiceTest {
     private CombatActionResolver actionResolver;
     private CombatAiService aiService;
     private CombatCandidateService candidateService;
+    private CombatMemoryService memoryService;
     private SaveStateStore saveStateStore;
     private TurnSnapshotService snapshotService;
     private CombatLoopService service;
@@ -74,12 +75,14 @@ class CombatLoopServiceTest {
         actionResolver = mock(CombatActionResolver.class);
         aiService = mock(CombatAiService.class);
         candidateService = mock(CombatCandidateService.class);
+        memoryService = mock(CombatMemoryService.class);
         snapshotService = mock(TurnSnapshotService.class);
         saveStateStore = mock(SaveStateStore.class);
         IdGen idGen = mock(IdGen.class);
         when(idGen.next("enc")).thenReturn("enc_1");
         service = new CombatLoopService(actorStore, saveStateStore, gameSessionService,
-                combatCommitService, actionResolver, aiService, candidateService, snapshotService, idGen);
+                combatCommitService, actionResolver, aiService, candidateService, memoryService,
+                snapshotService, idGen);
     }
 
     @Test
@@ -171,11 +174,27 @@ class CombatLoopServiceTest {
         CombatState action = service.submitAction(new CombatActionRequest("c_hero", "defend", List.of()), 0);
         assertSame(committed, action);
 
+        CombatState ended = new CombatState("enc_1", 2, List.of("c_hero", "c_enemy"), 0,
+                List.of(
+                        new CombatantState("c_hero", "沈砚", "allies", 10, 10, List.of()),
+                        new CombatantState("c_enemy", "敌人", "enemies", 0, 8, List.of())),
+                0, 1L, List.of());
+        SaveState saved = saveStateWithCombat(ended);
+        when(saveStateStore.find(com.wanxiang.engine.service.turn.TurnPipeline.SLOT))
+                .thenReturn(Optional.of(saved));
         CombatOutcome outcome = new CombatOutcome("enc_1", "allies", List.of("allies"), List.of("enemies"),
                 List.of("c_hero"), List.of("c_enemy"), 2, 0, 3L);
-        when(combatCommitService.finishCombat(1L)).thenReturn(outcome);
+        com.wanxiang.engine.domain.combat.CombatMemoryDraft draft = new com.wanxiang.engine.domain.combat.CombatMemoryDraft(
+                "c_hero", "我打倒了敌人", "平静", 0.7, true);
+        when(memoryService.generate(any(SaveState.class), any(CombatState.class),
+                any(CombatOutcome.class))).thenReturn(List.of(draft));
+        when(combatCommitService.finishCombat(1L, List.of(draft))).thenReturn(outcome);
         assertSame(outcome, service.finishCombat(1L));
+        verify(memoryService).generate(any(SaveState.class), any(CombatState.class), any(CombatOutcome.class));
+        verify(combatCommitService).finishCombat(1L, List.of(draft));
         verify(snapshotService).captureCurrentSnapshot();
+
+        assertThrows(IllegalStateException.class, () -> service.finishCombat(0L), "过期 revision 不生成记忆/不提交");
     }
 
     @Test

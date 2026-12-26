@@ -186,4 +186,47 @@ class CombatOutcomeApplierTest {
         assertTrue(ally.getNote().contains("你（当时 HP 1/10）治疗 沈砚（当时 HP 5/10）5 点生命"), ally.getNote());
         assertFalse(ally.getNote().contains("prone"), "未参与的状态日志不写进个人记忆");
     }
+
+    @Test
+    void usesGatedAiMemoryDraftForMatchingActorAndKeepsEngineMetadata() {
+        EventStore eventStore = mock(EventStore.class);
+        MemoryStore memoryStore = mock(MemoryStore.class);
+        IdGen idGen = mock(IdGen.class);
+        when(idGen.next("e")).thenReturn("e_combat03");
+        when(idGen.next("m")).thenReturn("m_hero", "m_enemy");
+        SaveState state = SaveState.builder().slot("slot1").day(1).hour(8).minute(0)
+                .locationId("r_home").playerId("c_hero").data(new LinkedHashMap<>()).build();
+        CombatState finalState = new CombatState("enc_3", 1, List.of("c_hero", "c_enemy"), 0,
+                List.of(
+                        new CombatantState("c_hero", "沈砚", "allies", 8, 10, List.of()),
+                        new CombatantState("c_enemy", "敌人", "enemies", 0, 8, List.of())),
+                0, 2L, List.of(
+                new CombatLogEntry(1, CombatLogKind.DAMAGE, "c_hero", "c_enemy", 8, "",
+                        new CombatVitals(8, 10), new CombatVitals(8, 8))));
+        CombatOutcome outcome = new CombatOutcome("enc_3", "allies", List.of("allies"), List.of("enemies"),
+                List.of("c_hero"), List.of("c_enemy"), 1, 0, 2L);
+        CharacterViewBuilder viewBuilder = mock(CharacterViewBuilder.class);
+        when(viewBuilder.onSceneActorIds(state)).thenReturn(Set.of());
+        com.wanxiang.engine.domain.combat.CombatMemoryDraft draft =
+                new com.wanxiang.engine.domain.combat.CombatMemoryDraft(
+                        "c_enemy", "沈砚抢先开枪，我记住他。", "愤怒", 0.88, true);
+
+        new CombatOutcomeApplier(eventStore, memoryStore, idGen, viewBuilder)
+                .apply(state, outcome, finalState, 4, List.of(draft));
+
+        ArgumentCaptor<Memory> captor = ArgumentCaptor.forClass(Memory.class);
+        verify(memoryStore, times(2)).save(captor.capture());
+        Memory hero = captor.getAllValues().get(0);
+        Memory enemy = captor.getAllValues().get(1);
+        assertTrue(hero.getNote().contains("战斗胜利"), hero.getNote());
+        assertEquals(0.75, hero.getSalience());
+        assertEquals("沈砚抢先开枪，我记住他。", enemy.getNote());
+        assertEquals("愤怒", enemy.getEmotion());
+        assertEquals(0.88, enemy.getSalience());
+        assertEquals(",c_hero,", enemy.getSubjectIds(), "subjectIds 仍由引擎生成");
+        assertTrue(enemy.getKeywords().contains("attacked_me"));
+        assertEquals("combat", enemy.getKind());
+        assertEquals("e_combat03", enemy.getEventId());
+        assertEquals(Integer.valueOf(4), enemy.getTurnNo());
+    }
 }

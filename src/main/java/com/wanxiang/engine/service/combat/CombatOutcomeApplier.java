@@ -3,6 +3,7 @@ package com.wanxiang.engine.service.combat;
 import com.wanxiang.engine.domain.combat.CombatIntent;
 import com.wanxiang.engine.domain.combat.CombatLogEntry;
 import com.wanxiang.engine.domain.combat.CombatLogKind;
+import com.wanxiang.engine.domain.combat.CombatMemoryDraft;
 import com.wanxiang.engine.domain.combat.CombatOutcome;
 import com.wanxiang.engine.domain.combat.CombatState;
 import com.wanxiang.engine.domain.combat.CombatantState;
@@ -40,6 +41,11 @@ public class CombatOutcomeApplier {
     private final CharacterViewBuilder viewBuilder;
 
     public Event apply(SaveState state, CombatOutcome outcome, CombatState finalState, int turnNo) {
+        return apply(state, outcome, finalState, turnNo, List.of());
+    }
+
+    public Event apply(SaveState state, CombatOutcome outcome, CombatState finalState, int turnNo,
+                       List<CombatMemoryDraft> aiMemories) {
         if (state == null || outcome == null || finalState == null) {
             throw new IllegalArgumentException("Combat outcome apply requires state, outcome and final combat state");
         }
@@ -64,7 +70,8 @@ public class CombatOutcomeApplier {
             if (!actors.add(combatant.actorId())) continue;
             eventStore.saveEventActor(EventActor.builder()
                     .eventId(event.getId()).actorId(combatant.actorId()).role(EventRole.ACTOR).build());
-            memoryStore.save(personalMemory(state, outcome, finalState, event.getId(), combatant, turnNo));
+            CombatMemoryDraft draft = findDraft(aiMemories, combatant.actorId());
+            memoryStore.save(personalMemory(state, outcome, finalState, event.getId(), combatant, turnNo, draft));
         }
         // 在场但未参战的目击者只获得事件目击记录，不生成主观战斗记忆。
         for (String witnessId : viewBuilder.onSceneActorIds(state)) {
@@ -81,9 +88,17 @@ public class CombatOutcomeApplier {
         return value.length() <= max ? value : value.substring(0, max);
     }
 
+    private static CombatMemoryDraft findDraft(List<CombatMemoryDraft> drafts, String actorId) {
+        if (drafts == null || drafts.isEmpty()) return null;
+        for (CombatMemoryDraft draft : drafts) {
+            if (draft != null && actorId.equals(draft.actorId())) return draft;
+        }
+        return null;
+    }
+
     /** 每个参战者的主观战斗记忆：胜负、自身 HP/状态、对手/盟友、造成与承受伤害。 */
     private Memory personalMemory(SaveState state, CombatOutcome outcome, CombatState finalState,
-                                  String eventId, CombatantState self, int turnNo) {
+                                  String eventId, CombatantState self, int turnNo, CombatMemoryDraft draft) {
         boolean draw = outcome.winningSideId() == null;
         boolean won = !draw && self.side().equals(outcome.winningSideId());
         List<String> opponents = new ArrayList<>();
@@ -159,13 +174,17 @@ public class CombatOutcomeApplier {
             noteBuilder.append(PromptLabels.get("combat.020"))
                     .append(String.join(PromptLabels.get("combat.019"), personalLog));
         }
-        String note = limit(noteBuilder.toString(), 512);
-        String emotion = draw ? PromptLabels.get("combat.009")
+        String deterministicNote = limit(noteBuilder.toString(), 512);
+        String deterministicEmotion = draw ? PromptLabels.get("combat.009")
                 : (won ? PromptLabels.get("combat.007") : PromptLabels.get("combat.008"));
         List<String> keywordList = new ArrayList<>(List.of(
                 outcome.encounterId(), "combat", self.side(), draw ? "draw" : (won ? "win" : "loss")));
         if (attackedMe) keywordList.add("attacked_me");
         if (healedMe) keywordList.add("healed_me");
+        String note = draft != null ? draft.note() : deterministicNote;
+        String emotion = draft != null && !draft.emotion().isBlank()
+                ? draft.emotion() : deterministicEmotion;
+        double salience = draft != null ? draft.salience() : 0.75;
         String keywords = String.join(",", keywordList);
         return Memory.builder()
                 .id(idGen.next("m"))
@@ -173,7 +192,7 @@ public class CombatOutcomeApplier {
                 .eventId(eventId)
                 .note(note)
                 .emotion(emotion)
-                .salience(0.75)
+                .salience(salience)
                 .day(state.getDay()).hour(state.getHour()).minute(state.getMinute())
                 .important(true)
                 .subjectIds(MemoryMetadataService.serializeSubjectIds(subjects))

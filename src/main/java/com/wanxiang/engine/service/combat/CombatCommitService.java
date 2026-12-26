@@ -4,6 +4,7 @@ import com.wanxiang.engine.domain.actor.ActorCombatProfile;
 import com.wanxiang.engine.domain.combat.CombatActionRequest;
 import com.wanxiang.engine.domain.combat.CombatCommand;
 import com.wanxiang.engine.domain.combat.CombatEndEvaluator;
+import com.wanxiang.engine.domain.combat.CombatMemoryDraft;
 import com.wanxiang.engine.domain.combat.CombatOutcome;
 import com.wanxiang.engine.domain.combat.CombatState;
 import com.wanxiang.engine.domain.combat.CombatStateMachine;
@@ -27,6 +28,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.List;
 
 /** 战斗内部状态机提交入口：所有战斗指令/行动通过 StateCommitService 原子落库。 */
 @Service
@@ -82,6 +84,11 @@ public class CombatCommitService {
 
     /** 结束已满足终局条件的战斗：清 encounter、回到 STORY、外层 turnNo + 1，并返回结构化结果。 */
     public CombatOutcome finishCombat(long expectedRevision) {
+        return finishCombat(expectedRevision, List.of());
+    }
+
+    /** 带已校验 AI 记忆草稿的结束提交；草稿必须已在事务外生成并通过门禁。 */
+    public CombatOutcome finishCombat(long expectedRevision, List<CombatMemoryDraft> aiMemories) {
         SaveState snapshot = saveStateStore.find(TurnPipeline.SLOT)
                 .orElseThrow(() -> new IllegalStateException("No save found; start or import a scenario first"));
         SaveStateData snapshotData = SaveStateData.of(snapshot);
@@ -110,7 +117,7 @@ public class CombatCommitService {
                     actorStore.save(actor);
                 });
             }
-            outcomeApplier.apply(state, outcome, existing, nextTurn);
+            outcomeApplier.apply(state, outcome, existing, nextTurn, aiMemories);
             data.combatState(null);
             data.gameSession(current.finishCombat());
             return outcome;
