@@ -1,14 +1,17 @@
 package com.wanxiang.engine.service.combat;
 
+import com.wanxiang.engine.domain.combat.CombatActionRequest;
 import com.wanxiang.engine.domain.combat.CombatLogKind;
 import com.wanxiang.engine.domain.combat.CombatState;
 import com.wanxiang.engine.domain.combat.CombatantState;
 import com.wanxiang.engine.domain.combat.DamageCommand;
 import com.wanxiang.engine.domain.combat.JoinCombatCommand;
-import com.wanxiang.engine.domain.state.GameMode;
 import com.wanxiang.engine.domain.state.GameSessionState;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.coordination.ApplicationCoordinator;
+import com.wanxiang.engine.service.rules.CheckLogStore;
+import com.wanxiang.engine.service.rules.CheckService;
+import com.wanxiang.engine.service.rules.DiceRoller;
 import com.wanxiang.engine.service.session.StateCommitService;
 import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.state.SaveStateSchema;
@@ -23,6 +26,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.function.Supplier;
+import java.util.random.RandomGenerator;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -62,7 +66,13 @@ class CombatCommitServiceTest {
             ((Runnable) inv.getArgument(0)).run();
             return null;
         }).when(coordinator).runWithTurnLock(any(Runnable.class));
-        service = new CombatCommitService(store, new StateCommitService(store, coordinator));
+        RandomGenerator random = mock(RandomGenerator.class);
+        when(random.nextInt(20)).thenReturn(15);
+        when(random.nextInt(6)).thenReturn(4);
+        DiceRoller roller = new DiceRoller(random);
+        CombatActionResolver resolver = new CombatActionResolver(
+                new CombatActionCatalog(), new CheckService(roller), roller);
+        service = new CombatCommitService(store, new StateCommitService(store, coordinator), resolver, new CheckLogStore());
     }
 
     @Test
@@ -89,5 +99,27 @@ class CombatCommitServiceTest {
         assertEquals(List.of("c_hero", "c_enemy", "c_ally"), joined.turnOrder());
         assertEquals(0, joined.activeTurnIndex());
         assertEquals(2, SaveStateData.of(state).combatState().revision());
+    }
+
+    @Test
+    void submitActionResolvesCheckDamageAndAdvancesAtomically() {
+        CombatState committed = service.submitAction(
+                new CombatActionRequest("c_hero", CombatActionCatalog.BASIC_ATTACK, List.of("c_enemy")), 0);
+        assertEquals(3, committed.combatant("c_enemy").orElseThrow().currentHp());
+        assertEquals(1, committed.revision());
+        assertEquals(1, committed.activeTurnIndex());
+        assertEquals(1, SaveStateData.of(state).checkLog().size());
+        assertTrue(SaveStateData.of(state).checkLog().get(0).success());
+        assertEquals(16, SaveStateData.of(state).checkLog().get(0).total());
+        assertEquals(4, SaveStateData.of(state).turnNo(), "行动提交不推进外层 turnNo");
+
+        assertThrows(IllegalStateException.class,
+                () -> service.submitAction(new CombatActionRequest("c_hero", CombatActionCatalog.BASIC_ATTACK, List.of("c_enemy")), 0));
+        assertEquals(1, SaveStateData.of(state).checkLog().size(), "被拒绝的行动不得写 checkLog");
+        assertEquals(1, SaveStateData.of(state).combatState().revision());
+
+        assertThrows(IllegalStateException.class,
+                () -> service.submitAction(new CombatActionRequest("c_hero", CombatActionCatalog.BASIC_ATTACK, List.of("c_enemy")), 1),
+                "非当前行动者应被拒绝");
     }
 }

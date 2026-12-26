@@ -61,7 +61,7 @@ public record CombatState(
         return new CombatState(encounterId, roundNo, turnOrder, activeTurnIndex, combatants, elapsedMinutes, nextRevision, log);
     }
 
-    CombatState appendLog(CombatLogEntry entry) {
+    public CombatState appendLog(CombatLogEntry entry) {
         if (entry == null) return this;
         List<CombatLogEntry> next = new ArrayList<>(log);
         next.add(entry);

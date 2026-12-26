@@ -1,0 +1,109 @@
+package com.wanxiang.engine.service.combat;
+
+import com.wanxiang.engine.domain.combat.ActionDef;
+import com.wanxiang.engine.domain.combat.ActionTargetMode;
+import com.wanxiang.engine.domain.combat.CombatActionRequest;
+import com.wanxiang.engine.domain.combat.CombatLogKind;
+import com.wanxiang.engine.domain.combat.CombatState;
+import com.wanxiang.engine.domain.combat.CombatantState;
+import com.wanxiang.engine.domain.combat.Effect;
+import com.wanxiang.engine.domain.combat.EffectTarget;
+import com.wanxiang.engine.domain.combat.Requirement;
+import com.wanxiang.engine.service.rules.CheckService;
+import com.wanxiang.engine.service.rules.DiceRoller;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.random.RandomGenerator;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class CombatActionResolverTest {
+
+    private RandomGenerator random;
+    private CombatActionCatalog catalog;
+    private CombatActionResolver resolver;
+
+    @BeforeEach
+    void setUp() {
+        random = mock(RandomGenerator.class);
+        DiceRoller roller = new DiceRoller(random);
+        catalog = new CombatActionCatalog();
+        resolver = new CombatActionResolver(catalog, new CheckService(roller), roller);
+    }
+
+    private CombatState state() {
+        return new CombatState("enc_1", 1, List.of("c_hero", "c_enemy"), 0,
+                List.of(
+                        new CombatantState("c_hero", "沈砚", "ally", 10, 10, List.of()),
+                        new CombatantState("c_enemy", "敌人", "enemy", 8, 8, List.of())),
+                0, 0L, List.of());
+    }
+
+    @Test
+    void basicAttackSuccessAppliesDamageAndAdvancesTurn() {
+        when(random.nextInt(20)).thenReturn(12);
+        when(random.nextInt(6)).thenReturn(3);
+        CombatResolution resolution = resolver.resolve(state(),
+                new CombatActionRequest("c_hero", CombatActionCatalog.BASIC_ATTACK, List.of("c_enemy")));
+
+        CombatState next = resolution.state();
+        assertEquals(4, next.combatant("c_enemy").orElseThrow().currentHp());
+        assertEquals(1, next.activeTurnIndex());
+        assertEquals(1, resolution.checks().size());
+        assertTrue(resolution.checks().get(0).success());
+        assertEquals(13, resolution.checks().get(0).total());
+        assertTrue(next.log().stream().anyMatch(e -> e.kind() == CombatLogKind.ACTION));
+        assertTrue(next.log().stream().anyMatch(e -> e.kind() == CombatLogKind.CHECK));
+        assertTrue(next.log().stream().anyMatch(e -> e.kind() == CombatLogKind.DAMAGE && e.amount() == 4));
+        assertTrue(next.log().stream().anyMatch(e -> e.kind() == CombatLogKind.TURN_ADVANCE));
+    }
+
+    @Test
+    void failedCheckSkipsEffectsButConsumesTurn() {
+        when(random.nextInt(20)).thenReturn(5);
+        CombatResolution resolution = resolver.resolve(state(),
+                new CombatActionRequest("c_hero", CombatActionCatalog.BASIC_ATTACK, List.of("c_enemy")));
+
+        CombatState next = resolution.state();
+        assertEquals(8, next.combatant("c_enemy").orElseThrow().currentHp());
+        assertEquals(1, next.activeTurnIndex());
+        assertFalse(resolution.checks().get(0).success());
+        assertTrue(next.log().stream().noneMatch(e -> e.kind() == CombatLogKind.DAMAGE));
+        assertTrue(next.log().stream().anyMatch(e -> e.kind() == CombatLogKind.CHECK));
+    }
+
+    @Test
+    void selfActionAddsStatusWithoutCheck() {
+        CombatResolution resolution = resolver.resolve(state(),
+                new CombatActionRequest("c_hero", CombatActionCatalog.DEFEND, List.of()));
+        CombatState next = resolution.state();
+        assertTrue(next.combatant("c_hero").orElseThrow().statusIds().contains("defending"));
+        assertEquals(1, next.activeTurnIndex());
+        assertTrue(resolution.checks().isEmpty());
+        assertTrue(next.log().stream().anyMatch(e -> e.kind() == CombatLogKind.STATUS_ADD));
+    }
+
+    @Test
+    void rejectsInactiveActorInvalidTargetsAndUnmetRequirements() {
+        assertThrows(IllegalStateException.class, () -> resolver.resolve(state(),
+                new CombatActionRequest("c_enemy", CombatActionCatalog.BASIC_ATTACK, List.of("c_hero"))));
+        assertThrows(IllegalArgumentException.class, () -> resolver.resolve(state(),
+                new CombatActionRequest("c_hero", CombatActionCatalog.BASIC_ATTACK, List.of("c_hero"))));
+        assertThrows(IllegalArgumentException.class, () -> resolver.resolve(state(),
+                new CombatActionRequest("c_hero", CombatActionCatalog.BASIC_ATTACK, List.of("missing"))));
+        assertThrows(IllegalArgumentException.class, () -> resolver.resolve(state(),
+                new CombatActionRequest("c_hero", "unknown_action", List.of("c_enemy"))));
+        assertThrows(IllegalArgumentException.class, () -> resolver.resolve(state(),
+                new CombatActionRequest("c_hero", CombatActionCatalog.DEFEND, List.of("c_enemy"))));
+
+        catalog.register(new ActionDef("power_strike", "重击", ActionTargetMode.SINGLE_OPPONENT,
+                List.of(new Requirement.HasStatus("focused"), new Requirement.Not(new Requirement.HpAtMost(10))),
+                null, List.of(new Effect.Damage(EffectTarget.TARGET, "1d6"))));
+        assertThrows(IllegalStateException.class, () -> resolver.resolve(state(),
+                new CombatActionRequest("c_hero", "power_strike", List.of("c_enemy"))));
+    }
+}

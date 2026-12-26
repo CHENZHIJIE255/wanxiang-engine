@@ -26,7 +26,7 @@ public class DiceRoller {
         this(new SecureRandom());
     }
 
-    DiceRoller(RandomGenerator random) {
+    public DiceRoller(RandomGenerator random) {
         if (random == null) throw new IllegalArgumentException("Random generator is required");
         this.random = random;
     }
