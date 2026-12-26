@@ -31,6 +31,7 @@
     <langchain4j.version>1.25.0</langchain4j.version>
     <jtokkit.version>1.1.0</jtokkit.version>
     <java-diff-utils.version>4.18</java-diff-utils.version>
+    <antlr4.version>4.13.0</antlr4.version>
   </properties>
 
   <dependencyManagement>
@@ -103,6 +104,12 @@
     <dependency>
       <groupId>com.fasterxml.jackson.dataformat</groupId>
       <artifactId>jackson-dataformat-xml</artifactId>
+    </dependency>
+    <!-- 高级规则/公式 DSL 解析（BSD-3-Clause，生成 parser 在 service 边界使用） -->
+    <dependency>
+      <groupId>org.antlr</groupId>
+      <artifactId>antlr4-runtime</artifactId>
+      <version>${antlr4.version}</version>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -178,6 +185,22 @@
             </path>
           </annotationProcessorPaths>
         </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.antlr</groupId>
+        <artifactId>antlr4-maven-plugin</artifactId>
+        <version>${antlr4.version}</version>
+        <executions>
+          <execution>
+            <id>antlr</id>
+            <goals>
+              <goal>antlr4</goal>
+            </goals>
+            <configuration>
+              <visitor>true</visitor>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
     </plugins>
   </build>
