@@ -5,6 +5,8 @@ import com.wanxiang.engine.domain.combat.ActionTargetMode;
 import com.wanxiang.engine.domain.combat.AddStatusCommand;
 import com.wanxiang.engine.domain.combat.AdvanceTurnCommand;
 import com.wanxiang.engine.domain.combat.CombatActionRequest;
+import com.wanxiang.engine.domain.combat.CombatEndEvaluator;
+import com.wanxiang.engine.domain.combat.CombatLegalAction;
 import com.wanxiang.engine.domain.combat.CombatLogEntry;
 import com.wanxiang.engine.domain.combat.CombatLogKind;
 import com.wanxiang.engine.domain.combat.CombatState;
@@ -133,20 +135,75 @@ public class CombatActionResolver {
             CombatantState target = state.combatant(targetId)
                     .orElseThrow(() -> new IllegalArgumentException("Unknown target: " + targetId));
             requireOpponent(actor, target);
+            if (!CombatEndEvaluator.isActive(target)) {
+                throw new IllegalArgumentException("Target is not active: " + targetId);
+            }
             return List.of(targetId);
         }
         if (mode == ActionTargetMode.ALL_OPPONENTS) {
             if (!requested.isEmpty()) throw new IllegalArgumentException("ALL_OPPONENTS action cannot specify targets");
-            List<String> targets = new ArrayList<>();
-            for (CombatantState c : state.combatants()) {
-                if (c != null && !c.actorId().equals(actor.actorId()) && !sameSide(actor, c)) {
-                    targets.add(c.actorId());
-                }
-            }
+            List<String> targets = activeOpponents(state, actor);
             if (targets.isEmpty()) throw new IllegalArgumentException("No legal opponents in encounter");
             return targets;
         }
         throw new IllegalArgumentException("Unsupported target mode: " + mode);
+    }
+
+    /** 枚举当前行动者的全部合法行动与合法目标；条件按候选目标逐一判定，引擎提交时仍会硬校验。 */
+    public List<CombatLegalAction> legalActions(CombatState state) {
+        if (state == null || state.turnOrder().isEmpty() || CombatEndEvaluator.isEnded(state)) return List.of();
+        String activeActorId = state.turnOrder().get(state.activeTurnIndex());
+        CombatantState actor = state.combatant(activeActorId).orElse(null);
+        if (actor == null || !CombatEndEvaluator.isActive(actor)) return List.of();
+        List<CombatLegalAction> out = new ArrayList<>();
+        for (ActionDef action : catalog.all()) {
+            if (!meets(actor, action.requirements())) continue;
+            if (action.targetMode() == ActionTargetMode.SELF) {
+                if (conditionMet(state, actor.actorId(), actor.actorId(), action.condition())) {
+                    out.add(new CombatLegalAction(action.id(), action.name(), action.targetMode(), List.of()));
+                }
+                continue;
+            }
+            List<String> opponents = activeOpponents(state, actor);
+            if (action.targetMode() == ActionTargetMode.SINGLE_OPPONENT) {
+                List<String> legalTargets = new ArrayList<>();
+                for (String targetId : opponents) {
+                    if (conditionMet(state, actor.actorId(), targetId, action.condition())) {
+                        legalTargets.add(targetId);
+                    }
+                }
+                if (!legalTargets.isEmpty()) {
+                    out.add(new CombatLegalAction(action.id(), action.name(), action.targetMode(), legalTargets));
+                }
+                continue;
+            }
+            if (action.targetMode() == ActionTargetMode.ALL_OPPONENTS && !opponents.isEmpty()
+                    && conditionMet(state, actor.actorId(), null, action.condition())) {
+                out.add(new CombatLegalAction(action.id(), action.name(), action.targetMode(), opponents));
+            }
+        }
+        return List.copyOf(out);
+    }
+
+    private List<String> activeOpponents(CombatState state, CombatantState actor) {
+        List<String> targets = new ArrayList<>();
+        for (CombatantState c : state.combatants()) {
+            if (c != null && !c.actorId().equals(actor.actorId()) && !sameSide(actor, c)
+                    && CombatEndEvaluator.isActive(c)) {
+                targets.add(c.actorId());
+            }
+        }
+        return targets;
+    }
+
+    private boolean conditionMet(CombatState state, String actorId, String targetId, FormulaAst condition) {
+        if (condition == null) return true;
+        try {
+            CombatFormulaContext context = contextFactory.forAction(state, actorId, targetId);
+            return formulaEvaluator.evaluateBoolean(condition, context);
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return false;
+        }
     }
 
     private void requireOpponent(CombatantState actor, CombatantState target) {

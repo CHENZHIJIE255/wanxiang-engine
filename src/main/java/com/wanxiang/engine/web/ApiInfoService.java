@@ -70,7 +70,9 @@ public class ApiInfoService {
         Map<String, String> map = new LinkedHashMap<>();
         add(map, "GET /api/combat/state", "查看当前战斗遭遇状态（非 COMBAT 模式 active=false）");
         add(map, "POST /api/combat/start", "发起战斗：JSON body {\"initiatorId\":\"...\",\"targetIds\":[\"...\"],\"initiatorAllyIds\":[],\"targetAllyIds\":[],\"reason\":\"...\"}");
+        add(map, "GET /api/combat/legal-actions", "查看当前行动者可选的合法动作与目标列表");
         add(map, "POST /api/combat/action", "提交当前战斗行动：JSON body {\"actorId\":\"...\",\"actionId\":\"basic_attack\",\"targetIds\":[\"...\"],\"expectedRevision\":0}");
+        add(map, "POST /api/combat/ai-action", "AI 从合法动作/目标中确定性选择并提交一次行动：JSON body {\"expectedRevision\":0}");
         add(map, "POST /api/combat/finish", "结束已满足终局条件的战斗并 commit 故事回合：JSON body {\"expectedRevision\":0}");
         add(map, "POST /api/turn", "执行一回合：JSON body {\"input\":\"你的行动\"}");
         add(map, "POST /api/turn/stream", "流式执行一回合（SSE）：推送 stage 阶段进度事件与审校后的最终 result（不提前推送叙事 token）；JSON body {\"input\":\"你的行动\"}");

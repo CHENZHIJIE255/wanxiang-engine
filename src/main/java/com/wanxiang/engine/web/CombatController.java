@@ -1,6 +1,7 @@
 package com.wanxiang.engine.web;
 
 import com.wanxiang.engine.domain.combat.CombatActionRequest;
+import com.wanxiang.engine.domain.combat.CombatLegalActions;
 import com.wanxiang.engine.domain.combat.CombatOutcome;
 import com.wanxiang.engine.domain.combat.CombatStartProposal;
 import com.wanxiang.engine.domain.combat.CombatState;
@@ -35,6 +36,18 @@ public class CombatController {
         return out;
     }
 
+    @GetMapping("/legal-actions")
+    public Map<String, Object> legalActions() {
+        Optional<CombatLegalActions> options = combatLoopService.legalActions();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("active", options.isPresent());
+        options.ifPresent(value -> {
+            out.put("actorId", value.actorId());
+            out.put("actions", value.actions());
+        });
+        return out;
+    }
+
     @PostMapping("/start")
     public CombatState start(@RequestBody(required = false) Map<String, Object> body) {
         Map<String, Object> req = body == null ? Map.of() : body;
@@ -55,6 +68,12 @@ public class CombatController {
                 text(req.get("actionId")),
                 stringList(req.get("targetIds"), "targetIds"));
         return combatLoopService.submitAction(request, requiredRevision(req));
+    }
+
+    @PostMapping("/ai-action")
+    public CombatState aiAction(@RequestBody(required = false) Map<String, Object> body) {
+        Map<String, Object> req = body == null ? Map.of() : body;
+        return combatLoopService.autoAction(requiredRevision(req));
     }
 
     @PostMapping("/finish")

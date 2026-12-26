@@ -1,6 +1,9 @@
 package com.wanxiang.engine.web;
 
+import com.wanxiang.engine.domain.combat.ActionTargetMode;
 import com.wanxiang.engine.domain.combat.CombatActionRequest;
+import com.wanxiang.engine.domain.combat.CombatLegalAction;
+import com.wanxiang.engine.domain.combat.CombatLegalActions;
 import com.wanxiang.engine.domain.combat.CombatOutcome;
 import com.wanxiang.engine.domain.combat.CombatStartProposal;
 import com.wanxiang.engine.domain.combat.CombatState;
@@ -54,6 +57,20 @@ class CombatControllerTest {
         ArgumentCaptor<CombatActionRequest> request = ArgumentCaptor.forClass(CombatActionRequest.class);
         verify(loop).submitAction(request.capture(), eq(2L));
         assertEquals("basic_attack", request.getValue().actionId());
+
+        CombatLegalActions legal = new CombatLegalActions("c_hero", List.of(
+                new CombatLegalAction("basic_attack", "基础攻击", ActionTargetMode.SINGLE_OPPONENT, List.of("c_enemy"))));
+        when(loop.legalActions()).thenReturn(Optional.empty());
+        assertEquals(false, controller.legalActions().get("active"));
+        when(loop.legalActions()).thenReturn(Optional.of(legal));
+        Map<String, Object> legalView = controller.legalActions();
+        assertEquals(true, legalView.get("active"));
+        assertEquals("c_hero", legalView.get("actorId"));
+        assertSame(legal.actions(), legalView.get("actions"));
+
+        when(loop.autoAction(2L)).thenReturn(state);
+        assertSame(state, controller.aiAction(Map.of("expectedRevision", 2)));
+        assertThrows(IllegalArgumentException.class, () -> controller.aiAction(Map.of()));
 
         CombatOutcome outcome = new CombatOutcome("enc_1", "initiator", List.of("initiator"), List.of("target"),
                 List.of("c_hero"), List.of("c_enemy"), 2, 0, 3L);

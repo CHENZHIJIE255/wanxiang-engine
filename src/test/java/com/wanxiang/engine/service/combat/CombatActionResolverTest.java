@@ -121,6 +121,39 @@ class CombatActionResolverTest {
     }
 
     @Test
+    void enumeratesOnlyLegalActionsAndTargetsForActiveCombatant() {
+        CombatState state = new CombatState("enc_1", 1, List.of("c_hero", "c_enemy", "c_enemy2", "c_dead"), 0,
+                List.of(
+                        new CombatantState("c_hero", "沈砚", "ally", 10, 10, List.of()),
+                        new CombatantState("c_enemy", "敌人甲", "enemy", 8, 8, List.of()),
+                        new CombatantState("c_enemy2", "敌人乙", "enemy", 3, 8, List.of()),
+                        new CombatantState("c_dead", "倒地敌人", "enemy", 0, 8, List.of())),
+                0, 0L, List.of());
+
+        List<com.wanxiang.engine.domain.combat.CombatLegalAction> base = resolver.legalActions(state);
+        assertEquals(List.of(CombatActionCatalog.BASIC_ATTACK, CombatActionCatalog.DEFEND),
+                base.stream().map(com.wanxiang.engine.domain.combat.CombatLegalAction::actionId).toList());
+        assertEquals(List.of("c_enemy", "c_enemy2"), base.get(0).legalTargetIds(),
+                "倒地目标不可选，只枚举活跃敌对目标");
+        assertTrue(base.get(1).legalTargetIds().isEmpty(), "SELF 行动不需要目标");
+
+        FormulaAst condition = compiler.parse("target.hp < 5");
+        RuleFormulaTypeChecker.check(condition, Map.of("target.hp", ValueType.INT), registry);
+        catalog.register(new ActionDef("finish_blow", "收割", ActionTargetMode.SINGLE_OPPONENT,
+                List.of(), null, List.of(new Effect.Damage(EffectTarget.TARGET, "1d4")), condition));
+        List<com.wanxiang.engine.domain.combat.CombatLegalAction> conditional = resolver.legalActions(state);
+        com.wanxiang.engine.domain.combat.CombatLegalAction finish = conditional.stream()
+                .filter(a -> "finish_blow".equals(a.actionId())).findFirst().orElseThrow();
+        assertEquals(List.of("c_enemy2"), finish.legalTargetIds(), "条件公式按候选目标过滤");
+
+        assertTrue(resolver.legalActions(new CombatState("enc_1", 1, List.of("c_hero", "c_enemy2"), 0,
+                List.of(
+                        new CombatantState("c_hero", "沈砚", "ally", 10, 10, List.of()),
+                        new CombatantState("c_enemy2", "敌人乙", "enemy", 3, 8, List.of("dead"))),
+                0, 0L, List.of())).isEmpty(), "战斗已结束或行动者不可行动时无合法动作");
+    }
+
+    @Test
     void swordQiUsesCombatSnapshotConditionAndFormulaDamage() {
         FormulaAst condition = compiler.parse(
                 "all(hp > 50, hasStatus(\"focused\"), magical > 5, target.hp < 20)");

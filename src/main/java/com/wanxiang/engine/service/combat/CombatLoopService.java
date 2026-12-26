@@ -4,6 +4,8 @@ import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.domain.actor.ActorCombatProfile;
 import com.wanxiang.engine.domain.combat.CombatActionRequest;
 import com.wanxiang.engine.domain.combat.CombatEndEvaluator;
+import com.wanxiang.engine.domain.combat.CombatLegalAction;
+import com.wanxiang.engine.domain.combat.CombatLegalActions;
 import com.wanxiang.engine.domain.combat.CombatOutcome;
 import com.wanxiang.engine.domain.combat.CombatStartProposal;
 import com.wanxiang.engine.domain.combat.CombatState;
@@ -41,10 +43,11 @@ public class CombatLoopService {
     private final SaveStateStore saveStateStore;
     private final GameSessionService gameSessionService;
     private final CombatCommitService combatCommitService;
+    private final CombatActionResolver actionResolver;
+    private final CombatAiService aiService;
     private final TurnSnapshotService snapshotService;
     private final IdGen idGen;
 
-    /** 玩家/AI 发起战斗：校验提案参与者后进入 COMBAT，不推进外层 turnNo。 */
     /** 当前活动战斗状态；非 COMBAT 模式返回 empty。 */
     public Optional<CombatState> currentCombatState() {
         SaveState st = saveStateStore.find(TurnPipeline.SLOT)
@@ -54,6 +57,7 @@ public class CombatLoopService {
         return Optional.ofNullable(data.combatState());
     }
 
+    /** 玩家/AI 发起战斗：校验提案参与者后进入 COMBAT，不推进外层 turnNo。 */
     public CombatState startCombat(CombatStartProposal proposal) {
         if (proposal == null) throw new IllegalArgumentException("Combat start proposal is required");
         CombatState state = startCombat(proposal.toSetups());
@@ -106,6 +110,25 @@ public class CombatLoopService {
 
     public CombatState submitAction(CombatActionRequest request, long expectedRevision) {
         return combatCommitService.submitAction(request, expectedRevision);
+    }
+
+    /** 当前行动者的合法动作/目标列表；不在战斗中或战斗已结束时返回 empty。 */
+    public Optional<CombatLegalActions> legalActions() {
+        Optional<CombatState> combat = currentCombatState();
+        if (combat.isEmpty()) return Optional.empty();
+        CombatState state = combat.get();
+        List<CombatLegalAction> actions = actionResolver.legalActions(state);
+        if (state.turnOrder().isEmpty()) return Optional.empty();
+        String actorId = state.turnOrder().get(state.activeTurnIndex());
+        return Optional.of(new CombatLegalActions(actorId, actions));
+    }
+
+    /** AI 从合法动作/目标中确定性选择并提交一次行动；不推进外层 turnNo。 */
+    public CombatState autoAction(long expectedRevision) {
+        CombatState current = currentCombatState()
+                .orElseThrow(() -> new IllegalStateException("No active combat"));
+        CombatActionRequest request = aiService.chooseAction(current);
+        return submitAction(request, expectedRevision);
     }
 
     public CombatOutcome finishCombat(long expectedRevision) {

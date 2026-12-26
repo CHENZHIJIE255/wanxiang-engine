@@ -2,6 +2,8 @@ package com.wanxiang.engine.service.combat;
 
 import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.domain.combat.CombatActionRequest;
+import com.wanxiang.engine.domain.combat.CombatLegalAction;
+import com.wanxiang.engine.domain.combat.CombatLegalActions;
 import com.wanxiang.engine.domain.combat.CombatOutcome;
 import com.wanxiang.engine.domain.combat.CombatStartProposal;
 import com.wanxiang.engine.domain.combat.CombatState;
@@ -9,8 +11,10 @@ import com.wanxiang.engine.domain.combat.CombatantSetup;
 import com.wanxiang.engine.domain.combat.CombatantState;
 import com.wanxiang.engine.domain.shared.ActorKind;
 import com.wanxiang.engine.domain.state.GameSessionState;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.IdGen;
 import com.wanxiang.engine.service.session.GameSessionService;
+import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.service.turn.TurnSnapshotService;
@@ -36,6 +40,9 @@ class CombatLoopServiceTest {
     private final Map<String, Actor> actors = new LinkedHashMap<>();
     private GameSessionService gameSessionService;
     private CombatCommitService combatCommitService;
+    private CombatActionResolver actionResolver;
+    private CombatAiService aiService;
+    private SaveStateStore saveStateStore;
     private TurnSnapshotService snapshotService;
     private CombatLoopService service;
     private AtomicReference<CombatState> started;
@@ -59,12 +66,14 @@ class CombatLoopServiceTest {
             return GameSessionState.story().enterCombat("enc_1");
         });
         combatCommitService = mock(CombatCommitService.class);
+        actionResolver = mock(CombatActionResolver.class);
+        aiService = mock(CombatAiService.class);
         snapshotService = mock(TurnSnapshotService.class);
-        SaveStateStore saveStateStore = mock(SaveStateStore.class);
+        saveStateStore = mock(SaveStateStore.class);
         IdGen idGen = mock(IdGen.class);
         when(idGen.next("enc")).thenReturn("enc_1");
         service = new CombatLoopService(actorStore, saveStateStore, gameSessionService,
-                combatCommitService, snapshotService, idGen);
+                combatCommitService, actionResolver, aiService, snapshotService, idGen);
     }
 
     @Test
@@ -134,5 +143,45 @@ class CombatLoopServiceTest {
         when(combatCommitService.finishCombat(1L)).thenReturn(outcome);
         assertSame(outcome, service.finishCombat(1L));
         verify(snapshotService).captureCurrentSnapshot();
+    }
+
+    @Test
+    void exposesLegalActionsAndSubmitsAiChosenAction() {
+        CombatState combat = new CombatState("enc_1", 1, List.of("c_hero", "c_enemy"), 0,
+                List.of(
+                        new CombatantState("c_hero", "沈砚", "allies", 10, 10, List.of()),
+                        new CombatantState("c_enemy", "敌人", "enemies", 8, 8, List.of())),
+                0, 2L, List.of());
+        when(saveStateStore.find(com.wanxiang.engine.service.turn.TurnPipeline.SLOT))
+                .thenReturn(Optional.of(saveStateWithCombat(combat)));
+        when(actionResolver.legalActions(combat)).thenReturn(List.of(
+                new CombatLegalAction(CombatActionCatalog.BASIC_ATTACK, "基础攻击",
+                        com.wanxiang.engine.domain.combat.ActionTargetMode.SINGLE_OPPONENT, List.of("c_enemy"))));
+
+        Optional<CombatLegalActions> options = service.legalActions();
+        assertTrue(options.isPresent());
+        assertEquals("c_hero", options.get().actorId());
+        assertEquals(1, options.get().actions().size());
+        assertEquals(List.of("c_enemy"), options.get().actions().get(0).legalTargetIds());
+
+        CombatActionRequest chosen = new CombatActionRequest("c_hero", CombatActionCatalog.BASIC_ATTACK, List.of("c_enemy"));
+        when(aiService.chooseAction(combat)).thenReturn(chosen);
+        when(combatCommitService.submitAction(chosen, 2L)).thenReturn(combat.withRevision(3L));
+        assertEquals(3L, service.autoAction(2L).revision());
+        verify(aiService).chooseAction(combat);
+
+        when(saveStateStore.find(com.wanxiang.engine.service.turn.TurnPipeline.SLOT))
+                .thenReturn(Optional.of(SaveState.builder().slot("slot1").data(new LinkedHashMap<>()).build()));
+        assertTrue(service.legalActions().isEmpty());
+        assertThrows(IllegalStateException.class, () -> service.autoAction(0L));
+    }
+
+    private static SaveState saveStateWithCombat(CombatState combat) {
+        SaveState state = SaveState.builder().slot("slot1").day(1).hour(8).minute(0)
+                .locationId("r_home").playerId("c_hero").data(new LinkedHashMap<>()).build();
+        SaveStateData data = SaveStateData.of(state);
+        data.gameSession(GameSessionState.story().enterCombat(combat.encounterId()));
+        data.combatState(combat);
+        return state;
     }
 }
