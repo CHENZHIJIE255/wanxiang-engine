@@ -12,6 +12,7 @@ import com.wanxiang.engine.domain.state.GameSessionState;
 import com.wanxiang.engine.service.IdGen;
 import com.wanxiang.engine.service.session.GameSessionService;
 import com.wanxiang.engine.service.store.ActorStore;
+import com.wanxiang.engine.service.store.SaveStateStore;
 import com.wanxiang.engine.service.turn.TurnSnapshotService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -59,9 +60,11 @@ class CombatLoopServiceTest {
         });
         combatCommitService = mock(CombatCommitService.class);
         snapshotService = mock(TurnSnapshotService.class);
+        SaveStateStore saveStateStore = mock(SaveStateStore.class);
         IdGen idGen = mock(IdGen.class);
         when(idGen.next("enc")).thenReturn("enc_1");
-        service = new CombatLoopService(actorStore, gameSessionService, combatCommitService, snapshotService, idGen);
+        service = new CombatLoopService(actorStore, saveStateStore, gameSessionService,
+                combatCommitService, snapshotService, idGen);
     }
 
     @Test

@@ -11,10 +11,15 @@ import com.wanxiang.engine.domain.combat.CombatantSetup;
 import com.wanxiang.engine.domain.combat.CombatantState;
 import com.wanxiang.engine.domain.combat.StatBlock;
 import com.wanxiang.engine.domain.shared.ActorKind;
+import com.wanxiang.engine.domain.state.GameMode;
+import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.IdGen;
 import com.wanxiang.engine.service.session.GameSessionService;
 import com.wanxiang.engine.service.state.ActorData;
+import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.store.ActorStore;
+import com.wanxiang.engine.service.store.SaveStateStore;
+import com.wanxiang.engine.service.turn.TurnPipeline;
 import com.wanxiang.engine.service.turn.TurnSnapshotService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -24,6 +29,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /** 战斗循环门面：从角色长期状态创建 encounter，提交行动，结束并写回 HP/状态。 */
@@ -32,12 +38,22 @@ import java.util.Set;
 public class CombatLoopService {
 
     private final ActorStore actorStore;
+    private final SaveStateStore saveStateStore;
     private final GameSessionService gameSessionService;
     private final CombatCommitService combatCommitService;
     private final TurnSnapshotService snapshotService;
     private final IdGen idGen;
 
     /** 玩家/AI 发起战斗：校验提案参与者后进入 COMBAT，不推进外层 turnNo。 */
+    /** 当前活动战斗状态；非 COMBAT 模式返回 empty。 */
+    public Optional<CombatState> currentCombatState() {
+        SaveState st = saveStateStore.find(TurnPipeline.SLOT)
+                .orElseThrow(() -> new IllegalStateException("No save found; start or import a scenario first"));
+        SaveStateData data = SaveStateData.of(st);
+        if (data.gameSession().mode() != GameMode.COMBAT) return Optional.empty();
+        return Optional.ofNullable(data.combatState());
+    }
+
     public CombatState startCombat(CombatStartProposal proposal) {
         if (proposal == null) throw new IllegalArgumentException("Combat start proposal is required");
         CombatState state = startCombat(proposal.toSetups());
