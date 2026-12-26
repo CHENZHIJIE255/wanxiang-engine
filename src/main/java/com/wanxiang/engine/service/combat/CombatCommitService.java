@@ -2,6 +2,8 @@ package com.wanxiang.engine.service.combat;
 
 import com.wanxiang.engine.domain.combat.CombatActionRequest;
 import com.wanxiang.engine.domain.combat.CombatCommand;
+import com.wanxiang.engine.domain.combat.CombatEndEvaluator;
+import com.wanxiang.engine.domain.combat.CombatOutcome;
 import com.wanxiang.engine.domain.combat.CombatState;
 import com.wanxiang.engine.domain.combat.CombatStateMachine;
 import com.wanxiang.engine.domain.rules.CheckResult;
@@ -61,6 +63,25 @@ public class CombatCommitService {
             CombatState committed = resolution.state().withRevision(existing.revision() + 1);
             data.combatState(committed);
             return committed;
+        });
+    }
+
+    /** 结束已满足终局条件的战斗：清 encounter、回到 STORY、外层 turnNo + 1，并返回结构化结果。 */
+    public CombatOutcome finishCombat(long expectedRevision) {
+        SaveState snapshot = saveStateStore.find(TurnPipeline.SLOT)
+                .orElseThrow(() -> new IllegalStateException("No save found; start or import a scenario first"));
+        SaveStateData snapshotData = SaveStateData.of(snapshot);
+        GameSessionState session = snapshotData.gameSession();
+        CommitMeta meta = new CommitMeta(GameMode.COMBAT, session.modeEpoch(), session.activeLoopId(),
+                snapshotData.turnNo(), expectedRevision);
+        return stateCommitService.commit(meta, (state, data, current, m) -> {
+            CombatState existing = requireCombatState(data, current, m.expectedRevision());
+            CombatOutcome outcome = CombatEndEvaluator.outcomeIfEnded(existing)
+                    .orElseThrow(() -> new IllegalStateException("Combat has not ended yet"));
+            data.combatState(null);
+            data.gameSession(current.finishCombat());
+            data.turnNo(data.turnNo() + 1);
+            return outcome;
         });
     }
 

@@ -2,6 +2,8 @@ package com.wanxiang.engine.service.combat;
 
 import com.wanxiang.engine.domain.combat.CombatActionRequest;
 import com.wanxiang.engine.domain.combat.CombatLogKind;
+import com.wanxiang.engine.domain.combat.CombatOutcome;
+import com.wanxiang.engine.domain.state.GameMode;
 import com.wanxiang.engine.domain.combat.CombatState;
 import com.wanxiang.engine.domain.combat.CombatantState;
 import com.wanxiang.engine.domain.combat.DamageCommand;
@@ -126,5 +128,23 @@ class CombatCommitServiceTest {
         assertThrows(IllegalStateException.class,
                 () -> service.submitAction(new CombatActionRequest("c_hero", CombatActionCatalog.BASIC_ATTACK, List.of("c_enemy")), 1),
                 "非当前行动者应被拒绝");
+    }
+
+    @Test
+    void finishCombatRequiresEndConditionAndCommitsOuterStoryTurn() {
+        assertThrows(IllegalStateException.class, () -> service.finishCombat(0),
+                "战斗未结束时不得结算");
+        assertEquals(4, SaveStateData.of(state).turnNo(), "被拒绝的结算不得推进 turnNo");
+        assertEquals(GameMode.COMBAT, SaveStateData.of(state).gameMode());
+
+        service.execute(new DamageCommand("c_hero", "c_enemy", 8), 0);
+        CombatOutcome outcome = service.finishCombat(1);
+        assertEquals("enc_1", outcome.encounterId());
+        assertEquals("ally", outcome.winningSideId());
+        assertEquals(List.of("enemy"), outcome.eliminatedSideIds());
+        assertEquals(5, SaveStateData.of(state).turnNo(), "战斗结束只推进一次外层 turnNo");
+        assertEquals(GameMode.STORY, SaveStateData.of(state).gameMode());
+        assertEquals(2L, SaveStateData.of(state).gameSession().modeEpoch());
+        assertNull(SaveStateData.of(state).combatState());
     }
 }
