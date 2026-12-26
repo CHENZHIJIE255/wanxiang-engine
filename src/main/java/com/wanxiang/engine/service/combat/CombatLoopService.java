@@ -3,6 +3,7 @@ package com.wanxiang.engine.service.combat;
 import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.domain.actor.ActorCombatProfile;
 import com.wanxiang.engine.domain.combat.CombatActionRequest;
+import com.wanxiang.engine.domain.combat.CombatCandidates;
 import com.wanxiang.engine.domain.combat.CombatEndEvaluator;
 import com.wanxiang.engine.domain.combat.CombatJoinProposal;
 import com.wanxiang.engine.domain.combat.CombatLegalAction;
@@ -47,6 +48,7 @@ public class CombatLoopService {
     private final CombatCommitService combatCommitService;
     private final CombatActionResolver actionResolver;
     private final CombatAiService aiService;
+    private final CombatCandidateService candidateService;
     private final TurnSnapshotService snapshotService;
     private final IdGen idGen;
 
@@ -57,6 +59,11 @@ public class CombatLoopService {
         SaveStateData data = SaveStateData.of(st);
         if (data.gameSession().mode() != GameMode.COMBAT) return Optional.empty();
         return Optional.ofNullable(data.combatState());
+    }
+
+    /** 手动发起战斗候选列表（在场/已知同地区且可行动）。 */
+    public CombatCandidates candidates() {
+        return candidateService.list();
     }
 
     /** 玩家/AI 发起战斗：校验提案参与者后进入 COMBAT，不推进外层 turnNo。 */

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useMessage, useDialog } from 'naive-ui'
 import PlayerCardModal from './PlayerCardModal.vue'
@@ -9,6 +9,7 @@ import SaveSlotsModal from './SaveSlotsModal.vue'
 import PlayTopbar from './play/PlayTopbar.vue'
 import PlayStoryPanel from './play/PlayStoryPanel.vue'
 import PlayCombatPanel from './play/PlayCombatPanel.vue'
+import PlayCombatStartModal from './play/PlayCombatStartModal.vue'
 import { usePlayData } from '../composables/play/usePlayData'
 import { usePlaySession } from '../composables/play/usePlaySession'
 import { usePlaySocial } from '../composables/usePlaySocial'
@@ -59,13 +60,15 @@ const {
 
 const {
   active: combatActive, combat: combatState, legal: combatLegal,
-  busy: combatBusy, error: combatError, load: loadCombat,
+  candidates: combatCandidates, busy: combatBusy, error: combatError, load: loadCombat,
+  loadCandidates: loadCombatCandidates, startCombat: startCombatAction,
   submitAction: submitCombatAction, aiAction: combatAiAction,
   joinCombat: combatJoinCombat, finishCombat: combatFinishCombat
 } = combat
 
 const shellBusy = computed(() => busy.value || combatBusy.value)
 const combatCanFinish = computed(() => !!combatState.value && isCombatEnded(combatState.value))
+const combatStartOpen = ref(false)
 
 onMounted(() => {
   combat.load()
@@ -79,6 +82,23 @@ function toggleProposalCompose() {
 function togglePrivateCompose() {
   if (privateComposeOpen.value) cancelPrivateCompose()
   else startPrivateCompose()
+}
+
+async function openCombatStart() {
+  if (shellBusy.value) return
+  combatStartOpen.value = true
+  const data = await loadCombatCandidates()
+  if (!data) message.error(t('play.combat.loadCandidatesFailed', { msg: combatError.value || 'error' }))
+}
+
+async function handleCombatStart(proposal) {
+  try {
+    await startCombatAction(proposal)
+    combatStartOpen.value = false
+    message.success(t('play.combat.started'))
+  } catch (e) {
+    message.error(t('play.combat.startFailed', { msg: e.message }))
+  }
 }
 
 async function handleCombatAction({ actionId, targetIds }) {
@@ -193,6 +213,7 @@ async function handleSaveLoaded(payload) {
         @inputKeydown="onInputKeydown"
         @toggleProposal="toggleProposalCompose"
         @togglePrivate="togglePrivateCompose"
+        @startCombat="openCombatStart"
       />
 
       <PlayCombatPanel
@@ -240,6 +261,12 @@ async function handleSaveLoaded(payload) {
 
     <PlayerCardModal v-model:show="playerModal" @saved="onPlayerCardSaved" />
     <SaveSlotsModal v-model:show="saveModal" @loaded="handleSaveLoaded" />
+    <PlayCombatStartModal
+      v-model:show="combatStartOpen"
+      :candidates="combatCandidates"
+      :busy="combatBusy || busy"
+      @start="handleCombatStart"
+    />
     <RollbackModal
       v-model:show="rollbackModal"
       :current-turn="Number(snapshots.currentTurn || 0)"

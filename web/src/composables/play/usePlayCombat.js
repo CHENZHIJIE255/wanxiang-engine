@@ -11,6 +11,7 @@ export function usePlayCombat({ onFinished } = {}) {
   const active = ref(false)
   const combat = ref(null)
   const legal = ref(null)
+  const candidates = ref([])
   const busy = ref(false)
   const error = ref('')
   const lastOutcome = ref(null)
@@ -58,6 +59,38 @@ export function usePlayCombat({ onFinished } = {}) {
       error.value = e.message
     }
     return legal.value
+  }
+
+  async function loadCandidates() {
+    error.value = ''
+    try {
+      const data = await api('/api/combat/candidates')
+      candidates.value = Array.isArray(data?.candidates) ? data.candidates : []
+      return data
+    } catch (e) {
+      candidates.value = []
+      error.value = e.message
+      return null
+    }
+  }
+
+  async function startCombat(proposal) {
+    if (busy.value) return null
+    busy.value = true
+    error.value = ''
+    try {
+      const next = await postJson('/api/combat/start', proposal)
+      lastOutcome.value = null
+      combat.value = next
+      active.value = true
+      await refreshLegal()
+      return next
+    } catch (e) {
+      error.value = e.message
+      throw e
+    } finally {
+      busy.value = false
+    }
   }
 
   async function submitAction(actionId, targetIds = []) {
@@ -125,7 +158,7 @@ export function usePlayCombat({ onFinished } = {}) {
   }
 
   return {
-    active, combat, legal, busy, error, lastOutcome, actorId, actions,
-    load, refreshLegal, submitAction, aiAction, joinCombat, finishCombat
+    active, combat, legal, candidates, busy, error, lastOutcome, actorId, actions,
+    load, refreshLegal, loadCandidates, startCombat, submitAction, aiAction, joinCombat, finishCombat
   }
 }

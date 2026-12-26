@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NButton, NInput } from 'naive-ui'
-import { ChevronRight, Send } from 'lucide-vue-next'
+import { ChevronRight, Send, Swords } from 'lucide-vue-next'
 
 const props = defineProps({
   inputText: { type: String, default: '' },
@@ -15,7 +15,7 @@ const props = defineProps({
   proposalComposeOpen: { type: Boolean, default: false },
   privateComposeOpen: { type: Boolean, default: false }
 })
-const emit = defineEmits(['update:inputText', 'send', 'inputKeydown', 'toggleProposal', 'togglePrivate'])
+const emit = defineEmits(['update:inputText', 'send', 'inputKeydown', 'toggleProposal', 'togglePrivate', 'startCombat'])
 const { t } = useI18n()
 
 const inputTextModel = computed({
@@ -72,6 +72,16 @@ function optionKindLabel(kind) {
                 @click="emit('togglePrivate')"
               >
                 {{ t('play.privateMessages.compose') }}
+              </NButton>
+              <NButton
+                v-if="!finished"
+                secondary
+                size="large"
+                :disabled="busy"
+                @click="emit('startCombat')"
+              >
+                <template #icon><Swords :size="15" /></template>
+                {{ t('play.combat.startButton') }}
               </NButton>
               <NButton
                 type="primary"

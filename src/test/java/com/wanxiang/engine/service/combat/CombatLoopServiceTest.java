@@ -44,6 +44,7 @@ class CombatLoopServiceTest {
     private CombatCommitService combatCommitService;
     private CombatActionResolver actionResolver;
     private CombatAiService aiService;
+    private CombatCandidateService candidateService;
     private SaveStateStore saveStateStore;
     private TurnSnapshotService snapshotService;
     private CombatLoopService service;
@@ -72,12 +73,13 @@ class CombatLoopServiceTest {
         combatCommitService = mock(CombatCommitService.class);
         actionResolver = mock(CombatActionResolver.class);
         aiService = mock(CombatAiService.class);
+        candidateService = mock(CombatCandidateService.class);
         snapshotService = mock(TurnSnapshotService.class);
         saveStateStore = mock(SaveStateStore.class);
         IdGen idGen = mock(IdGen.class);
         when(idGen.next("enc")).thenReturn("enc_1");
         service = new CombatLoopService(actorStore, saveStateStore, gameSessionService,
-                combatCommitService, actionResolver, aiService, snapshotService, idGen);
+                combatCommitService, actionResolver, aiService, candidateService, snapshotService, idGen);
     }
 
     @Test

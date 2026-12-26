@@ -3,16 +3,12 @@ package com.wanxiang.engine.service.combat;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.wanxiang.engine.domain.agent.AgentContribution;
 import com.wanxiang.engine.domain.agent.CombatInitiation;
-import com.wanxiang.engine.domain.actor.ActorCombatProfile;
-import com.wanxiang.engine.domain.combat.CombatEndEvaluator;
 import com.wanxiang.engine.domain.combat.CombatStartProposal;
-import com.wanxiang.engine.domain.combat.CombatantState;
 import com.wanxiang.engine.domain.shared.ActorKind;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.character.CharacterViewBuilder;
 import com.wanxiang.engine.service.read.ActorReader;
 import com.wanxiang.engine.service.read.ActorView;
-import com.wanxiang.engine.service.state.SaveStateData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -20,7 +16,6 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -115,13 +110,7 @@ public class CombatInitiatorService {
     }
 
     private boolean isActiveCombatant(SaveState st, ActorView actor) {
-        Map<String, Object> npcStatus = SaveStateData.of(st).npcStatus();
-        Object status = npcStatus.get(actor.name());
-        if ("captured".equals(status) || "dead".equals(status) || "left".equals(status)) return false;
-        ActorCombatProfile profile = actor.data().combatProfile();
-        CombatantState probe = new CombatantState(actor.id(), actor.name(), "probe",
-                profile.currentHp(), profile.maxHp(), profile.statusIds());
-        return CombatEndEvaluator.isActive(probe);
+        return CombatEligibility.isActiveCombatant(st, actor);
     }
 
     private List<String> resolveList(SaveState st, String initiatorId, List<String> raw, Set<String> onScene,

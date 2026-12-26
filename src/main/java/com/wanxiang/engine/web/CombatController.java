@@ -1,6 +1,7 @@
 package com.wanxiang.engine.web;
 
 import com.wanxiang.engine.domain.combat.CombatActionRequest;
+import com.wanxiang.engine.domain.combat.CombatCandidates;
 import com.wanxiang.engine.domain.combat.CombatJoinProposal;
 import com.wanxiang.engine.domain.combat.CombatLegalActions;
 import com.wanxiang.engine.domain.combat.CombatOutcome;
@@ -47,6 +48,11 @@ public class CombatController {
             out.put("actions", value.actions());
         });
         return out;
+    }
+
+    @GetMapping("/candidates")
+    public CombatCandidates candidates() {
+        return combatLoopService.candidates();
     }
 
     @PostMapping("/start")

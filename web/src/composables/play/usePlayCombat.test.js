@@ -103,6 +103,33 @@ describe('usePlayCombat', () => {
     expect(onFinished).toHaveBeenCalledWith(outcome)
   })
 
+  it('loads candidates and starts a manual combat proposal', async () => {
+    api.mockImplementation(async (url) => {
+      if (url === '/api/combat/candidates') return {
+        playerId: 'c_hero',
+        candidates: [
+          { actorId: 'c_hero', name: '沈砚', player: true, onScene: true, inParty: false },
+          { actorId: 'c_enemy', name: '敌人', player: false, onScene: true, inParty: false }
+        ]
+      }
+      if (url === '/api/combat/legal-actions') return legalResponse
+      return null
+    })
+    postJson.mockResolvedValue(initialState)
+    const combat = usePlayCombat()
+    await combat.loadCandidates()
+    expect(combat.candidates.value.map(c => c.actorId)).toEqual(['c_hero', 'c_enemy'])
+    const proposal = {
+      initiatorId: 'c_hero', targetIds: ['c_enemy'],
+      initiatorAllyIds: [], targetAllyIds: [], reason: '手动开战'
+    }
+    const started = await combat.startCombat(proposal)
+    expect(postJson).toHaveBeenCalledWith('/api/combat/start', proposal)
+    expect(started.revision).toBe(2)
+    expect(combat.active.value).toBe(true)
+    expect(combat.actorId.value).toBe('c_enemy')
+  })
+
   it('exposes load and action failures without leaking busy state', async () => {
     api.mockRejectedValue(new Error('network down'))
     const combat = usePlayCombat()

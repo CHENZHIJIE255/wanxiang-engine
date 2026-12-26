@@ -38,7 +38,7 @@ const emit = defineEmits([
   'update:conditionalText', 'update:privateReplyText', 'update:privateTarget', 'update:privateDraft',
   'update:proposalTarget', 'update:proposalTopic', 'update:proposalArgument', 'update:proposalOffer',
   'update:proposalGoal', 'update:proposalSteps',
-  'send', 'inputKeydown', 'toggleProposal', 'togglePrivate',
+  'send', 'inputKeydown', 'toggleProposal', 'togglePrivate', 'startCombat',
   'startConditional', 'cancelConditional', 'startPrivateReply', 'cancelPrivateReply', 'replyPrivateMessage',
   'startPrivateCompose', 'cancelPrivateCompose', 'sendPrivateMessage',
   'startProposalCompose', 'cancelProposalCompose', 'submitProposal', 'decideProposal'
@@ -122,6 +122,7 @@ const proposalStepsModel = model('proposalSteps')
         @inputKeydown="emit('inputKeydown', $event)"
         @toggleProposal="emit('toggleProposal')"
         @togglePrivate="emit('togglePrivate')"
+        @startCombat="emit('startCombat')"
       />
     </div>
   </section>

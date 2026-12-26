@@ -69,6 +69,7 @@ public class ApiInfoService {
     private static Map<String, String> descriptions() {
         Map<String, String> map = new LinkedHashMap<>();
         add(map, "GET /api/combat/state", "查看当前战斗遭遇状态（非 COMBAT 模式 active=false）");
+        add(map, "GET /api/combat/candidates", "手动发起战斗的候选角色列表（玩家可见称呼/在场/可行动）");
         add(map, "POST /api/combat/start", "发起战斗：JSON body {\"initiatorId\":\"...\",\"targetIds\":[\"...\"],\"initiatorAllyIds\":[],\"targetAllyIds\":[],\"reason\":\"...\"}");
         add(map, "GET /api/combat/legal-actions", "查看当前行动者可选的合法动作与目标列表");
         add(map, "POST /api/combat/action", "提交当前战斗行动：JSON body {\"actorId\":\"...\",\"actionId\":\"basic_attack\",\"targetIds\":[\"...\"],\"expectedRevision\":0}");

@@ -2,6 +2,8 @@ package com.wanxiang.engine.web;
 
 import com.wanxiang.engine.domain.combat.ActionTargetMode;
 import com.wanxiang.engine.domain.combat.CombatActionRequest;
+import com.wanxiang.engine.domain.combat.CombatCandidate;
+import com.wanxiang.engine.domain.combat.CombatCandidates;
 import com.wanxiang.engine.domain.combat.CombatJoinProposal;
 import com.wanxiang.engine.domain.combat.CombatLegalAction;
 import com.wanxiang.engine.domain.combat.CombatLegalActions;
@@ -39,6 +41,11 @@ class CombatControllerTest {
         when(loop.currentCombatState()).thenReturn(Optional.of(state));
         assertEquals(true, controller.state().get("active"));
         assertSame(state, controller.state().get("combat"));
+
+        CombatCandidates candidates = new CombatCandidates("c_hero", List.of(
+                new CombatCandidate("c_hero", "沈砚", true, true, false)));
+        when(loop.candidates()).thenReturn(candidates);
+        assertSame(candidates, controller.candidates());
 
         when(loop.startCombat(any(CombatStartProposal.class))).thenReturn(state);
         assertEquals(state, controller.start(Map.of(
