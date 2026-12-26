@@ -4,6 +4,7 @@ import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.domain.actor.ActorCombatProfile;
 import com.wanxiang.engine.domain.combat.CombatActionRequest;
 import com.wanxiang.engine.domain.combat.CombatEndEvaluator;
+import com.wanxiang.engine.domain.combat.CombatJoinProposal;
 import com.wanxiang.engine.domain.combat.CombatLegalAction;
 import com.wanxiang.engine.domain.combat.CombatLegalActions;
 import com.wanxiang.engine.domain.combat.CombatOutcome;
@@ -11,6 +12,7 @@ import com.wanxiang.engine.domain.combat.CombatStartProposal;
 import com.wanxiang.engine.domain.combat.CombatState;
 import com.wanxiang.engine.domain.combat.CombatantSetup;
 import com.wanxiang.engine.domain.combat.CombatantState;
+import com.wanxiang.engine.domain.combat.JoinCombatCommand;
 import com.wanxiang.engine.domain.combat.StatBlock;
 import com.wanxiang.engine.domain.shared.ActorKind;
 import com.wanxiang.engine.domain.state.GameMode;
@@ -77,26 +79,9 @@ public class CombatLoopService {
             if (!seenActors.add(setup.actorId())) {
                 throw new IllegalArgumentException("Duplicate combatant: " + setup.actorId());
             }
-            Actor actor = actorStore.findById(setup.actorId())
-                    .orElseThrow(() -> new IllegalArgumentException("Unknown combatant actor: " + setup.actorId()));
-            if (actor.getKind() != null && actor.getKind() != ActorKind.INDIVIDUAL) {
-                throw new IllegalArgumentException("Combatant must be an individual actor: " + setup.actorId());
-            }
-            ActorData data = ActorData.of(actor);
-            ActorCombatProfile profile = data.combatProfile();
-            CombatantState combatant = new CombatantState(
-                    actor.getId(),
-                    actor.getName(),
-                    setup.side(),
-                    profile.currentHp(),
-                    profile.maxHp(),
-                    profile.statusIds(),
-                    toStatBlock(data.stats()));
-            if (!CombatEndEvaluator.isActive(combatant)) {
-                throw new IllegalStateException("Combatant cannot enter combat in current state: " + actor.getId());
-            }
+            CombatantState combatant = buildCombatant(setup.actorId(), setup.side());
             sides.add(setup.side());
-            turnOrder.add(actor.getId());
+            turnOrder.add(combatant.actorId());
             combatants.add(combatant);
         }
         if (sides.size() < 2) {
@@ -106,6 +91,13 @@ public class CombatLoopService {
                 idGen.next("enc"), 1, turnOrder, 0, combatants, 0, 0L, List.of());
         gameSessionService.startCombat(state);
         return state;
+    }
+
+    /** 中途加入当前战斗：从长期状态构建战斗者并追加到 turnOrder 末尾，不推进 round/turnNo。 */
+    public CombatState joinCombat(CombatJoinProposal proposal, long expectedRevision) {
+        if (proposal == null) throw new IllegalArgumentException("Combat join proposal is required");
+        CombatantState combatant = buildCombatant(proposal.actorId(), proposal.side());
+        return combatCommitService.execute(new JoinCombatCommand(combatant), expectedRevision);
     }
 
     public CombatState submitAction(CombatActionRequest request, long expectedRevision) {
@@ -135,6 +127,28 @@ public class CombatLoopService {
         CombatOutcome outcome = combatCommitService.finishCombat(expectedRevision);
         snapshotService.captureCurrentSnapshot();
         return outcome;
+    }
+
+    private CombatantState buildCombatant(String actorId, String side) {
+        Actor actor = actorStore.findById(actorId)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown combatant actor: " + actorId));
+        if (actor.getKind() != null && actor.getKind() != ActorKind.INDIVIDUAL) {
+            throw new IllegalArgumentException("Combatant must be an individual actor: " + actorId);
+        }
+        ActorData data = ActorData.of(actor);
+        ActorCombatProfile profile = data.combatProfile();
+        CombatantState combatant = new CombatantState(
+                actor.getId(),
+                actor.getName(),
+                side,
+                profile.currentHp(),
+                profile.maxHp(),
+                profile.statusIds(),
+                toStatBlock(data.stats()));
+        if (!CombatEndEvaluator.isActive(combatant)) {
+            throw new IllegalStateException("Combatant cannot enter combat in current state: " + actor.getId());
+        }
+        return combatant;
     }
 
     private static StatBlock toStatBlock(Map<String, Object> rawStats) {

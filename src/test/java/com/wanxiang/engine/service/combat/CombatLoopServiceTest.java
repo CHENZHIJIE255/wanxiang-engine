@@ -2,6 +2,7 @@ package com.wanxiang.engine.service.combat;
 
 import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.domain.combat.CombatActionRequest;
+import com.wanxiang.engine.domain.combat.CombatJoinProposal;
 import com.wanxiang.engine.domain.combat.CombatLegalAction;
 import com.wanxiang.engine.domain.combat.CombatLegalActions;
 import com.wanxiang.engine.domain.combat.CombatOutcome;
@@ -9,6 +10,7 @@ import com.wanxiang.engine.domain.combat.CombatStartProposal;
 import com.wanxiang.engine.domain.combat.CombatState;
 import com.wanxiang.engine.domain.combat.CombatantSetup;
 import com.wanxiang.engine.domain.combat.CombatantState;
+import com.wanxiang.engine.domain.combat.JoinCombatCommand;
 import com.wanxiang.engine.domain.shared.ActorKind;
 import com.wanxiang.engine.domain.state.GameSessionState;
 import com.wanxiang.engine.domain.state.SaveState;
@@ -53,6 +55,8 @@ class CombatLoopServiceTest {
                 .data(new LinkedHashMap<>(Map.of("stats", Map.of("hp", 10, "magical", 6)))).build());
         actors.put("c_enemy", Actor.builder().id("c_enemy").name("敌人").kind(ActorKind.INDIVIDUAL)
                 .data(new LinkedHashMap<>(Map.of("stats", Map.of("hp", 8)))).build());
+        actors.put("c_ally", Actor.builder().id("c_ally").name("阿岚").kind(ActorKind.INDIVIDUAL)
+                .data(new LinkedHashMap<>(Map.of("stats", Map.of("hp", 7, "agility", 3)))).build());
         actors.put("c_dead", Actor.builder().id("c_dead").name("倒地者").kind(ActorKind.INDIVIDUAL)
                 .data(new LinkedHashMap<>(Map.of("combatProfile",
                         Map.of("currentHp", 0, "maxHp", 10, "statusIds", List.of("dead"))))).build());
@@ -127,6 +131,33 @@ class CombatLoopServiceTest {
                 () -> new CombatStartProposal("c_hero", List.of("c_hero"), List.of(), List.of(), ""));
         assertThrows(IllegalArgumentException.class,
                 () -> new CombatStartProposal("c_hero", List.of("c_enemy"), List.of("c_enemy"), List.of(), ""));
+    }
+
+    @Test
+    void joinsCombatMidEncounterFromLongTermActorState() {
+        CombatState joined = new CombatState("enc_1", 1, List.of("c_hero", "c_enemy", "c_ally"), 0,
+                List.of(
+                        new CombatantState("c_hero", "沈砚", "allies", 10, 10, List.of()),
+                        new CombatantState("c_enemy", "敌人", "enemies", 8, 8, List.of()),
+                        new CombatantState("c_ally", "阿岚", "allies", 7, 7, List.of())),
+                0, 3L, List.of());
+        when(combatCommitService.execute(any(JoinCombatCommand.class), anyLong())).thenReturn(joined);
+
+        CombatState result = service.joinCombat(new CombatJoinProposal("c_ally", "allies"), 2L);
+        assertSame(joined, result);
+        ArgumentCaptor<JoinCombatCommand> captor = ArgumentCaptor.forClass(JoinCombatCommand.class);
+        verify(combatCommitService).execute(captor.capture(), org.mockito.ArgumentMatchers.eq(2L));
+        CombatantState combatant = captor.getValue().combatant();
+        assertEquals("c_ally", combatant.actorId());
+        assertEquals("allies", combatant.side());
+        assertEquals(7, combatant.currentHp());
+        assertEquals(7, combatant.maxHp());
+        assertEquals(3, combatant.stats().require("agility"));
+
+        assertThrows(IllegalArgumentException.class, () -> service.joinCombat(null, 2L));
+        assertThrows(IllegalArgumentException.class, () -> new CombatJoinProposal("", "allies"));
+        assertThrows(IllegalArgumentException.class, () -> new CombatJoinProposal("c_ally", " "));
+        assertThrows(IllegalStateException.class, () -> service.joinCombat(new CombatJoinProposal("c_dead", "allies"), 2L));
     }
 
     @Test

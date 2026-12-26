@@ -2,6 +2,7 @@ package com.wanxiang.engine.web;
 
 import com.wanxiang.engine.domain.combat.ActionTargetMode;
 import com.wanxiang.engine.domain.combat.CombatActionRequest;
+import com.wanxiang.engine.domain.combat.CombatJoinProposal;
 import com.wanxiang.engine.domain.combat.CombatLegalAction;
 import com.wanxiang.engine.domain.combat.CombatLegalActions;
 import com.wanxiang.engine.domain.combat.CombatOutcome;
@@ -71,6 +72,15 @@ class CombatControllerTest {
         when(loop.autoAction(2L)).thenReturn(state);
         assertSame(state, controller.aiAction(Map.of("expectedRevision", 2)));
         assertThrows(IllegalArgumentException.class, () -> controller.aiAction(Map.of()));
+
+        when(loop.joinCombat(any(CombatJoinProposal.class), eq(2L))).thenReturn(state);
+        assertSame(state, controller.join(Map.of(
+                "actorId", "c_ally", "side", "initiator", "expectedRevision", 2)));
+        ArgumentCaptor<CombatJoinProposal> join = ArgumentCaptor.forClass(CombatJoinProposal.class);
+        verify(loop).joinCombat(join.capture(), eq(2L));
+        assertEquals("c_ally", join.getValue().actorId());
+        assertEquals("initiator", join.getValue().side());
+        assertThrows(IllegalArgumentException.class, () -> controller.join(Map.of("actorId", "c_ally")));
 
         CombatOutcome outcome = new CombatOutcome("enc_1", "initiator", List.of("initiator"), List.of("target"),
                 List.of("c_hero"), List.of("c_enemy"), 2, 0, 3L);

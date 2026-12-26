@@ -1,6 +1,7 @@
 package com.wanxiang.engine.web;
 
 import com.wanxiang.engine.domain.combat.CombatActionRequest;
+import com.wanxiang.engine.domain.combat.CombatJoinProposal;
 import com.wanxiang.engine.domain.combat.CombatLegalActions;
 import com.wanxiang.engine.domain.combat.CombatOutcome;
 import com.wanxiang.engine.domain.combat.CombatStartProposal;
@@ -68,6 +69,14 @@ public class CombatController {
                 text(req.get("actionId")),
                 stringList(req.get("targetIds"), "targetIds"));
         return combatLoopService.submitAction(request, requiredRevision(req));
+    }
+
+    @PostMapping("/join")
+    public CombatState join(@RequestBody(required = false) Map<String, Object> body) {
+        Map<String, Object> req = body == null ? Map.of() : body;
+        CombatJoinProposal proposal = new CombatJoinProposal(
+                text(req.get("actorId")), text(req.get("side")));
+        return combatLoopService.joinCombat(proposal, requiredRevision(req));
     }
 
     @PostMapping("/ai-action")
