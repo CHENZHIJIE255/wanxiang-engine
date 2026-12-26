@@ -41,6 +41,7 @@ deltas 关键约定：
 - intents：给已登记角色/队友派差事 [{"owner":"角色名","goal":"目标","steps":["步骤1"],"minutesPerStep":60}]。
 - intent_updates：明确完成已有差事 [{"owner":"角色名","goal":"原目标","status":"done"}]；否则 []。
 - actor_locations：角色所在地区/具体地点变化时 {"角色名或id":{"regionId":"r_xxx","location":"具体地点"}}；regionId 必须来自【角色所在地区】已有 id；{{protagonist}}位置用 location，不写 actor_locations。
+- combat_start：仅当{{protagonist}}本回合明确动武时填 {"targets":["目标名/id"],"targetAllyIds":[],"reason":"原因"}；否则省略；不写骰点伤害。
 {{include:facts-goals}}
 {{include:facts-claims}}
 {{include:facts-side-quests-gates}}
@@ -92,6 +93,7 @@ deltas key conventions:
 - intents: assign errands to registered characters/party [{"owner":"characterName","goal":"objective","steps":["step 1"],"minutesPerStep":60}].
 - intent_updates: when an existing errand is clearly completed [{"owner":"characterName","goal":"original objective","status":"done"}]; otherwise [].
 - actor_locations: when a character's region/specific place changes {"character or id":{"regionId":"r_xxx","location":"specific place"}}; regionId must exist in [Character Regions]; never use actor_locations for {{protagonist}} (use location).
+- combat_start: only when {{protagonist}} clearly starts a fight this turn: {"targets":["name or id"],"targetAllyIds":[],"reason":"why"}; otherwise omit; proposal only, never write rolls or damage.
 {{include:facts-goals}}
 {{include:facts-claims}}
 {{include:facts-side-quests-gates}}

@@ -205,6 +205,9 @@ public class CharacterAgentService {
             if (c.privateMessages() != null && !c.privateMessages().isEmpty()) {
                 n.set("privateMessages", auditTree(c.privateMessages()));
             }
+            if (c.combatInitiations() != null && !c.combatInitiations().isEmpty()) {
+                n.set("combatInitiations", auditTree(c.combatInitiations()));
+            }
         }
         return arr;
     }

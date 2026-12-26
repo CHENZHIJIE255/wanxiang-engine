@@ -1,10 +1,14 @@
 package com.wanxiang.engine.service.turn;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.wanxiang.engine.domain.combat.CombatStartProposal;
+import com.wanxiang.engine.domain.combat.CombatState;
 import com.wanxiang.engine.domain.state.GameMode;
 import com.wanxiang.engine.domain.state.GameSessionState;
 import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.service.LocalLogService;
+import com.wanxiang.engine.service.combat.CombatInitiatorService;
+import com.wanxiang.engine.service.combat.CombatLoopService;
 import com.wanxiang.engine.service.coordination.ApplicationCoordinator;
 import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.store.SaveStateStore;
@@ -14,7 +18,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.Callable;
 
 /**
@@ -42,6 +48,8 @@ public class TurnPipeline {
     private final TurnResponseAssembler responseAssembler;
     private final ApplicationCoordinator coordinator;
     private final SecretAccessAudit secretAccessAudit;
+    private final CombatInitiatorService combatInitiatorService;
+    private final CombatLoopService combatLoopService;
     private volatile boolean turnRunning = false;
 
     /** 当前是否正在执行一个回合（供页面刷新/重进后等待上一回合完成） */
@@ -115,8 +123,17 @@ public class TurnPipeline {
             SaveState promptState = working.state();
             trace.onStage("facts");
             TurnFactStageService.Result fact = factStageService.run(promptState, input);
+            Optional<CombatStartProposal> playerCombat = combatInitiatorService.fromFactOut(promptState, fact.factOut());
+            if (playerCombat.isPresent()) {
+                return startCombatFromProposal(playerCombat.get(), "player");
+            }
             trace.onStage("characters");
             TurnCharacterStageService.Result characters = characterStageService.run(promptState, input, fact);
+            Optional<CombatStartProposal> agentCombat = combatInitiatorService.fromContributions(
+                    promptState, characters.agentStage().contributions(), characters.facts());
+            if (agentCombat.isPresent()) {
+                return startCombatFromProposal(agentCombat.get(), "agent");
+            }
             trace.onStage("narrative");
             TurnNarrativeStageService.Draft narrative = narrativeStageService.generate(
                     promptState, input, fact, characters);
@@ -159,6 +176,27 @@ public class TurnPipeline {
             }
             throw e;
         }
+    }
+
+    /**
+     * 战斗触发：不提交本回合故事草稿、不推进 turnNo，直接进入 COMBAT；
+     * 整场战斗结束时由 finishCombat 统一推进一次外层 turnNo 并写结果事件/记忆。
+     */
+    private Map<String, Object> startCombatFromProposal(CombatStartProposal proposal, String source) {
+        CombatState combat = combatLoopService.startCombat(proposal);
+        try {
+            localLogService.activity("turn", "combat_started", Map.of(
+                    "encounterId", combat.encounterId(),
+                    "initiatorId", proposal.initiatorId(),
+                    "source", source));
+        } catch (Exception ignored) {
+            // 活动日志失败不影响进入战斗
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("combatStarted", true);
+        out.put("combat", combat);
+        out.put("options", List.of());
+        return out;
     }
 
     /** 兼容旧调用方：委托应用协调端口持有全局串行锁。 */

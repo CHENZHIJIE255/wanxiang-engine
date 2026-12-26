@@ -1204,4 +1204,27 @@ class TurnPipelineIntegrationTest {
         assertTrue(scriptedLlm.prompts().stream().anyMatch(p -> p.contains("工具查询后的叙事") || p.contains("e_tool_test")),
                 "后续阶段应基于工具查询继续");
     }
+
+    @Test
+    void playerCombatTriggerEntersCombatWithoutCommittingStoryTurn() throws Exception {
+        SaveState st = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
+        SaveStateData data = SaveStateData.of(st);
+        String targetId = data.party().stream().filter(id -> !id.equals(playerId)).findFirst().orElseThrow();
+        Map<String, Object> deltas = new LinkedHashMap<>();
+        deltas.put("time", "+10m");
+        deltas.put("combat_start", Map.of("targets", List.of(targetId), "reason", "一言不合"));
+        scriptedLlm.enqueue(factResponse(deltas));
+        int beforeTurn = data.turnNo();
+
+        Map<String, Object> result = pipeline.run("我对同伴动手");
+
+        assertEquals(Boolean.TRUE, result.get("combatStarted"));
+        SaveState after = saveRepo.find(TurnPipeline.SLOT).orElseThrow();
+        SaveStateData afterData = SaveStateData.of(after);
+        assertEquals(GameMode.COMBAT, afterData.gameSession().mode());
+        assertNotNull(afterData.combatState());
+        assertEquals(targetId, afterData.combatState().combatant(targetId).orElseThrow().actorId());
+        assertEquals(beforeTurn, afterData.turnNo(), "触发战斗不提交故事回合、不推进 turnNo");
+        assertEquals(1, scriptedLlm.calls(), "事实层触发战斗后不再调用角色/叙事/审校");
+    }
 }

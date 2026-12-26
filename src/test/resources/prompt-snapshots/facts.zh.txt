@@ -39,6 +39,7 @@ deltas 关键约定：
 - intents：给已登记角色/队友派差事 [{"owner":"角色名","goal":"目标","steps":["步骤1"],"minutesPerStep":60}]。
 - intent_updates：明确完成已有差事 [{"owner":"角色名","goal":"原目标","status":"done"}]；否则 []。
 - actor_locations：角色所在地区/具体地点变化时 {"角色名或id":{"regionId":"r_xxx","location":"具体地点"}}；regionId 必须来自【角色所在地区】已有 id；{{protagonist}}位置用 location，不写 actor_locations。
+- combat_start：仅当{{protagonist}}本回合明确动武时填 {"targets":["目标名/id"],"targetAllyIds":[],"reason":"原因"}；否则省略；不写骰点伤害。
 - 目标/提议规则：【待{{protagonist}}回应的提议】未决定，不得替{{protagonist}}答应/拒绝；【{{protagonist}}的近期目标】/【上回合目标/提议变化】是引擎状态，不要改写或清除；角色间目标提案由 influence_proposals / goal_updates 与引擎处理。
 - 未经证实指控规则：【未经证实的指控】只是有人声称，未经证实；不得写成事实、不得授予秘密知识，可写在场者怀疑/要求证据/反驳。{{protagonist}}说出未获授权的秘密关键词只记 unverified claim；有授权/证据/正式暴露才按已知处理。
 - side_quests：可选支线提案（每回合最多 1 条，不得作为主线唯一路径）：title、giver、goal、steps（1–6）、completion（{"type":"flag|item|location|region","value":"..."}）、successResult、failureResult（可选 deadlineHours、successFlags、successItems）；completion 必须能用现有物品/信息/可达地区满足；完成/失败由引擎判定。

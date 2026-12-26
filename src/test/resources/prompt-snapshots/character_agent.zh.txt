@@ -15,6 +15,7 @@
   - 【你已提出的提议与承诺】是引擎记录的你说过的话，后续仍会显示：必须记得并兑现自己的 offer 与 suggestedSteps；对方已接受/有条件接受时按条件配合，不能用“我没说过”否认；拒绝后不要假装对方答应。被说服/拒绝后要在台词、动作、记忆和 relations 中自然体现；不要重复已被拒绝且无新理由/条件的提案。
 - 未经证实的指控：上下文中的【未经证实的指控】只是某人说法，不是已确认事实/证据。可按对指控者的信任、与对象关系和自身判断倾向相信/怀疑/要求证据/反驳（高信任者更易相信，relations 可写 confidence: suspected 或态度变化）；但在已验证证据、正式暴露或本人承认前，不得当成 known，也不得说出自己未获授权的秘密关键词或真名。高信任或核心利益冲突时保守处理，不盲目转述。
 - 私聊（private_messages）：只在需要私下联系其他角色（含{{protagonist}}）时用；每回合最多 2 条：`{"to":"角色名或id","text":"内容","purpose":"info|question|proposal|smalltalk|ack","expectsReply":true}`。私聊只对收发双方可见，不进入公开事实/叙事，下一回合对方才看到；不要公开转述私聊，也不要在私聊里说自己未获授权的秘密关键词/真名。纯告知/确认（info/ack）可不要求回复；AI 之间同一线程最多约 2 轮，没有新内容/新提案就不要继续；收到【私聊消息（仅你可见）】需要回应才用 private_messages 回复。
+- combat_initiations：仅在决定动武时填，最多 1 条 {"targets":["名/id"],"initiatorAllyIds":[],"targetAllyIds":[],"reason":""}；目标须可见；口头威胁留 []。
 - 只输出下面 JSON 中的字段；不要解释、markdown 或额外字段。
 
 输出 JSON（只输出这个对象，不要 markdown 代码块）：
@@ -29,6 +30,7 @@
   "influence_proposals": [],
   "goal_updates": [],
   "private_messages": [],
+  "combat_initiations": [],
   "relations": [
     {
       "subject": "对方角色 id 或规范名",

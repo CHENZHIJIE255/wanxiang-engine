@@ -91,7 +91,8 @@ public class AgentOutputGate {
                 AgentContribution c = p.contribution();
                 accepted.add(new AgentContribution(c.actorId(), c.actorName(), c.speech(), c.action(),
                         c.intent(), c.emotion(), c.memoryNote(), p.relations(), c.agendaAdvance(),
-                        new ArrayList<>(authorizedNow), p.proposals(), p.goalUpdates(), p.privateMessages()));
+                        new ArrayList<>(authorizedNow), p.proposals(), p.goalUpdates(), p.privateMessages(),
+                        c.combatInitiations()));
                 Set<String> publicSecrets = SecretMatcher.matchedSecretIds(
                         nullToEmpty(c.speech()) + " " + nullToEmpty(c.action()), knowledgeService.allSecretDescriptors());
                 if (!publicSecrets.isEmpty()) temporaryCitable.addAll(publicSecrets);
@@ -184,6 +185,13 @@ public class AgentOutputGate {
             for (AgentPrivateMessage pm : c.privateMessages()) {
                 if (pm == null) continue;
                 sb.append("\n").append(nullToEmpty(pm.text()));
+            }
+        }
+        if (c.combatInitiations() != null) {
+            for (com.wanxiang.engine.domain.agent.CombatInitiation ci : c.combatInitiations()) {
+                if (ci == null) continue;
+                sb.append("\n").append(nullToEmpty(ci.reason()));
+                if (ci.targets() != null) for (String t : ci.targets()) sb.append(" ").append(nullToEmpty(t));
             }
         }
         return sb.toString();

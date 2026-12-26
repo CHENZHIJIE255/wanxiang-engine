@@ -3,7 +3,7 @@ import { fetchEventSource } from '@microsoft/fetch-event-source'
 import { api, postJson } from '../../api'
 
 /** 游玩页会话区：开场装载、SSE 回合、轮询、重置/回滚/存档弹窗交互。 */
-export function usePlaySession({ data, t, message, dialog, onReset }) {
+export function usePlaySession({ data, t, message, dialog, onReset, onTurnSettled }) {
   const {
     health, meta, state, snapshots, facts, codex,
     refreshState, refreshSideData, loadMeta, metaEnding
@@ -242,6 +242,9 @@ export function usePlaySession({ data, t, message, dialog, onReset }) {
       loadingStage.value = ''
       if (!disposed) {
         await Promise.allSettled([refreshState(), refreshSideData()])
+        if (onTurnSettled) {
+          try { await onTurnSettled() } catch (e) { /* 战斗状态刷新失败不覆盖回合结果 */ }
+        }
       }
     }
   }

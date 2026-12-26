@@ -8,6 +8,7 @@ import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.domain.agent.AgentContribution;
 import com.wanxiang.engine.domain.agent.AgentPrivateMessage;
 import com.wanxiang.engine.domain.agent.AgentRelation;
+import com.wanxiang.engine.domain.agent.CombatInitiation;
 import com.wanxiang.engine.domain.agent.GoalUpdate;
 import com.wanxiang.engine.domain.agent.InfluenceProposal;
 import lombok.RequiredArgsConstructor;
@@ -50,8 +51,10 @@ public class AgentResponseParser {
         List<InfluenceProposal> proposals = parseProposals(j.path("influence_proposals"));
         List<GoalUpdate> goalUpdates = parseGoalUpdates(j.path("goal_updates"));
         List<AgentPrivateMessage> privateMessages = parsePrivateMessages(j.path("private_messages"));
+        List<CombatInitiation> combatInitiations = parseCombatInitiations(j.path("combat_initiations"));
         if (speech.isBlank() && action.isBlank() && memoryNote.isBlank() && j.path("relations").isEmpty()
-                && proposals.isEmpty() && goalUpdates.isEmpty() && privateMessages.isEmpty()) return null;
+                && proposals.isEmpty() && goalUpdates.isEmpty() && privateMessages.isEmpty()
+                && combatInitiations.isEmpty()) return null;
 
         List<AgentRelation> relations = new ArrayList<>();
         JsonNode rels = j.path("relations");
@@ -89,7 +92,42 @@ public class AgentResponseParser {
         boolean agendaAdvance = j.path("agendaAdvance").asBoolean(false);
         return new AgentContribution(actor.getId(), actor.getName(),
                 nullIfBlank(speech), nullIfBlank(action), nullIfBlank(intent), nullIfBlank(emotion),
-                nullIfBlank(memoryNote), relations, agendaAdvance, List.of(), proposals, goalUpdates, privateMessages);
+                nullIfBlank(memoryNote), relations, agendaAdvance, List.of(), proposals, goalUpdates,
+                privateMessages, combatInitiations);
+    }
+
+    private List<CombatInitiation> parseCombatInitiations(JsonNode arr) {
+        List<CombatInitiation> out = new ArrayList<>();
+        if (arr == null || !arr.isArray()) return out;
+        for (JsonNode node : arr) {
+            if (!node.isObject() || out.size() >= 1) continue;
+            List<String> targets = stringList(node.path("targets"), 4);
+            if (targets.isEmpty()) continue;
+            out.add(new CombatInitiation(
+                    targets,
+                    stringList(node.path("initiatorAllyIds"), 4),
+                    stringList(node.path("targetAllyIds"), 4),
+                    limit(node.path("reason").asText("").trim(), 240)));
+        }
+        return out;
+    }
+
+    private static List<String> stringList(JsonNode node, int max) {
+        List<String> out = new ArrayList<>();
+        if (node == null || node.isMissingNode() || node.isNull()) return out;
+        if (node.isTextual()) {
+            String value = node.asText("").trim();
+            if (!value.isBlank()) out.add(limit(value, 80));
+            return out;
+        }
+        if (!node.isArray()) return out;
+        for (JsonNode item : node) {
+            if (item != null && item.isTextual()) {
+                String value = item.asText("").trim();
+                if (!value.isBlank() && out.size() < max && !out.contains(value)) out.add(limit(value, 80));
+            }
+        }
+        return out;
     }
 
     private List<InfluenceProposal> parseProposals(JsonNode arr) {

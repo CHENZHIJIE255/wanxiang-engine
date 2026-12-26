@@ -48,5 +48,20 @@ class AgentContributionTest {
         assertTrue(empty.influenceProposals().isEmpty());
         assertTrue(empty.goalUpdates().isEmpty());
         assertTrue(empty.privateMessages().isEmpty());
+        assertTrue(empty.combatInitiations().isEmpty());
+    }
+
+    @Test
+    void copiesCombatInitiationsDefensively() {
+        List<CombatInitiation> initiations = new ArrayList<>();
+        initiations.add(new CombatInitiation(List.of("c_target"), List.of(), List.of("c_ally"), "attack"));
+        AgentContribution contribution = new AgentContribution(
+                "c_1", "角色", null, null, null, null, null,
+                null, false, null, null, null, null, initiations);
+        initiations.clear();
+        assertEquals(1, contribution.combatInitiations().size());
+        assertEquals(List.of("c_target"), contribution.combatInitiations().get(0).targets());
+        assertThrows(UnsupportedOperationException.class, () -> contribution.combatInitiations().add(null));
+        assertThrows(IllegalArgumentException.class, () -> new CombatInitiation(List.of(), List.of(), List.of(), ""));
     }
 }

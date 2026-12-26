@@ -74,7 +74,7 @@ class PromptOrganizationTest {
                     assertTrue(prompt.contains("side_quests"), path);
                 }
                 if ("character_agent.txt".equals(role)) {
-                    for (String key : List.of("influence_proposals", "goal_updates", "private_messages")) {
+                    for (String key : List.of("influence_proposals", "goal_updates", "private_messages", "combat_initiations")) {
                         assertTrue(prompt.contains(key), path + " missing " + key);
                     }
                 }

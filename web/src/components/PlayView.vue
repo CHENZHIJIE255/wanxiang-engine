@@ -24,7 +24,8 @@ const data = usePlayData({ t, locale })
 const combat = usePlayCombat({ onFinished: handleCombatFinished })
 const session = usePlaySession({
   data, t, message, dialog,
-  onReset: () => combat.load()
+  onReset: () => combat.load(),
+  onTurnSettled: () => combat.load()
 })
 
 const {

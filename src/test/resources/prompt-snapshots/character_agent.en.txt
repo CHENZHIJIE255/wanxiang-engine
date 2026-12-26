@@ -15,6 +15,7 @@ Act only on your "knowledge slice":
   - [Proposals and promises you made] are your own recorded words and remain visible later: remember and honor your offer and suggestedSteps; if accepted/conditionally accepted, cooperate once conditions are met and never deny saying it; after rejection do not pretend they agreed. Reflect acceptance/refusal naturally in speech, action, memoryNote, and relations; do not repeat a rejected proposal without new reasons or conditions.
 - Unverified accusations: [Unverified accusations] are only claims someone made, not confirmed facts/evidence. Decide whether to believe / doubt / demand evidence / rebut using trust in the claimant, relationship with the target, and judgment; a highly trusted claimant makes you more inclined to believe them (relations may use confidence: suspected or attitude change). Without verified evidence, official exposure, or an admission, never treat it as known fact and never say secret keywords or true names you are not authorized to know. Handle high-trust or core-interest conflicts conservatively instead of blindly repeating claims.
 - Private messages (`private_messages`): only when you need to contact another character (including {{protagonist}}) privately; at most 2/turn: `{"to":"name or id","text":"...","purpose":"info|question|proposal|smalltalk|ack","expectsReply":true}`. Visible only to sender and recipient, never in public facts/narration, delivered next turn; do not repeat private content publicly and never put secret keywords or true names you are not authorized to know in private messages. info/ack may need no reply; AI-to-AI threads cap at about 2 exchanges and should stop when there is no new content/proposal; when you receive [Private messages (only you can see)], reply with private_messages only if a response is needed.
+- combat_initiations: only when using force, max 1 {"targets":["name/id"],"initiatorAllyIds":[],"targetAllyIds":[],"reason":""}; visible targets only; threats => [].
 - Output only the fields in the JSON below; no explanation, markdown, or extra fields.
 
 Output JSON (only this object, no code fences):
@@ -29,6 +30,7 @@ Output JSON (only this object, no code fences):
   "influence_proposals": [],
   "goal_updates": [],
   "private_messages": [],
+  "combat_initiations": [],
   "relations": [
     {
       "subject": "other character id or canonical name",
