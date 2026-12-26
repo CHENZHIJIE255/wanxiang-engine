@@ -5,12 +5,16 @@ import com.wanxiang.engine.domain.combat.ActionTargetMode;
 import com.wanxiang.engine.domain.combat.AddStatusCommand;
 import com.wanxiang.engine.domain.combat.AdvanceTurnCommand;
 import com.wanxiang.engine.domain.combat.CombatActionRequest;
+import com.wanxiang.engine.domain.combat.CombatCheckOutcome;
 import com.wanxiang.engine.domain.combat.CombatEndEvaluator;
+import com.wanxiang.engine.domain.combat.CombatIntent;
 import com.wanxiang.engine.domain.combat.CombatLegalAction;
+import com.wanxiang.engine.domain.combat.CombatLogKind;
 import com.wanxiang.engine.domain.combat.CombatLogEntry;
 import com.wanxiang.engine.domain.combat.CombatLogKind;
 import com.wanxiang.engine.domain.combat.CombatState;
 import com.wanxiang.engine.domain.combat.CombatStateMachine;
+import com.wanxiang.engine.domain.combat.CombatVitals;
 import com.wanxiang.engine.domain.combat.CombatantState;
 import com.wanxiang.engine.domain.combat.DamageCommand;
 import com.wanxiang.engine.domain.combat.Effect;
@@ -66,8 +70,10 @@ public class CombatActionResolver {
                 throw new IllegalStateException("Action condition not met: " + action.id());
             }
         }
+        CombatIntent intent = new CombatIntent(action.id(), action.name(), targets, request.reason());
         CombatState next = state.appendLog(new CombatLogEntry(
-                state.roundNo(), CombatLogKind.ACTION, actor.actorId(), String.join(",", targets), 0, action.id()));
+                state.roundNo(), CombatLogKind.ACTION, actor.actorId(), String.join(",", targets), 0, action.id(),
+                CombatVitals.of(actor), null, intent, null));
         List<CheckResult> checks = new ArrayList<>();
         boolean success = true;
         if (action.check() != null) {
@@ -79,7 +85,9 @@ public class CombatActionResolver {
             String detail = "formula=" + result.formula() + " rolls=" + result.rolls() + " total=" + result.total()
                     + " dc=" + result.dc() + " success=" + result.success() + " margin=" + result.margin();
             next = next.appendLog(new CombatLogEntry(state.roundNo(), CombatLogKind.CHECK, actor.actorId(),
-                    String.join(",", targets), result.margin(), detail));
+                    String.join(",", targets), result.margin(), detail,
+                    CombatVitals.of(actor), null, intent,
+                    new CombatCheckOutcome(result.attribute(), result.success(), result.total(), result.dc(), result.margin())));
         }
         if (success) {
             next = applyEffects(next, actor, targets, action.effects());

@@ -3,8 +3,12 @@ package com.wanxiang.engine.domain.combat;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 玩家/AI 提交的行动选择；只包含选择，不包含骰点、伤害或结算结果。 */
-public record CombatActionRequest(String actorId, String actionId, List<String> targetIds) {
+/** 玩家/AI 提交的行动意图；只包含动作/目标/可选理由，不包含骰点、伤害或结算结果。 */
+public record CombatActionRequest(String actorId, String actionId, List<String> targetIds, String reason) {
+    public CombatActionRequest(String actorId, String actionId, List<String> targetIds) {
+        this(actorId, actionId, targetIds, "");
+    }
+
     public CombatActionRequest {
         if (actorId == null || actorId.isBlank()) throw new IllegalArgumentException("actorId is required");
         actorId = actorId.trim();
@@ -17,5 +21,7 @@ public record CombatActionRequest(String actorId, String actionId, List<String> 
             }
         }
         targetIds = List.copyOf(normalized);
+        reason = reason == null ? "" : reason.trim();
+        if (reason.length() > 240) reason = reason.substring(0, 240);
     }
 }

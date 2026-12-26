@@ -67,6 +67,10 @@ class CombatStateTest {
     void logVitalsRoundTripThroughStateCodec() {
         CombatState state = state().appendLog(new CombatLogEntry(1, CombatLogKind.HEAL, "c_hero", "c_enemy", 3, "",
                 new CombatVitals(2, 10, List.of("focused")), new CombatVitals(2, 8)));
+        state = state.appendLog(new CombatLogEntry(1, CombatLogKind.CHECK, "c_hero", "c_enemy", 2, "detail",
+                new CombatVitals(2, 10), null,
+                new CombatIntent("basic_attack", "基础攻击", List.of("c_enemy"), "压制"),
+                new CombatCheckOutcome("attack", true, 14, 12, 2)));
         CombatState restored = CombatState.fromMap(state.toMap());
         assertNotNull(restored);
         CombatLogEntry log = restored.log().get(0);
@@ -75,6 +79,13 @@ class CombatStateTest {
         assertEquals(List.of("focused"), log.actorVitals().statusIds());
         assertEquals(2, log.targetVitals().currentHp());
         assertEquals(8, log.targetVitals().maxHp());
+        CombatLogEntry check = restored.log().get(1);
+        assertEquals("基础攻击", check.intent().actionName());
+        assertEquals(List.of("c_enemy"), check.intent().targetIds());
+        assertEquals("压制", check.intent().reason());
+        assertTrue(check.check().success());
+        assertEquals(14, check.check().total());
+        assertEquals(12, check.check().dc());
     }
 
     @Test

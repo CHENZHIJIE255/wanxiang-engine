@@ -960,5 +960,11 @@
     <text id="combat.023"><![CDATA[{0}（当时 HP {1}/{2}）对 {3}（当时 HP {4}/{5}）施加状态 {6}]]></text>
     <text id="combat.024"><![CDATA[{0}（当时 HP {1}/{2}）移除 {3}（当时 HP {4}/{5}）的状态 {6}]]></text>
     <text id="combat.025"><![CDATA[{0}（当时 HP {1}/{2}）加入战斗（{3} 阵营）]]></text>
+    <text id="combat.026"><![CDATA[{0} 意图使用 {1} 对 {2}]]></text>
+    <text id="combat.027"><![CDATA[{0} 意图使用 {1} 对 {2}（{3}）]]></text>
+    <text id="combat.028"><![CDATA[{0} 的 {1} 检定成功（{2}/{3}）]]></text>
+    <text id="combat.029"><![CDATA[{0} 的 {1} 检定失败（{2}/{3}）]]></text>
+    <text id="combat.030"><![CDATA[{0} 曾以你为目标 {1} 次（命中 {2} 次，造成 {3} 点伤害）]]></text>
+    <text id="combat.031"><![CDATA[{0} 曾治疗你 {1} 点生命]]></text>
   </group>
 </labels>

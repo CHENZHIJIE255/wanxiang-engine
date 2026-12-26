@@ -1,5 +1,6 @@
 package com.wanxiang.engine.service.combat;
 
+import com.wanxiang.engine.domain.combat.CombatIntent;
 import com.wanxiang.engine.domain.combat.CombatLogEntry;
 import com.wanxiang.engine.domain.combat.CombatLogKind;
 import com.wanxiang.engine.domain.combat.CombatOutcome;
@@ -15,6 +16,7 @@ import com.wanxiang.engine.domain.state.SaveState;
 import com.wanxiang.engine.domain.state.TurnOption;
 import com.wanxiang.engine.service.IdGen;
 import com.wanxiang.engine.service.MemoryMetadataService;
+import com.wanxiang.engine.service.character.CharacterViewBuilder;
 import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.store.EventStore;
@@ -35,13 +37,14 @@ public class CombatOutcomeApplier {
     private final EventStore eventStore;
     private final MemoryStore memoryStore;
     private final IdGen idGen;
+    private final CharacterViewBuilder viewBuilder;
 
     public Event apply(SaveState state, CombatOutcome outcome, CombatState finalState, int turnNo) {
         if (state == null || outcome == null || finalState == null) {
             throw new IllegalArgumentException("Combat outcome apply requires state, outcome and final combat state");
         }
         String summary = summary(outcome);
-        List<String> highlights = CombatLogNarrator.highlights(finalState, 6);
+        List<String> highlights = CombatLogNarrator.highlights(finalState, 8);
         String detailedSummary = highlights.isEmpty() ? summary
                 : limit(summary + PromptLabels.get("combat.020")
                 + String.join(PromptLabels.get("combat.019"), highlights), 1500);
@@ -62,6 +65,12 @@ public class CombatOutcomeApplier {
             eventStore.saveEventActor(EventActor.builder()
                     .eventId(event.getId()).actorId(combatant.actorId()).role(EventRole.ACTOR).build());
             memoryStore.save(personalMemory(state, outcome, finalState, event.getId(), combatant, turnNo));
+        }
+        // 在场但未参战的目击者只获得事件目击记录，不生成主观战斗记忆。
+        for (String witnessId : viewBuilder.onSceneActorIds(state)) {
+            if (witnessId == null || witnessId.isBlank() || actors.contains(witnessId)) continue;
+            eventStore.saveEventActor(EventActor.builder()
+                    .eventId(event.getId()).actorId(witnessId).role(EventRole.WITNESS).build());
         }
         recordStoryTurn(state, detailedSummary, turnNo);
         return event;
@@ -99,18 +108,65 @@ public class CombatOutcomeApplier {
                 ? PromptLabels.get("combat.003")
                 : String.join(PromptLabels.get("combat.004"), self.statusIds());
         String label = draw ? "combat.012" : (won ? "combat.010" : "combat.011");
-        String note = PromptLabels.format(label,
+        StringBuilder noteBuilder = new StringBuilder(PromptLabels.format(label,
                 outcome.encounterId(), outcome.roundNo(), self.currentHp(), self.maxHp(), statuses,
-                joinNames(opponents), joinNames(allies), dealt, taken);
-        List<String> personalLog = CombatLogNarrator.personalHighlights(finalState, self.actorId(), 4);
-        if (!personalLog.isEmpty()) {
-            note = limit(note + PromptLabels.get("combat.020")
-                    + String.join(PromptLabels.get("combat.019"), personalLog), 512);
+                joinNames(opponents), joinNames(allies), dealt, taken));
+        List<String> relationFacts = new ArrayList<>();
+        boolean attackedMe = false;
+        boolean healedMe = false;
+        for (CombatantState other : finalState.combatants()) {
+            if (other == null || other.actorId().equals(self.actorId())) continue;
+            int targeted = 0;
+            int hits = 0;
+            int damage = 0;
+            int healed = 0;
+            for (CombatLogEntry entry : finalState.log()) {
+                if (entry == null) continue;
+                if (entry.kind() == CombatLogKind.ACTION && other.actorId().equals(entry.actorId())) {
+                    CombatIntent intent = entry.intent();
+                    if (intent != null && intent.targetIds().contains(self.actorId())) targeted++;
+                    else if (intent == null && targetIds(entry).contains(self.actorId())) targeted++;
+                }
+                if (entry.kind() == CombatLogKind.DAMAGE
+                        && other.actorId().equals(entry.actorId())
+                        && self.actorId().equals(entry.targetId())) {
+                    hits++;
+                    damage += entry.amount();
+                }
+                if (entry.kind() == CombatLogKind.HEAL
+                        && other.actorId().equals(entry.actorId())
+                        && self.actorId().equals(entry.targetId())) {
+                    healed += entry.amount();
+                }
+            }
+            if (targeted == 0 && hits > 0) targeted = hits;
+            boolean opponent = !self.side().equals(other.side());
+            if (opponent && targeted > 0) {
+                relationFacts.add(PromptLabels.format("combat.030", other.name(), targeted, hits, damage));
+                attackedMe = true;
+            }
+            if (healed > 0) {
+                relationFacts.add(PromptLabels.format("combat.031", other.name(), healed));
+                healedMe = true;
+            }
         }
+        if (!relationFacts.isEmpty()) {
+            noteBuilder.append(PromptLabels.get("combat.019"))
+                    .append(String.join(PromptLabels.get("combat.019"), relationFacts));
+        }
+        List<String> personalLog = CombatLogNarrator.personalHighlights(finalState, self.actorId(), 8);
+        if (!personalLog.isEmpty()) {
+            noteBuilder.append(PromptLabels.get("combat.020"))
+                    .append(String.join(PromptLabels.get("combat.019"), personalLog));
+        }
+        String note = limit(noteBuilder.toString(), 512);
         String emotion = draw ? PromptLabels.get("combat.009")
                 : (won ? PromptLabels.get("combat.007") : PromptLabels.get("combat.008"));
-        String keywords = String.join(",", List.of(
+        List<String> keywordList = new ArrayList<>(List.of(
                 outcome.encounterId(), "combat", self.side(), draw ? "draw" : (won ? "win" : "loss")));
+        if (attackedMe) keywordList.add("attacked_me");
+        if (healedMe) keywordList.add("healed_me");
+        String keywords = String.join(",", keywordList);
         return Memory.builder()
                 .id(idGen.next("m"))
                 .actorId(self.actorId())
@@ -130,6 +186,15 @@ public class CombatOutcomeApplier {
     private static String joinNames(List<String> names) {
         return names.isEmpty() ? PromptLabels.get("combat.003")
                 : String.join(PromptLabels.get("combat.004"), names);
+    }
+
+    private static List<String> targetIds(CombatLogEntry entry) {
+        if (entry == null || entry.targetId() == null || entry.targetId().isBlank()) return List.of();
+        List<String> out = new ArrayList<>();
+        for (String part : entry.targetId().split(",")) {
+            if (!part.isBlank()) out.add(part.trim());
+        }
+        return out;
     }
 
     /** 把战斗结果写入页面可恢复的上一回合叙事/历史，避免结算后刷新回退到战前旧场面。 */

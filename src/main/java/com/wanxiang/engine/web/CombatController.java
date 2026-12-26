@@ -73,7 +73,8 @@ public class CombatController {
         CombatActionRequest request = new CombatActionRequest(
                 text(req.get("actorId")),
                 text(req.get("actionId")),
-                stringList(req.get("targetIds"), "targetIds"));
+                stringList(req.get("targetIds"), "targetIds"),
+                text(req.get("reason")));
         return combatLoopService.submitAction(request, requiredRevision(req));
     }
 

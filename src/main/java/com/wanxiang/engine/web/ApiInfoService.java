@@ -72,7 +72,7 @@ public class ApiInfoService {
         add(map, "GET /api/combat/candidates", "手动发起战斗的候选角色列表（玩家可见称呼/在场/可行动）");
         add(map, "POST /api/combat/start", "发起战斗：JSON body {\"initiatorId\":\"...\",\"targetIds\":[\"...\"],\"initiatorAllyIds\":[],\"targetAllyIds\":[],\"reason\":\"...\"}");
         add(map, "GET /api/combat/legal-actions", "查看当前行动者可选的合法动作与目标列表");
-        add(map, "POST /api/combat/action", "提交当前战斗行动：JSON body {\"actorId\":\"...\",\"actionId\":\"basic_attack\",\"targetIds\":[\"...\"],\"expectedRevision\":0}");
+        add(map, "POST /api/combat/action", "提交当前战斗行动意图：JSON body {\"actorId\":\"...\",\"actionId\":\"basic_attack\",\"targetIds\":[\"...\"],\"reason\":\"可选\",\"expectedRevision\":0}");
         add(map, "POST /api/combat/join", "中途加入当前战斗：JSON body {\"actorId\":\"...\",\"side\":\"...\",\"expectedRevision\":0}");
         add(map, "POST /api/combat/ai-action", "AI 从合法动作/目标中确定性选择并提交一次行动：JSON body {\"expectedRevision\":0}");
         add(map, "POST /api/combat/finish", "结束已满足终局条件的战斗并 commit 故事回合：JSON body {\"expectedRevision\":0}");

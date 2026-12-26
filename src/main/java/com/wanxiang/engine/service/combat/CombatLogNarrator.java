@@ -1,5 +1,7 @@
 package com.wanxiang.engine.service.combat;
 
+import com.wanxiang.engine.domain.combat.CombatCheckOutcome;
+import com.wanxiang.engine.domain.combat.CombatIntent;
 import com.wanxiang.engine.domain.combat.CombatLogEntry;
 import com.wanxiang.engine.domain.combat.CombatState;
 import com.wanxiang.engine.domain.combat.CombatVitals;
@@ -31,9 +33,7 @@ public final class CombatLogNarrator {
         List<String> out = new ArrayList<>();
         for (CombatLogEntry entry : state.log()) {
             if (entry == null) continue;
-            if (viewerActorId != null
-                    && !viewerActorId.equals(entry.actorId())
-                    && !viewerActorId.equals(entry.targetId())) continue;
+            if (viewerActorId != null && !relevantTo(entry, viewerActorId)) continue;
             String line = describe(state, entry, viewerActorId);
             if (line.isBlank()) continue;
             out.add(line);
@@ -42,8 +42,20 @@ public final class CombatLogNarrator {
         return out;
     }
 
+    private static boolean relevantTo(CombatLogEntry entry, String viewerActorId) {
+        if (viewerActorId.equals(entry.actorId()) || viewerActorId.equals(entry.targetId())) return true;
+        CombatIntent intent = entry.intent();
+        return intent != null && intent.targetIds().contains(viewerActorId);
+    }
+
     private static String describe(CombatState state, CombatLogEntry entry, String viewerActorId) {
         String actor = who(state, entry.actorId(), viewerActorId);
+        if (entry.kind() == com.wanxiang.engine.domain.combat.CombatLogKind.ACTION) {
+            return describeIntent(state, actor, entry.intent(), viewerActorId);
+        }
+        if (entry.kind() == com.wanxiang.engine.domain.combat.CombatLogKind.CHECK) {
+            return describeCheck(actor, entry.intent(), entry.check());
+        }
         String target = who(state, entry.targetId(), viewerActorId);
         CombatVitals av = entry.actorVitals();
         CombatVitals tv = entry.targetVitals();
@@ -73,6 +85,25 @@ public final class CombatLogNarrator {
             }
             default -> "";
         };
+    }
+
+    private static String describeIntent(CombatState state, String actor, CombatIntent intent,
+                                         String viewerActorId) {
+        if (intent == null) return "";
+        List<String> names = new ArrayList<>();
+        for (String targetId : intent.targetIds()) names.add(who(state, targetId, viewerActorId));
+        String targets = names.isEmpty() ? PromptLabels.get("combat.003")
+                : String.join(PromptLabels.get("combat.004"), names);
+        return intent.reason().isBlank()
+                ? PromptLabels.format("combat.026", actor, intent.actionName(), targets)
+                : PromptLabels.format("combat.027", actor, intent.actionName(), targets, intent.reason());
+    }
+
+    private static String describeCheck(String actor, CombatIntent intent, CombatCheckOutcome check) {
+        if (check == null) return "";
+        String action = intent == null || intent.actionName().isBlank() ? check.attribute() : intent.actionName();
+        return PromptLabels.format(check.success() ? "combat.028" : "combat.029",
+                actor, action, check.total(), check.dc());
     }
 
     private static String who(CombatState state, String actorId, String viewerActorId) {

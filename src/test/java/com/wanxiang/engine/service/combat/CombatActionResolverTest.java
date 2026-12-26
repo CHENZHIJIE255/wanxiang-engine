@@ -61,7 +61,7 @@ class CombatActionResolverTest {
         when(random.nextInt(20)).thenReturn(12);
         when(random.nextInt(6)).thenReturn(3);
         CombatResolution resolution = resolver.resolve(state(),
-                new CombatActionRequest("c_hero", CombatActionCatalog.BASIC_ATTACK, List.of("c_enemy")));
+                new CombatActionRequest("c_hero", CombatActionCatalog.BASIC_ATTACK, List.of("c_enemy"), "压制敌人"));
 
         CombatState next = resolution.state();
         assertEquals(4, next.combatant("c_enemy").orElseThrow().currentHp());
@@ -69,8 +69,18 @@ class CombatActionResolverTest {
         assertEquals(1, resolution.checks().size());
         assertTrue(resolution.checks().get(0).success());
         assertEquals(13, resolution.checks().get(0).total());
-        assertTrue(next.log().stream().anyMatch(e -> e.kind() == CombatLogKind.ACTION));
-        assertTrue(next.log().stream().anyMatch(e -> e.kind() == CombatLogKind.CHECK));
+        com.wanxiang.engine.domain.combat.CombatLogEntry actionLog = next.log().stream()
+                .filter(e -> e.kind() == CombatLogKind.ACTION).findFirst().orElseThrow();
+        assertEquals("basic_attack", actionLog.intent().actionId());
+        assertEquals("基础攻击", actionLog.intent().actionName());
+        assertEquals(List.of("c_enemy"), actionLog.intent().targetIds());
+        assertEquals("压制敌人", actionLog.intent().reason());
+        com.wanxiang.engine.domain.combat.CombatLogEntry checkLog = next.log().stream()
+                .filter(e -> e.kind() == CombatLogKind.CHECK).findFirst().orElseThrow();
+        assertTrue(checkLog.check().success());
+        assertEquals(13, checkLog.check().total());
+        assertEquals(12, checkLog.check().dc());
+        assertEquals(List.of("c_enemy"), checkLog.intent().targetIds());
         assertTrue(next.log().stream().anyMatch(e -> e.kind() == CombatLogKind.DAMAGE && e.amount() == 4));
         assertTrue(next.log().stream().anyMatch(e -> e.kind() == CombatLogKind.TURN_ADVANCE));
     }
