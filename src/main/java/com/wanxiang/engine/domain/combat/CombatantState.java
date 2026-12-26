@@ -25,6 +25,7 @@ public record CombatantState(
         if (actorId.isBlank()) throw new IllegalArgumentException("actorId is required");
         name = name == null ? "" : name.trim();
         side = side == null ? "" : side.trim();
+        if (side.isBlank()) throw new IllegalArgumentException("side is required");
         if (maxHp < 1) throw new IllegalArgumentException("maxHp must be positive");
         if (currentHp < 0) throw new IllegalArgumentException("currentHp cannot be negative");
         if (currentHp > maxHp) throw new IllegalArgumentException("currentHp cannot exceed maxHp");

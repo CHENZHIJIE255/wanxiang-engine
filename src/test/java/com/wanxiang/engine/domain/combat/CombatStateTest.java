@@ -49,6 +49,21 @@ class CombatStateTest {
     }
 
     @Test
+    void requiresNonBlankSideAndCapsLogAtLatestEntries() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new CombatantState("c_1", "甲", " ", 10, 10, List.of()));
+        CombatState current = state();
+        for (int i = 0; i < CombatState.MAX_LOG_ENTRIES + 5; i++) {
+            current = current.appendLog(new CombatLogEntry(1, CombatLogKind.ACTION, "c_hero", "c_enemy", i, "e" + i));
+        }
+        assertEquals(CombatState.MAX_LOG_ENTRIES, current.log().size());
+        assertEquals("e5", current.log().get(0).detail(), "超出上限时裁剪最旧日志");
+        assertEquals("e204", current.log().get(current.log().size() - 1).detail());
+        CombatState oversized = new CombatState("enc_cap", 1, List.of(), 0, List.of(), 0, 0L, current.log());
+        assertEquals(CombatState.MAX_LOG_ENTRIES, oversized.log().size());
+    }
+
+    @Test
     void transitionsPreserveRevisionUntilExplicitCommitRevision() {
         CombatState base = state().withRevision(4);
         assertEquals(4, base.damage("c_enemy", 1).revision());

@@ -57,6 +57,7 @@ class CombatStateMachineTest {
         assertEquals(CombatLogKind.JOIN, joined.log().get(joined.log().size() - 1).kind());
         assertThrows(IllegalArgumentException.class, () -> CombatStateMachine.apply(joined,
                 new JoinCombatCommand(new CombatantState("c_ally", "阿岚", "ally", 6, 6, List.of()))));
+        assertThrows(IllegalArgumentException.class, () -> new CombatantState("c_bad", "无阵营", "", 6, 6, List.of()));
     }
 
     @Test

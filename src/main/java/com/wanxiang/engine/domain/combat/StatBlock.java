@@ -29,7 +29,7 @@ public record StatBlock(Map<String, Integer> values) {
         return value == null ? fallback : value;
     }
 
-    public Map<String, Object> toMap() {
+    public Map<String, Integer> toMap() {
         return new LinkedHashMap<>(values);
     }
 

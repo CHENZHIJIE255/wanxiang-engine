@@ -18,6 +18,9 @@ public record CombatState(
         long revision,
         List<CombatLogEntry> log
 ) {
+    /** 单场战斗日志上限：保留最近条目，避免长遭遇让存档/快照无限膨胀。 */
+    public static final int MAX_LOG_ENTRIES = 200;
+
     public CombatState {
         encounterId = encounterId == null ? "" : encounterId.trim();
         if (encounterId.isBlank()) throw new IllegalArgumentException("encounterId is required");
@@ -31,7 +34,13 @@ public record CombatState(
         }
         combatants = combatants == null ? List.of() : List.copyOf(combatants);
         if (elapsedMinutes < 0) throw new IllegalArgumentException("elapsedMinutes cannot be negative");
-        log = log == null ? List.of() : List.copyOf(log);
+        if (log == null || log.isEmpty()) {
+            log = List.of();
+        } else if (log.size() > MAX_LOG_ENTRIES) {
+            log = List.copyOf(log.subList(log.size() - MAX_LOG_ENTRIES, log.size()));
+        } else {
+            log = List.copyOf(log);
+        }
     }
 
     public Optional<CombatantState> combatant(String actorId) {
