@@ -193,9 +193,10 @@ public class RegionCodexService {
         for (ActorView a : actorReader.allIndividuals()) {
             if (a.kind() != ActorKind.INDIVIDUAL) continue;
             ActorData actorData = a.data();
-            boolean known = actorData.known();
             boolean transientActor = actorData.transientActor();
-            if (!known && a.control() != Control.PLAYER && !partyIds.contains(a.id()) && !transientActor) continue;
+            boolean visible = actorData.known() || a.control() == Control.PLAYER || partyIds.contains(a.id())
+                    || transientActor || actorLocationService.isAtPlayerLocation(st, a.id());
+            if (!visible) continue;
             Map<String, Object> p = new LinkedHashMap<>();
             p.put("name", playerId.isBlank() ? displayName(a) : knowledgeService.displayNameForView(playerId, a));
             String role = actorData.role();

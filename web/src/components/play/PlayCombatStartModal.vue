@@ -46,14 +46,40 @@ function labelOf(c) {
   return tags.length ? `${c.name} · ${tags.join(' / ')}` : c.name
 }
 
+// 玩家与队伍成员属于同一阵营，不能互相作为目标；其余角色归为对手阵营。
+function isPlayerSide(c) {
+  return !!(c && (c.player || c.inParty))
+}
+
+const initiator = computed(() => props.candidates.find(c => c.actorId === initiatorId.value) || null)
+const initiatorPlayerSide = computed(() => isPlayerSide(initiator.value))
+const sameSideCandidates = computed(() => props.candidates.filter(c =>
+  c.actorId !== initiatorId.value && isPlayerSide(c) === initiatorPlayerSide.value))
+const oppositeSideCandidates = computed(() => props.candidates.filter(c =>
+  isPlayerSide(c) !== initiatorPlayerSide.value))
+
 const initiatorOptions = computed(() => props.candidates.map(c => ({ label: labelOf(c), value: c.actorId })))
-const otherOptions = computed(() => props.candidates
-  .filter(c => c.actorId !== initiatorId.value)
+const targetOptions = computed(() => oppositeSideCandidates.value.map(c => ({ label: labelOf(c), value: c.actorId })))
+const initiatorAllyOptions = computed(() => sameSideCandidates.value
   .map(c => ({ label: labelOf(c), value: c.actorId })))
-const initiatorAllyOptions = computed(() => otherOptions.value
-  .filter(o => !targetIds.value.includes(o.value)))
-const targetAllyOptions = computed(() => otherOptions.value
-  .filter(o => !targetIds.value.includes(o.value) && !initiatorAllyIds.value.includes(o.value)))
+const targetAllyOptions = computed(() => oppositeSideCandidates.value
+  .filter(c => !targetIds.value.includes(c.actorId))
+  .map(c => ({ label: labelOf(c), value: c.actorId })))
+
+function pruneSelections() {
+  const validTargets = new Set(targetOptions.value.map(o => o.value))
+  targetIds.value = targetIds.value.filter(id => validTargets.has(id))
+  const validInitiatorAllies = new Set(initiatorAllyOptions.value.map(o => o.value))
+  initiatorAllyIds.value = initiatorAllyIds.value.filter(id => validInitiatorAllies.has(id))
+  const validTargetAllies = new Set(targetAllyOptions.value.map(o => o.value))
+  targetAllyIds.value = targetAllyIds.value.filter(id => validTargetAllies.has(id))
+}
+
+watch(initiatorId, pruneSelections)
+watch(targetIds, () => {
+  const validTargetAllies = new Set(targetAllyOptions.value.map(o => o.value))
+  targetAllyIds.value = targetAllyIds.value.filter(id => validTargetAllies.has(id))
+}, { deep: true })
 
 function submit() {
   error.value = ''
@@ -98,8 +124,9 @@ function submit() {
           <NSelect v-model:value="initiatorId" :options="initiatorOptions" :disabled="busy" />
         </label>
         <label>{{ t('play.combat.startTargets') }}
-          <NSelect v-model:value="targetIds" multiple :options="otherOptions" :disabled="busy" />
+          <NSelect v-model:value="targetIds" multiple :options="targetOptions" :disabled="busy || !targetOptions.length" />
         </label>
+        <p v-if="!targetOptions.length" class="hint">{{ t('play.combat.noValidTargets') }}</p>
         <label>{{ t('play.combat.initiatorAllies') }}
           <NSelect v-model:value="initiatorAllyIds" multiple :options="initiatorAllyOptions" :disabled="busy" />
         </label>
@@ -113,7 +140,7 @@ function submit() {
       <p v-if="error" class="modal-error">{{ error }}</p>
       <div class="modal-actions">
         <NButton secondary :disabled="busy" @click="emit('update:show', false)">{{ t('common.cancel') }}</NButton>
-        <NButton type="primary" :loading="busy" :disabled="!candidates.length" @click="submit">
+        <NButton type="primary" :loading="busy" :disabled="!candidates.length || !targetOptions.length" @click="submit">
           <template #icon><Swords :size="15" /></template>
           {{ t('play.combat.startSubmit') }}
         </NButton>

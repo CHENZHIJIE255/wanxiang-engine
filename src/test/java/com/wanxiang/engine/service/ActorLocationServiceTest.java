@@ -75,6 +75,21 @@ class ActorLocationServiceTest {
         // unknown region is ignored
         svc.applyUpdates(st, om.readTree("{\"Npc\":{\"regionId\":\"r_missing\"}}"));
         assertEquals("r_sh", svc.effectiveRegionId(st, npc));
+
+        // 具体位置与主角完全相同才算同地点
+        st.getData().put("location", "外滩");
+        assertTrue(svc.isAtPlayerLocation(st, "c_npc"));
+        assertFalse(svc.isAtPlayerLocation(st, "c_hero"));
+        st.getData().put("location", "苏州河");
+        assertFalse(svc.isAtPlayerLocation(st, "c_npc"));
+
+        // 同地区允许省略上级前缀（上海·外滩 vs 外滩），跨地区同名地点不匹配
+        st.setLocationId("r_sh");
+        st.getData().put("location", "上海·外滩");
+        assertTrue(svc.isAtPlayerLocation(st, "c_npc"));
+        st.setLocationId("r_lc");
+        st.getData().put("location", "温州·外滩");
+        assertFalse(svc.isAtPlayerLocation(st, "c_npc"));
     }
 
     private SaveState save(String locationId) {

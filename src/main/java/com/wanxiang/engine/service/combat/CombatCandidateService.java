@@ -19,7 +19,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 
-/** 手动发起战斗候选：只返回玩家已知、同地区或当前在场且可行动的角色（用玩家可见称呼）。 */
+/** 手动发起战斗候选：按当前位置（在场/同具体地点）返回可行动角色，未识破角色只显示公开/模糊称呼。 */
 @Service
 @RequiredArgsConstructor
 public class CombatCandidateService {
@@ -35,18 +35,14 @@ public class CombatCandidateService {
                 .orElseThrow(() -> new IllegalStateException("No save found; start or import a scenario first"));
         String playerId = st.getPlayerId() == null ? "" : st.getPlayerId().trim();
         Set<String> onScene = viewBuilder.onSceneActorIds(st);
-        String playerRegion = actorLocationService.currentPlayerRegionId(st);
         List<String> party = SaveStateData.of(st).party();
         List<CombatCandidate> out = new ArrayList<>();
         for (ActorView actor : actorReader.allIndividuals()) {
             if (actor == null || !CombatEligibility.isActiveCombatant(st, actor)) continue;
             if (actor.remote() && !onScene.contains(actor.id())) continue;
             boolean isPlayer = actor.id().equals(playerId);
-            boolean onSceneActor = onScene.contains(actor.id());
-            boolean known = isPlayer || knowledgeService.knownToPlayerView(actor, st);
-            String region = actorLocationService.effectiveRegionIdView(st, actor);
-            boolean sameRegion = playerRegion.isBlank() || region.isBlank() || playerRegion.equals(region);
-            if (!isPlayer && !onSceneActor && !(known && sameRegion)) continue;
+            boolean onSceneActor = onScene.contains(actor.id()) || actorLocationService.isAtPlayerLocation(st, actor.id());
+            if (!isPlayer && !onSceneActor) continue;
             String displayName = isPlayer ? actor.name() : knowledgeService.displayNameForView(playerId, actor);
             if (displayName == null || displayName.isBlank()) displayName = actor.name();
             out.add(new CombatCandidate(actor.id(), displayName, isPlayer, onSceneActor, party.contains(actor.id())));

@@ -7,6 +7,8 @@ import com.wanxiang.engine.domain.shared.ActorKind;
 import com.wanxiang.engine.domain.shared.Control;
 import com.wanxiang.engine.domain.event.Memory;
 import com.wanxiang.engine.domain.state.SaveState;
+import com.wanxiang.engine.service.player.PlayerQueryService;
+import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.store.ActorStore;
 import com.wanxiang.engine.service.store.MemoryStore;
 import com.wanxiang.engine.service.store.SaveStateStore;
@@ -57,6 +59,8 @@ class CharacterKnowledgeViewTest {
 
     @Autowired ActorStore actorRepo;
     @Autowired SaveStateStore saveRepo;
+    @Autowired RegionCodexService regionCodexService;
+    @Autowired PlayerQueryService playerQueryService;
     @Autowired KnowledgeService knowledgeService;
     @Autowired KnowledgeValidator knowledgeValidator;
     @Autowired CharacterViewBuilder viewBuilder;
@@ -190,6 +194,42 @@ class CharacterKnowledgeViewTest {
                     "专项记忆标题不得泄露观察者未知的真名");
         } finally {
             memoryRepo.deleteById(id);
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void nearbyHiddenActorAppearsUnderPublicAliasInPeopleLists() {
+        SaveState st = save();
+        Actor hidden = hiddenActor();
+        Actor player = player();
+        SaveStateData data = SaveStateData.of(st);
+        Map<String, Object> oldLocations = new LinkedHashMap<>(data.actorLocations());
+        String oldLocation = data.location();
+        String nearbyLocation = "测试地点·同一条街";
+        data.location(nearbyLocation);
+        Map<String, Object> nextLocations = new LinkedHashMap<>(oldLocations);
+        nextLocations.put(hidden.getId(), Map.of("location", nearbyLocation));
+        data.actorLocations(nextLocations);
+        saveRepo.save(st);
+        try {
+            assertFalse(knowledgeService.knownToPlayer(hidden, st), "未识破真名");
+            String publicAlias = knowledgeService.displayNameFor(player.getId(), hidden);
+            assertNotEquals(hidden.getName(), publicAlias);
+
+            List<Map<String, Object>> codexPeople =
+                    (List<Map<String, Object>>) regionCodexService.playerCodex().get("people");
+            assertTrue(codexPeople.stream().anyMatch(p -> publicAlias.equals(p.get("name"))));
+            assertTrue(codexPeople.stream().noneMatch(p -> hidden.getName().equals(p.get("name"))));
+
+            List<Map<String, Object>> factPeople =
+                    (List<Map<String, Object>>) playerQueryService.facts().get("people");
+            assertTrue(factPeople.stream().anyMatch(p -> publicAlias.equals(p.get("name"))));
+            assertTrue(factPeople.stream().noneMatch(p -> hidden.getName().equals(p.get("name"))));
+        } finally {
+            data.location(oldLocation);
+            data.actorLocations(oldLocations);
+            saveRepo.save(st);
         }
     }
 

@@ -2,6 +2,7 @@ package com.wanxiang.engine.service;
 
 import com.wanxiang.engine.domain.actor.Actor;
 import com.wanxiang.engine.service.knowledge.KnowledgeService;
+import com.wanxiang.engine.service.prompt.PromptLabels;
 import com.wanxiang.engine.service.read.ActorView;
 import com.wanxiang.engine.service.state.ActorData;
 import lombok.RequiredArgsConstructor;
@@ -11,7 +12,8 @@ import java.util.Map;
 
 /**
  * 统一的角色显示名解析出口：所有给某个观察者看的角色称呼都必须走这里。
- * 规则：本人显示真名；已识破身份显示真名；未识破显示 knownAs，否则 publicName/publicInfo.publicName。
+ * 规则：本人显示真名；已识破身份显示真名；未识破显示 knownAs，否则 publicName/publicInfo.publicName；
+ * 未识破且没有公开称呼时用公开身份（role）或“陌生人”兜底，绝不回退真名。
  * impression 读取统一委托 ActorImpressionResolver（与 KnowledgeService 共用同一实现）。
  */
 @Service
@@ -30,11 +32,15 @@ public class ActorDisplayNameResolver {
     }
 
     private String publicNameOf(String name, ActorData data) {
+        String explicit = explicitPublicName(data);
+        return explicit.isBlank() ? (name == null ? "" : name) : explicit;
+    }
+
+    private String explicitPublicName(ActorData data) {
         Object publicInfoName = data.publicInfo().get("publicName");
-        if (publicInfoName != null && !String.valueOf(publicInfoName).isBlank()) return String.valueOf(publicInfoName);
+        if (publicInfoName != null && !String.valueOf(publicInfoName).isBlank()) return String.valueOf(publicInfoName).trim();
         String publicName = data.publicName();
-        if (!publicName.isBlank()) return publicName;
-        return name == null ? "" : name;
+        return publicName.isBlank() ? "" : publicName.trim();
     }
 
     public String displayNameFor(String observerId, Actor subject) {
@@ -53,24 +59,26 @@ public class ActorDisplayNameResolver {
     public String resolve(String observerId, Actor subject, Map<String, Object> impression) {
         if (subject == null) return "";
         if (observerId != null && observerId.equals(subject.getId())) return subject.getName();
-        if (impression != null) {
-            if (Boolean.TRUE.equals(impression.get("knowsIdentity"))) return subject.getName();
-            Object knownAs = impression.get("knownAs");
-            if (knownAs != null && !String.valueOf(knownAs).isBlank()) return String.valueOf(knownAs);
-        }
-        String pub = publicNameOf(subject);
-        return pub.isBlank() ? (subject.getName() == null ? "" : subject.getName()) : pub;
+        return resolveShownName(subject.getName(), ActorData.of(subject), impression);
     }
 
     public String resolve(String observerId, ActorView subject, Map<String, Object> impression) {
         if (subject == null) return "";
         if (observerId != null && observerId.equals(subject.id())) return subject.name();
+        return resolveShownName(subject.name(), subject.data(), impression);
+    }
+
+    private String resolveShownName(String trueName, ActorData data, Map<String, Object> impression) {
         if (impression != null) {
-            if (Boolean.TRUE.equals(impression.get("knowsIdentity"))) return subject.name();
+            if (Boolean.TRUE.equals(impression.get("knowsIdentity"))) return trueName == null ? "" : trueName;
             Object knownAs = impression.get("knownAs");
             if (knownAs != null && !String.valueOf(knownAs).isBlank()) return String.valueOf(knownAs);
         }
-        String pub = publicNameOf(subject);
-        return pub.isBlank() ? (subject.name() == null ? "" : subject.name()) : pub;
+        String explicit = explicitPublicName(data);
+        if (!explicit.isBlank()) return explicit;
+        if (data.known()) return trueName == null ? "" : trueName;
+        String role = data.role();
+        if (!role.isBlank()) return role;
+        return PromptLabels.get("fact_validator.009");
     }
 }

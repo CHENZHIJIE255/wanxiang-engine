@@ -76,12 +76,19 @@ function mountModal() {
   })
 }
 
+function optionValues(select) {
+  return Array.from(select.element.options).map(o => o.value)
+}
+
 describe('PlayCombatStartModal', () => {
   it('validates target and emits a deduplicated start proposal', async () => {
     const wrapper = mountModal()
     const selects = wrapper.findAll('select.select')
     expect(selects.length).toBe(4)
     expect(selects[0].element.value).toBe('c_hero')
+    expect(optionValues(selects[1])).toEqual(['c_enemy'])
+    expect(optionValues(selects[2])).toEqual(['c_ally'])
+    expect(optionValues(selects[1])).not.toContain('c_ally')
 
     const startButton = wrapper.findAll('button').find(b => b.text().includes('开始战斗'))
     await startButton.trigger('click')
@@ -90,7 +97,8 @@ describe('PlayCombatStartModal', () => {
 
     await selects[1].setValue(['c_enemy'])
     await selects[2].setValue(['c_ally'])
-    await selects[3].setValue(['c_ally'])
+    expect(optionValues(selects[3])).not.toContain('c_enemy')
+    expect(optionValues(selects[3])).not.toContain('c_ally')
     await wrapper.find('input.reason-input').setValue('对方先动手')
     await startButton.trigger('click')
     expect(wrapper.emitted('start')?.at(-1)).toEqual([{
@@ -100,5 +108,32 @@ describe('PlayCombatStartModal', () => {
       targetAllyIds: [],
       reason: '对方先动手'
     }])
+  })
+
+  it('does not offer party members as targets when no opponent exists', () => {
+    const wrapper = mount(PlayCombatStartModal, {
+      props: {
+        show: true,
+        busy: false,
+        candidates: [
+          { actorId: 'c_hero', name: '沈砚', player: true, onScene: true, inParty: false },
+          { actorId: 'c_ally', name: '周铎', player: false, onScene: true, inParty: true }
+        ]
+      },
+      global: { plugins: [createI18n({ legacy: false, locale: 'zh', messages: { zh } })] }
+    })
+    const selects = wrapper.findAll('select.select')
+    expect(optionValues(selects[1])).toEqual([])
+    expect(wrapper.text()).toContain('队伍成员不能作为目标')
+    const startButton = wrapper.findAll('button').find(b => b.text().includes('开始战斗'))
+    expect(startButton.element.disabled).toBe(true)
+  })
+
+  it('puts the player side opposite a non-party initiator', async () => {
+    const wrapper = mountModal()
+    const selects = wrapper.findAll('select.select')
+    await selects[0].setValue('c_enemy')
+    expect(optionValues(selects[1]).sort()).toEqual(['c_ally', 'c_hero'])
+    expect(optionValues(selects[2])).toEqual([])
   })
 })

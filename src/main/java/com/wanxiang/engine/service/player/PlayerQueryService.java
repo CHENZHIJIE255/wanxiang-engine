@@ -13,6 +13,7 @@ import com.wanxiang.engine.service.store.ArcStore;
 import com.wanxiang.engine.service.store.EventStore;
 import com.wanxiang.engine.service.store.MemoryStore;
 import com.wanxiang.engine.service.store.SaveStateStore;
+import com.wanxiang.engine.service.ActorLocationService;
 import com.wanxiang.engine.service.PrivateMessageService;
 import com.wanxiang.engine.service.SideQuestService;
 import com.wanxiang.engine.service.character.CharacterGoalService;
@@ -46,6 +47,7 @@ public class PlayerQueryService {
     private final ArcStore arcStore;
     private final ObjectMapper om;
     private final KnowledgeService knowledgeService;
+    private final ActorLocationService actorLocationService;
     private final SideQuestService sideQuestService;
     private final CharacterGoalService characterGoalService;
     private final PrivateMessageService privateMessageService;
@@ -119,16 +121,17 @@ public class PlayerQueryService {
         }
         out.put("clues", clues);
 
-        // 人物：只列玩家已知/队伍/临时同行者，未识破的反派等不返回
+        // 人物：玩家已知/队伍/临时同行者/当前同地点角色；未识破角色按公开称呼遮罩真名
         Map<?, ?> status = data.npcStatus();
         Set<String> partyIds = new HashSet<>(data.party());
         List<Map<String, Object>> people = new ArrayList<>();
         for (ActorView a : actorReader.allIndividuals()) {
             if (a.kind() != ActorKind.INDIVIDUAL) continue;
             ActorData actorData = a.data();
-            boolean known = actorData.known();
             boolean transientActor = actorData.transientActor();
-            if (!known && a.control() != Control.PLAYER && !partyIds.contains(a.id()) && !transientActor) continue;
+            boolean visible = actorData.known() || a.control() == Control.PLAYER || partyIds.contains(a.id())
+                    || transientActor || actorLocationService.isAtPlayerLocation(st, a.id());
+            if (!visible) continue;
             Map<String, Object> p = new LinkedHashMap<>();
             String peopleObserver = st.getPlayerId() == null ? "" : st.getPlayerId();
             p.put("name", peopleObserver.isBlank() ? a.name() : knowledgeService.displayNameForView(peopleObserver, a));

@@ -107,7 +107,7 @@ public class ActorLocationService {
                 SaveStateData stateData = SaveStateData.of(st);
                 boolean known = actorData.known();
                 boolean party = stateData.party().contains(a.getId());
-                if (known || party) {
+                if (known || party || isAtPlayerLocation(st, a.getId())) {
                     Map<String, Object> locs = stateData.actorLocations();
                     if (locs.get(a.getId()) instanceof Map<?, ?> em) {
                         Object v = em.get("regionId");
@@ -138,7 +138,7 @@ public class ActorLocationService {
                 SaveStateData stateData = SaveStateData.of(st);
                 boolean known = a.data().known();
                 boolean party = stateData.party().contains(a.id());
-                if (known || party) {
+                if (known || party || isAtPlayerLocation(st, a.id())) {
                     Object locs = stateData.actorLocations().get(a.id());
                     if (locs instanceof Map<?, ?> em) {
                         Object v = em.get("regionId");
@@ -154,6 +154,46 @@ public class ActorLocationService {
         out.put("regionId", rid);
         out.put("regionPath", path);
         return out;
+    }
+
+    /** 角色运行时具体位置是否与主角当前地点相同（标准化分隔符，并兼容同地区省略上级前缀） */
+    public boolean isAtPlayerLocation(SaveState st, String actorId) {
+        if (st == null || actorId == null || actorId.isBlank()) return false;
+        SaveStateData data = SaveStateData.of(st);
+        String playerLocation = normalizeLocationText(data.location());
+        if (playerLocation.isBlank()) return false;
+        Object entry = data.actorLocations().get(actorId);
+        if (!(entry instanceof Map<?, ?> m)) return false;
+        Object raw = m.get("location");
+        if (raw == null) return false;
+        String actorLocation = normalizeLocationText(String.valueOf(raw));
+        if (actorLocation.isBlank()) return false;
+        if (playerLocation.equals(actorLocation)) return true;
+        // 同一地区内允许一边写全称、一边省略上级前缀（如 慕尼黑·站后街岔巷 vs 站后街岔巷）
+        String playerRegion = currentPlayerRegionId(st);
+        Object rawRegion = m.get("regionId");
+        String actorRegion = rawRegion == null ? "" : String.valueOf(rawRegion).trim();
+        boolean regionCompatible = !playerRegion.isBlank()
+                && (actorRegion.isBlank() || actorRegion.equals(playerRegion));
+        if (!regionCompatible) return false;
+        return playerLocation.equals(lastLocationSegment(actorLocation))
+                || actorLocation.equals(lastLocationSegment(playerLocation));
+    }
+
+    private static String normalizeLocationText(String raw) {
+        if (raw == null) return "";
+        String text = raw.trim().replace('\u3000', ' ');
+        text = text.replace('•', '·').replace('・', '·').replace('›', '·')
+                .replace('>', '·').replace('/', '·').replace('／', '·');
+        text = text.replaceAll("\\s*·\\s*", "·").replaceAll("\\s+", " ");
+        while (text.startsWith("·")) text = text.substring(1);
+        while (text.endsWith("·")) text = text.substring(0, text.length() - 1);
+        return text.trim();
+    }
+
+    private static String lastLocationSegment(String normalized) {
+        int idx = normalized.lastIndexOf('·');
+        return idx >= 0 ? normalized.substring(idx + 1).trim() : normalized;
     }
 
     public List<String> regionPath(SaveState st, String regionId) {
