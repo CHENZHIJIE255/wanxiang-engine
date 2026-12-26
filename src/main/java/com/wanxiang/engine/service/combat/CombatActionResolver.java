@@ -17,22 +17,29 @@ import com.wanxiang.engine.domain.combat.HealCommand;
 import com.wanxiang.engine.domain.combat.RemoveStatusCommand;
 import com.wanxiang.engine.domain.combat.Requirement;
 import com.wanxiang.engine.domain.rules.CheckResult;
+import com.wanxiang.engine.domain.rules.FormulaAst;
+import com.wanxiang.engine.domain.rules.FormulaValue;
 import com.wanxiang.engine.service.rules.CheckService;
-import com.wanxiang.engine.service.rules.DiceRoller;
+import com.wanxiang.engine.service.rules.FormulaEvaluator;
+import com.wanxiang.engine.service.rules.RuleFormulaCompiler;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
 
-/** 行动解析器：校验当前行动者/目标/requirements，调用服务端检定，纯状态机应用效果。 */
+/** 行动解析器：校验当前行动者/目标/condition/requirements，调用服务端检定，纯状态机应用效果。 */
 @Service
 @RequiredArgsConstructor
 public class CombatActionResolver {
 
     private final CombatActionCatalog catalog;
     private final CheckService checkService;
-    private final DiceRoller diceRoller;
+    private final FormulaEvaluator formulaEvaluator;
+    private final CombatFormulaContextFactory contextFactory;
+    private final RuleFormulaCompiler formulaCompiler;
+    private final ConcurrentHashMap<String, FormulaAst> formulaCache = new ConcurrentHashMap<>();
 
     public CombatResolution resolve(CombatState state, CombatActionRequest request) {
         if (state == null) throw new IllegalArgumentException("Combat state is required");
@@ -52,6 +59,13 @@ public class CombatActionResolver {
         }
 
         List<String> targets = resolveTargets(state, actor, action.targetMode(), request.targetIds());
+        if (action.condition() != null) {
+            String targetId = targets.size() == 1 ? targets.get(0) : null;
+            CombatFormulaContext context = contextFactory.forAction(state, actor.actorId(), targetId);
+            if (!formulaEvaluator.evaluateBoolean(action.condition(), context)) {
+                throw new IllegalStateException("Action condition not met: " + action.id());
+            }
+        }
         CombatState next = state.appendLog(new CombatLogEntry(
                 state.roundNo(), CombatLogKind.ACTION, actor.actorId(), String.join(",", targets), 0, action.id()));
         List<CheckResult> checks = new ArrayList<>();
@@ -79,14 +93,14 @@ public class CombatActionResolver {
         for (Effect effect : effects) {
             if (effect instanceof Effect.Damage d) {
                 for (String targetId : effectTargets(d.target(), actor.actorId(), targets)) {
-                    int amount = diceRoller.roll(d.formula()).total();
+                    int amount = evaluateAmount(next, actor.actorId(), targetId, d.formula(), "damage");
                     if (amount > 0) {
                         next = CombatStateMachine.apply(next, new DamageCommand(actor.actorId(), targetId, amount));
                     }
                 }
             } else if (effect instanceof Effect.Heal h) {
                 for (String targetId : effectTargets(h.target(), actor.actorId(), targets)) {
-                    int amount = diceRoller.roll(h.formula()).total();
+                    int amount = evaluateAmount(next, actor.actorId(), targetId, h.formula(), "heal");
                     if (amount > 0) {
                         next = CombatStateMachine.apply(next, new HealCommand(actor.actorId(), targetId, amount));
                     }
@@ -148,6 +162,16 @@ public class CombatActionResolver {
     private List<String> effectTargets(EffectTarget target, String actorId, List<String> selectedTargets) {
         if (target == EffectTarget.SELF) return List.of(actorId);
         return selectedTargets;
+    }
+
+    private int evaluateAmount(CombatState state, String actorId, String targetId, String formula, String label) {
+        FormulaAst ast = formulaCache.computeIfAbsent(formula, formulaCompiler::parse);
+        String boundTarget = targetId.equals(actorId) ? null : targetId;
+        CombatFormulaContext context = contextFactory.forAction(state, actorId, boundTarget);
+        FormulaValue value = formulaEvaluator.evaluate(ast, context);
+        if (value instanceof FormulaValue.IntValue i) return i.value();
+        if (value instanceof FormulaValue.FloatValue f) return (int) Math.round(f.value());
+        throw new IllegalArgumentException(label + " formula must return a number, got " + value.type());
     }
 
     private boolean meets(CombatantState actor, List<Requirement> requirements) {

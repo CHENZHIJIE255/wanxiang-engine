@@ -5,9 +5,9 @@ import java.util.List;
 /** 规则表达式纯 Java AST；由 ANTLR parser 编译得到，运行时不依赖 parser。 */
 public sealed interface FormulaAst
         permits FormulaAst.NumberLiteral, FormulaAst.StringLiteral, FormulaAst.BoolLiteral,
-                FormulaAst.DiceLiteral, FormulaAst.Variable, FormulaAst.Unary,
-                FormulaAst.Binary, FormulaAst.FunctionCall, FormulaAst.All,
-                FormulaAst.Any, FormulaAst.Not {
+                FormulaAst.DiceLiteral, FormulaAst.Variable, FormulaAst.MemberAccess,
+                FormulaAst.Unary, FormulaAst.Binary, FormulaAst.FunctionCall,
+                FormulaAst.All, FormulaAst.Any, FormulaAst.Not {
 
     record NumberLiteral(String literal) implements FormulaAst {
         public NumberLiteral {
@@ -37,6 +37,17 @@ public sealed interface FormulaAst
         public Variable {
             if (name == null || name.isBlank()) throw new IllegalArgumentException("variable name is required");
             name = name.trim();
+        }
+    }
+
+    record MemberAccess(List<String> path) implements FormulaAst {
+        public MemberAccess {
+            if (path == null || path.isEmpty()) throw new IllegalArgumentException("member path is required");
+            path = List.copyOf(path);
+        }
+
+        public String joined() {
+            return String.join(".", path);
         }
     }
 

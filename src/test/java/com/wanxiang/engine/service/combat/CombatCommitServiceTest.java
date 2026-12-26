@@ -12,6 +12,9 @@ import com.wanxiang.engine.service.coordination.ApplicationCoordinator;
 import com.wanxiang.engine.service.rules.CheckLogStore;
 import com.wanxiang.engine.service.rules.CheckService;
 import com.wanxiang.engine.service.rules.DiceRoller;
+import com.wanxiang.engine.service.rules.FormulaEvaluator;
+import com.wanxiang.engine.service.rules.FunctionRegistry;
+import com.wanxiang.engine.service.rules.RuleFormulaCompiler;
 import com.wanxiang.engine.service.session.StateCommitService;
 import com.wanxiang.engine.service.state.SaveStateData;
 import com.wanxiang.engine.service.state.SaveStateSchema;
@@ -70,8 +73,10 @@ class CombatCommitServiceTest {
         when(random.nextInt(20)).thenReturn(15);
         when(random.nextInt(6)).thenReturn(4);
         DiceRoller roller = new DiceRoller(random);
+        FormulaEvaluator evaluator = new FormulaEvaluator(new FunctionRegistry(), roller);
         CombatActionResolver resolver = new CombatActionResolver(
-                new CombatActionCatalog(), new CheckService(roller), roller);
+                new CombatActionCatalog(), new CheckService(roller), evaluator,
+                new CombatFormulaContextFactory(), new RuleFormulaCompiler());
         service = new CombatCommitService(store, new StateCommitService(store, coordinator), resolver, new CheckLogStore());
     }
 

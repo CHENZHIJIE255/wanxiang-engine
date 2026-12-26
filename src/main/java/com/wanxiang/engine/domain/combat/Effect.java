@@ -1,21 +1,21 @@
 package com.wanxiang.engine.domain.combat;
 
-import com.wanxiang.engine.domain.rules.DiceExpression;
-
-/** 行动效果；公式由白名单 DiceExpression 解析并交给服务端 RNG。 */
+/** 行动效果；公式由规则 DSL 编译/求值，骰子仍由服务端 RNG 产生。 */
 public sealed interface Effect permits Effect.Damage, Effect.Heal, Effect.AddStatus, Effect.RemoveStatus {
 
     record Damage(EffectTarget target, String formula) implements Effect {
         public Damage {
             target = target == null ? EffectTarget.TARGET : target;
-            formula = DiceExpression.parse(formula).formula();
+            if (formula == null || formula.isBlank()) throw new IllegalArgumentException("damage formula is required");
+            formula = formula.trim();
         }
     }
 
     record Heal(EffectTarget target, String formula) implements Effect {
         public Heal {
             target = target == null ? EffectTarget.SELF : target;
-            formula = DiceExpression.parse(formula).formula();
+            if (formula == null || formula.isBlank()) throw new IllegalArgumentException("heal formula is required");
+            formula = formula.trim();
         }
     }
 

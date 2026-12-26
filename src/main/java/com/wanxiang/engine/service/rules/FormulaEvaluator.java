@@ -48,6 +48,11 @@ public class FormulaEvaluator {
             if (value == null) throw new IllegalArgumentException("Unknown variable: " + v.name());
             return value;
         }
+        if (ast instanceof FormulaAst.MemberAccess m) {
+            FormulaValue value = context.resolve(m.path());
+            if (value == null) throw new IllegalArgumentException("Unknown variable: " + m.joined());
+            return value;
+        }
         if (ast instanceof FormulaAst.Unary u) {
             FormulaValue operand = eval(u.operand(), context, depth + 1);
             if ("-".equals(u.op())) {

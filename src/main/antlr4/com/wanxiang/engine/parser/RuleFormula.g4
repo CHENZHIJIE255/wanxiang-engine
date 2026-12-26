@@ -22,11 +22,11 @@ primary
     | ANY LPAREN exprList? RPAREN
     | NOT LPAREN expr RPAREN
     | IDENT LPAREN exprList? RPAREN
+    | IDENT (DOT IDENT)*
     | DICE
     | NUMBER
     | STRING
     | BOOL
-    | IDENT
     ;
 
 exprList : expr (COMMA expr)* ;
@@ -34,6 +34,7 @@ exprList : expr (COMMA expr)* ;
 LPAREN : '(' ;
 RPAREN : ')' ;
 COMMA : ',' ;
+DOT : '.' ;
 OR : '||' ;
 AND : '&&' ;
 PLUS : '+' ;

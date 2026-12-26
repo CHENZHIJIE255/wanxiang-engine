@@ -123,8 +123,8 @@ public class RuleFormulaCompiler {
             if (ctx.ALL() != null) return new FormulaAst.All(visitArgs(ctx));
             if (ctx.ANY() != null) return new FormulaAst.Any(visitArgs(ctx));
             if (ctx.NOT() != null) return new FormulaAst.Not(visit(ctx.expr()));
-            if (ctx.IDENT() != null && ctx.LPAREN() != null) {
-                return new FormulaAst.FunctionCall(ctx.IDENT().getText(), visitArgs(ctx));
+            if (!ctx.IDENT().isEmpty() && ctx.LPAREN() != null) {
+                return new FormulaAst.FunctionCall(ctx.IDENT(0).getText(), visitArgs(ctx));
             }
             if (ctx.LPAREN() != null) return visit(ctx.expr());
             if (ctx.DICE() != null) {
@@ -136,7 +136,12 @@ public class RuleFormulaCompiler {
             if (ctx.NUMBER() != null) return new FormulaAst.NumberLiteral(ctx.NUMBER().getText());
             if (ctx.STRING() != null) return new FormulaAst.StringLiteral(unescape(ctx.STRING().getText()));
             if (ctx.BOOL() != null) return new FormulaAst.BoolLiteral(Boolean.parseBoolean(ctx.BOOL().getText()));
-            if (ctx.IDENT() != null) return new FormulaAst.Variable(ctx.IDENT().getText());
+            if (!ctx.IDENT().isEmpty()) {
+                if (ctx.DOT().isEmpty()) return new FormulaAst.Variable(ctx.IDENT(0).getText());
+                List<String> path = new ArrayList<>();
+                for (var id : ctx.IDENT()) path.add(id.getText());
+                return new FormulaAst.MemberAccess(path);
+            }
             throw new IllegalArgumentException("Unsupported formula primary: " + ctx.getText());
         }
 

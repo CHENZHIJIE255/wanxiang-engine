@@ -34,6 +34,11 @@ public final class RuleFormulaTypeChecker {
             if (type == null) throw new IllegalArgumentException("Unknown variable: " + v.name());
             return type;
         }
+        if (ast instanceof FormulaAst.MemberAccess m) {
+            ValueType type = variables.get(m.joined());
+            if (type == null) throw new IllegalArgumentException("Unknown variable: " + m.joined());
+            return type;
+        }
         if (ast instanceof FormulaAst.Unary u) {
             ValueType operand = check(u.operand(), variables, registry, depth + 1);
             if ("-".equals(u.op())) {

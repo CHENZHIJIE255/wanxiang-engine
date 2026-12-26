@@ -13,8 +13,13 @@ public record CombatantState(
         String side,
         int currentHp,
         int maxHp,
-        List<String> statusIds
+        List<String> statusIds,
+        StatBlock stats
 ) {
+    public CombatantState(String actorId, String name, String side, int currentHp, int maxHp, List<String> statusIds) {
+        this(actorId, name, side, currentHp, maxHp, statusIds, StatBlock.empty());
+    }
+
     public CombatantState {
         actorId = actorId == null ? "" : actorId.trim();
         if (actorId.isBlank()) throw new IllegalArgumentException("actorId is required");
@@ -24,24 +29,25 @@ public record CombatantState(
         if (currentHp < 0) throw new IllegalArgumentException("currentHp cannot be negative");
         if (currentHp > maxHp) throw new IllegalArgumentException("currentHp cannot exceed maxHp");
         statusIds = copyStrings(statusIds);
+        stats = stats == null ? StatBlock.empty() : stats;
     }
 
     public CombatantState withCurrentHp(int hp) {
-        return new CombatantState(actorId, name, side, hp, maxHp, statusIds);
+        return new CombatantState(actorId, name, side, hp, maxHp, statusIds, stats);
     }
 
     public CombatantState addStatus(String statusId) {
         if (statusId == null || statusId.isBlank() || statusIds.contains(statusId.trim())) return this;
         List<String> next = new ArrayList<>(statusIds);
         next.add(statusId.trim());
-        return new CombatantState(actorId, name, side, currentHp, maxHp, next);
+        return new CombatantState(actorId, name, side, currentHp, maxHp, next, stats);
     }
 
     public CombatantState removeStatus(String statusId) {
         if (statusId == null || statusId.isBlank() || !statusIds.contains(statusId.trim())) return this;
         List<String> next = new ArrayList<>(statusIds);
         next.remove(statusId.trim());
-        return new CombatantState(actorId, name, side, currentHp, maxHp, next);
+        return new CombatantState(actorId, name, side, currentHp, maxHp, next, stats);
     }
 
     public Map<String, Object> toMap() {
@@ -52,18 +58,21 @@ public record CombatantState(
         out.put("currentHp", currentHp);
         out.put("maxHp", maxHp);
         out.put("statusIds", new ArrayList<>(statusIds));
+        out.put("stats", stats.toMap());
         return out;
     }
 
     public static CombatantState fromMap(Map<?, ?> map) {
         if (map == null) return null;
+        StatBlock stats = map.get("stats") instanceof Map<?, ?> m ? StatBlock.fromMap(m) : StatBlock.empty();
         return new CombatantState(
                 asString(map.get("actorId")),
                 asString(map.get("name")),
                 asString(map.get("side")),
                 asInt(map.get("currentHp")),
                 asInt(map.get("maxHp")),
-                asStringList(map.get("statusIds"))
+                asStringList(map.get("statusIds")),
+                stats
         );
     }
 
