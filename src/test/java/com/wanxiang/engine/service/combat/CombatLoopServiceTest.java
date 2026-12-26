@@ -11,6 +11,7 @@ import com.wanxiang.engine.domain.state.GameSessionState;
 import com.wanxiang.engine.service.IdGen;
 import com.wanxiang.engine.service.session.GameSessionService;
 import com.wanxiang.engine.service.store.ActorStore;
+import com.wanxiang.engine.service.turn.TurnSnapshotService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -33,6 +34,7 @@ class CombatLoopServiceTest {
     private final Map<String, Actor> actors = new LinkedHashMap<>();
     private GameSessionService gameSessionService;
     private CombatCommitService combatCommitService;
+    private TurnSnapshotService snapshotService;
     private CombatLoopService service;
     private AtomicReference<CombatState> started;
 
@@ -55,9 +57,10 @@ class CombatLoopServiceTest {
             return GameSessionState.story().enterCombat("enc_1");
         });
         combatCommitService = mock(CombatCommitService.class);
+        snapshotService = mock(TurnSnapshotService.class);
         IdGen idGen = mock(IdGen.class);
         when(idGen.next("enc")).thenReturn("enc_1");
-        service = new CombatLoopService(actorStore, gameSessionService, combatCommitService, idGen);
+        service = new CombatLoopService(actorStore, gameSessionService, combatCommitService, snapshotService, idGen);
     }
 
     @Test
@@ -108,5 +111,6 @@ class CombatLoopServiceTest {
                 List.of("c_hero"), List.of("c_enemy"), 2, 0, 3L);
         when(combatCommitService.finishCombat(1L)).thenReturn(outcome);
         assertSame(outcome, service.finishCombat(1L));
+        verify(snapshotService).captureCurrentSnapshot();
     }
 }

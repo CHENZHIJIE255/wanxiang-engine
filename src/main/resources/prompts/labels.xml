@@ -934,4 +934,11 @@
     <text id="review_context.002"><![CDATA[（本回合没有角色 Agent 独立发言/动作）
 ]]></text>
   </group>
+  <group name="combat">
+    <text id="combat.001"><![CDATA[战斗结束：遭遇 {0}，胜者 {1}，存活阵营 {2}，淘汰阵营 {3}，共 {4} 轮]]></text>
+    <text id="combat.002"><![CDATA[无（平局/全灭）]]></text>
+    <text id="combat.003"><![CDATA[无]]></text>
+    <text id="combat.004"><![CDATA[、]]></text>
+    <text id="combat.005"><![CDATA[战斗结束]]></text>
+  </group>
 </labels>

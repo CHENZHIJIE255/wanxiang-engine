@@ -33,6 +33,7 @@ public class CombatCommitService {
     private final CombatActionResolver actionResolver;
     private final CheckLogStore checkLogStore;
     private final ActorStore actorStore;
+    private final CombatOutcomeApplier outcomeApplier;
 
     /** 执行一条战斗内部指令并提交新 CombatState；不推进外层 turnNo。 */
     public CombatState execute(CombatCommand command, long expectedRevision) {
@@ -83,6 +84,7 @@ public class CombatCommitService {
             CombatState existing = requireCombatState(data, current, m.expectedRevision());
             CombatOutcome outcome = CombatEndEvaluator.outcomeIfEnded(existing)
                     .orElseThrow(() -> new IllegalStateException("Combat has not ended yet"));
+            int nextTurn = data.turnNo() + 1;
             for (CombatantState combatant : existing.combatants()) {
                 if (combatant == null) continue;
                 actorStore.findById(combatant.actorId()).ifPresent(actor -> {
@@ -91,9 +93,10 @@ public class CombatCommitService {
                     actorStore.save(actor);
                 });
             }
+            outcomeApplier.apply(state, outcome, existing, nextTurn);
             data.combatState(null);
             data.gameSession(current.finishCombat());
-            data.turnNo(data.turnNo() + 1);
+            data.turnNo(nextTurn);
             return outcome;
         });
     }

@@ -14,6 +14,7 @@ import com.wanxiang.engine.service.IdGen;
 import com.wanxiang.engine.service.session.GameSessionService;
 import com.wanxiang.engine.service.state.ActorData;
 import com.wanxiang.engine.service.store.ActorStore;
+import com.wanxiang.engine.service.turn.TurnSnapshotService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -32,6 +33,7 @@ public class CombatLoopService {
     private final ActorStore actorStore;
     private final GameSessionService gameSessionService;
     private final CombatCommitService combatCommitService;
+    private final TurnSnapshotService snapshotService;
     private final IdGen idGen;
 
     public CombatState startCombat(List<CombatantSetup> setups) {
@@ -83,7 +85,9 @@ public class CombatLoopService {
     }
 
     public CombatOutcome finishCombat(long expectedRevision) {
-        return combatCommitService.finishCombat(expectedRevision);
+        CombatOutcome outcome = combatCommitService.finishCombat(expectedRevision);
+        snapshotService.captureCurrentSnapshot();
+        return outcome;
     }
 
     private static StatBlock toStatBlock(Map<String, Object> rawStats) {

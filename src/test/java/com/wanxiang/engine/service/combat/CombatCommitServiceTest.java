@@ -47,6 +47,7 @@ class CombatCommitServiceTest {
     private SaveState state;
     private Actor heroActor;
     private Actor enemyActor;
+    private CombatOutcomeApplier outcomeApplier;
     private CombatCommitService service;
 
     @BeforeEach
@@ -97,8 +98,9 @@ class CombatCommitServiceTest {
             return Optional.empty();
         });
         when(actorStore.save(any(Actor.class))).thenAnswer(inv -> inv.getArgument(0));
+        outcomeApplier = mock(CombatOutcomeApplier.class);
         service = new CombatCommitService(store, new StateCommitService(store, coordinator),
-                resolver, new CheckLogStore(), actorStore);
+                resolver, new CheckLogStore(), actorStore, outcomeApplier);
     }
 
     @Test
@@ -167,5 +169,7 @@ class CombatCommitServiceTest {
         assertNull(SaveStateData.of(state).combatState());
         assertEquals(10, ActorData.of(heroActor).combatProfile().currentHp(), "战后保留角色 HP");
         assertEquals(0, ActorData.of(enemyActor).combatProfile().currentHp(), "败者 HP 0 写回长期状态但不自动死亡");
+        org.mockito.Mockito.verify(outcomeApplier).apply(any(SaveState.class), any(CombatOutcome.class),
+                any(CombatState.class), org.mockito.ArgumentMatchers.eq(5));
     }
 }
